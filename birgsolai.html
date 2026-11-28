@@ -7024,6 +7024,39 @@ async function _jinaDeepSearch(query) {
         return '[תשובה מסונתזת ממחקר עמוק באינטרנט]\n' + txt.slice(0, 6000);
     } catch (e) { return null; }
 }
+// 🔎 Exa Search (api.exa.ai/search) — חיפוש נוירו-סמנטי מהיר, חוקי מסחרית, בלי כרטיס. מחליף את Jina (שחינמו לא-מסחרי).
+//    עברית מתורגמת לאנגלית (Exa מדייק הרבה יותר באנגלית, כמו Tavily). מחזיר תוצאות נקיות + קטעי-טקסט.
+async function _exaSearch(query) {
+    try {
+        let q = String(query || '').slice(0, 400);
+        if (/[֐-׿]/.test(q)) { const en = await _translateToEn(q).catch(() => null); if (en && en !== q) q = en; }
+        const r = await _ghProxy('exa', '/search', { query: q, type: 'auto', numResults: 5, contents: { text: { maxCharacters: 500 } } }, { signal: AbortSignal.timeout(12000) });
+        if (!r || !r.ok) return null;
+        const j = await r.json();
+        const res = (j && j.results) || [];
+        if (!res.length) return null;
+        const txt = res.map((x, i) => (i + 1) + '. ' + (x.title || '') + (x.url ? ' — ' + x.url : '') + (x.text ? '\n' + String(x.text).replace(/\s+/g, ' ').slice(0, 400) : '')).join('\n\n');
+        if (txt.length < 20) return null;
+        return '[תוצאות חיפוש עדכניות מהאינטרנט]\n' + txt.slice(0, 3500);
+    } catch (e) { return null; }
+}
+// 🔬 Exa Answer (api.exa.ai/answer) — תשובה מסונתזת + מקורות (Perplexity-style). מחליף את DeepSearch v2 של Jina.
+//    מטפל יפה בעברית מעצמו. המקביל הישיר ל-jina-deepsearch-v2 — נבחר רק כשהמודל/המשתמש מבקשים עומק.
+async function _exaAnswer(query) {
+    try {
+        const r = await _ghProxy('exa', '/answer', { query: String(query || '').slice(0, 1500), text: false }, { signal: AbortSignal.timeout(45000) });
+        if (!r || !r.ok) return null;
+        const j = await r.json();
+        let txt = await _answerToUserLang(String((j && j.answer) || '').trim());
+        try {
+            const cites = ((j && j.citations) || []).map(c => c && c.url).filter(Boolean);
+            const urls = [...new Set(cites)].slice(0, 8);
+            if (urls.length) txt += '\n\nמקורות:\n' + urls.map(u => '• ' + u).join('\n');
+        } catch (e) {}
+        if (txt.length < 20) return null;
+        return '[תשובה מסונתזת ממחקר עמוק באינטרנט]\n' + txt.slice(0, 6000);
+    } catch (e) { return null; }
+}
 // 🧭 מחליט-עומק: המודל עצמו מבין לפי הבקשה אם צריך חיפוש מהיר (רגיל) או מחקר עמוק (DeepSearch v2).
 // לא רשימת-מילים — שיפוט לפי המטרה האמיתית. מהיר (groq, ~1.5ש'). ברירת-מחדל בטוחה: quick.
 async function _searchDepthDecide(query) {
@@ -7072,13 +7105,15 @@ async function webSearch(query) {
     const _cached = _searchCacheGet(_ck);
     if (_cached) return _cached + _langInstr;
     const _wrap = (v) => { if (v) { _searchCache.set(_ck, { v, t: Date.now() }); if (_searchCache.size > 60) _searchCache.delete(_searchCache.keys().next().value); } return v ? (v + _langInstr) : v; };
-    // 🔎 Axion/פרימיום: Jina Search ראשון (מהיר, מכסה גדולה) — Perplexity-like. אם נכשל → נופל ל-Tavily. משתמשים חינמיים → Tavily כרגיל.
+    // 🔎 Axion/פרימיום: Exa ראשון (חוקי מסחרית, בלי כרטיס) — Perplexity-like. אם נכשל → נופל ל-Tavily. משתמשים חינמיים → Tavily כרגיל.
     const _premiumSearch = (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) || (typeof currentModelId === 'function' && /axion|4\.1/i.test(String(currentModelId() || '')));
     if (_premiumSearch) {
-        // המודל מחליט לבד: מחקר עמוק (DeepSearch v2) או חיפוש מהיר רגיל. deep איטי → רק אם באמת צריך.
-        const _depth = await _searchDepthDecide(query).catch(() => 'quick');
-        if (_depth === 'deep') { const _dr = await _jinaDeepSearch(query).catch(() => null); if (_dr) return _wrap(_dr); }
-        const _jr = await _jinaSearch(query).catch(() => null); if (_jr) return _wrap(_jr);
+        // המודל מחליט לבד: מחקר עמוק (Exa Answer) או חיפוש מהיר רגיל (Exa Search). deep איטי → רק אם באמת צריך.
+        // override מפורש: אם המשתמש אמר במילים "חיפוש עמוק"/"מחקר מעמיק"/deep research — כופים עמוק (בלי להמתין לדסיידר).
+        const _explicitDeep = /חיפוש\s*עמוק|מחקר\s*(?:מעמיק|עמוק)|תחקיר|deep\s*(?:search|research|dive)/i.test(query || '');
+        const _depth = _explicitDeep ? 'deep' : await _searchDepthDecide(query).catch(() => 'quick');
+        if (_depth === 'deep') { const _dr = await _exaAnswer(query).catch(() => null); if (_dr) return _wrap(_dr); }
+        const _er = await _exaSearch(query).catch(() => null); if (_er) return _wrap(_er);
     }
     // 🇮🇱 עברית קודם! לנושאים ישראליים/מקומיים (מקומות, אנשים, עסקים) החיפוש העברי מדויק הרבה יותר,
     // והתרגום לאנגלית הורס שמות עבריים (למשל "מחצבת בנימינה" → "Benim" בטורקית = הזיה מוחלטת).
