@@ -4061,7 +4061,9 @@ function _startWakeWord() {
             // התאמה סלחנית ל-"hi birgsol" (STT עשוי לשמוע burgsol/bergsol/big soul)
             if (/\b(hi|hey|hello|ok|hay|hi,)\b[\s,]*(birgsol|birgso|birg|burgs|bergs|big\s*s[ou]?[ou]l|burg\s*soul)/.test(txt)) {
                 try { _stopWakeWord(true); } catch (e2) {}
-                try { startLive(); } catch (e2) {}
+                // 🎙️ משהים מעט: מזהה-מילת-ההפעלה עדיין מחזיק את המיקרופון בתוך ה-callback. השהיה קצרה
+                //    משחררת אותו ומוציאה אותנו מה-callback, אחרת startLive נכשל לתפוס מיקרופון (קולט אבל לא נפתח).
+                setTimeout(() => { try { startLive(); } catch (e2) {} }, 250);
             }
         };
         _wakeRec.onerror = ev => {
@@ -12735,7 +12737,7 @@ function startLive() {
     // that jams the speech queue silently until the page is reloaded.
     try { const _u = new SpeechSynthesisUtterance(' '); _u.volume = 0; window.speechSynthesis.speak(_u); } catch(e) {}
     try { _liveUnlockAudio(); } catch (e) {} // 🔊 פתיחת אודיו לענן-TTS (קריטי ל-APK/TWA — אחרת אין קול בלייב)
-    _preloadVoices(); // warm up voices now so first speech response is instant
+    try { _preloadVoices(); } catch (e) {} // warm up voices now so first speech response is instant (מוגן — שלא יחסום פתיחת לייב)
     document.getElementById('live-overlay').classList.add('on');
     _liveActive = true; _liveStopped = false; _liveMuted = false;
     document.getElementById('live-mute-btn').classList.remove('muted');
