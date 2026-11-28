@@ -1472,12 +1472,12 @@
   <div class="pricing-inner">
     <button class="pricing-close-btn" onclick="closePricingModal()">✕</button>
     <div class="pricing-top">
-      <h2>הגרסאות של BIRGSOL AI</h2>
-      <p>כל גרסה קובעת כמה תמונות וחיפושים באינטרנט אפשר ביום</p>
+      <h2 data-i18n="pricing_title">הגרסאות של BIRGSOL AI</h2>
+      <p data-i18n="pricing_sub">כל גרסה קובעת כמה תמונות וחיפושים באינטרנט אפשר ביום</p>
       <div class="pricing-bal"><span id="pm-uname">—</span></div>
       <div style="display:flex;gap:8px;max-width:420px;margin:14px auto 0;flex-wrap:wrap;justify-content:center">
-        <input id="redeem-inp" type="text" placeholder="יש לך קוד שדרוג? הזן כאן" dir="ltr" style="flex:1;min-width:190px;padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);background:var(--surf);color:var(--text);font-size:14px;text-align:center;letter-spacing:1px" onkeydown="if(event.key==='Enter')redeemCode()">
-        <button onclick="redeemCode()" style="padding:11px 22px;border-radius:12px;border:none;background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;font-weight:700;cursor:pointer">שדרג</button>
+        <input id="redeem-inp" type="text" data-i18n-ph="redeem_ph" placeholder="יש לך קוד שדרוג? הזן כאן" dir="ltr" style="flex:1;min-width:190px;padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);background:var(--surf);color:var(--text);font-size:14px;text-align:center;letter-spacing:1px" onkeydown="if(event.key==='Enter')redeemCode()">
+        <button onclick="redeemCode()" data-i18n="upgrade_btn" style="padding:11px 22px;border-radius:12px;border:none;background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;font-weight:700;cursor:pointer">שדרג</button>
       </div>
       <div id="redeem-msg" style="margin-top:8px;font-size:13px;font-weight:600;min-height:18px"></div>
     </div>
@@ -4270,11 +4270,11 @@ const L10N_EXTRA = {
 Object.keys(L10N).forEach(l => Object.assign(L10N[l], L10N_EXTRA[l] || L10N_EXTRA.en));
 /* השלמת מפתחות שחסרו תרגום (or/מקורות/מילת-הפעלה/דפדפן) — כדי שהאנגלית תהיה מלאה */
 const L10N_FIX = {
-    he: { or:'או', show_sources:'מקורות חיפוש', wake_label:'מילת הפעלה ("Hi BIRGSOL" ← לייב)', ext_chrome:'Chrome', ext_edge:'Edge' },
-    en: { or:'or', show_sources:'Search sources', wake_label:'Wake word ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge' },
-    ar: { or:'أو', show_sources:'مصادر البحث', wake_label:'كلمة التنشيط ("Hi BIRGSOL" ← مباشر)', ext_chrome:'Chrome', ext_edge:'Edge' },
-    ru: { or:'или', show_sources:'Источники поиска', wake_label:'Слово активации ("Hi BIRGSOL" → эфир)', ext_chrome:'Chrome', ext_edge:'Edge' },
-    fr: { or:'ou', show_sources:'Sources de recherche', wake_label:'Mot de réveil ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge' }
+    he: { or:'או', show_sources:'מקורות חיפוש', wake_label:'מילת הפעלה ("Hi BIRGSOL" ← לייב)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'הגרסאות של BIRGSOL AI', pricing_sub:'כל גרסה קובעת כמה תמונות וחיפושים באינטרנט אפשר ביום', redeem_ph:'יש לך קוד שדרוג? הזן כאן', upgrade_btn:'שדרג' },
+    en: { or:'or', show_sources:'Search sources', wake_label:'Wake word ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'BIRGSOL AI plans', pricing_sub:'Each plan sets how many images and web searches you get per day', redeem_ph:'Have an upgrade code? Enter it here', upgrade_btn:'Upgrade' },
+    ar: { or:'أو', show_sources:'مصادر البحث', wake_label:'كلمة التنشيط ("Hi BIRGSOL" ← مباشر)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'خطط BIRGSOL AI', pricing_sub:'كل خطة تحدد عدد الصور وعمليات البحث المتاحة يوميًا', redeem_ph:'لديك رمز ترقية؟ أدخله هنا', upgrade_btn:'ترقية' },
+    ru: { or:'или', show_sources:'Источники поиска', wake_label:'Слово активации ("Hi BIRGSOL" → эфир)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'Тарифы BIRGSOL AI', pricing_sub:'Каждый тариф определяет, сколько изображений и веб-поисков доступно в день', redeem_ph:'Есть код обновления? Введите здесь', upgrade_btn:'Улучшить' },
+    fr: { or:'ou', show_sources:'Sources de recherche', wake_label:'Mot de réveil ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'Forfaits BIRGSOL AI', pricing_sub:'Chaque forfait définit le nombre d\'images et de recherches web par jour', redeem_ph:'Vous avez un code de mise à niveau ? Saisissez-le ici', upgrade_btn:'Améliorer' }
 };
 Object.keys(L10N).forEach(l => Object.assign(L10N[l], L10N_FIX[l] || L10N_FIX.en));
 
@@ -6321,7 +6321,7 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
     // ── מכסה יומית — כשנגמר, נגמר. מתאפס למחרת ──
     if (quotaLeft('img') <= 0) {
         const row = document.createElement('div'); row.className = 'msg-row ai';
-        row.innerHTML = `<div class="ai-ava"></div><div class="ai-body"><div class="ai-name">BIRGSOL AI 3.5</div><div class="ai-txt">נגמרה לך המכסה היומית של תמונות. <button onclick="openPricingModal()" style="background:linear-gradient(90deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:6px 16px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;margin-inline-start:6px">שדרג</button></div></div>`;
+        row.innerHTML = `<div class="ai-ava"></div><div class="ai-body"><div class="ai-name">BIRGSOL AI 3.5</div><div class="ai-txt">${_tLang('You have used up your daily image quota.', 'נגמרה לך המכסה היומית של תמונות.')} <button onclick="openPricingModal()" style="background:linear-gradient(90deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:6px 16px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;margin-inline-start:6px">${_tLang('Upgrade', 'שדרג')}</button></div></div>`;
         cw.appendChild(row);
         cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
         return;
