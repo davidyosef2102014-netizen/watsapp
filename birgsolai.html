@@ -7132,18 +7132,24 @@ async function webSearch(query) {
     return _wrap(tv) || '❌ לא מצאתי תוצאות.';
 }
 
-/* Jina.ai reader — converts any URL to clean Markdown */
-async function webBrowse(url) {
+/* Exa /contents — reads any URL's clean text (server-side via Worker, no CORS). מחליף את r.jina.ai (שחינמו לא-מסחרי). */
+async function _exaContents(url, maxChars) {
     try {
-        const r = await fetch(`https://r.jina.ai/${url}`, {
-            headers: { 'Accept': 'text/plain', 'X-Return-Format': 'markdown' },
-            signal: AbortSignal.timeout(15000)
-        });
-        const t = await r.text();
-        return t.slice(0, 3500);
-    } catch (e) {
-        return `❌ לא הצלחתי לקרוא את הדף: ${e.message}`;
-    }
+        const r = await _ghProxy('exa', '/contents', { urls: [String(url || '')], text: { maxCharacters: maxChars || 3500 } }, { signal: AbortSignal.timeout(18000) });
+        if (!r || !r.ok) return null;
+        const j = await r.json();
+        const res = (j && j.results && j.results[0]) || null;
+        if (!res) return null;
+        const title = res.title ? (res.title + '\n\n') : '';
+        const txt = String(res.text || '').trim();
+        if (txt.length < 20) return null;
+        return (title + txt).slice(0, maxChars || 3500);
+    } catch (e) { return null; }
+}
+async function webBrowse(url) {
+    const t = await _exaContents(url, 3500);
+    if (t) return t;
+    return `❌ לא הצלחתי לקרוא את הדף.`;
 }
 
 /* Maps/local-business search — OpenStreetMap (Nominatim geocode + Overpass POI search).
@@ -9670,8 +9676,8 @@ async function _fetchLinkInfo(text) {
             if (d && d.title) { title = d.title; channel = d.author_name || ''; }
         } catch {}
         try {
-            const jr = await fetch('https://r.jina.ai/https://www.youtube.com/watch?v=' + yt[1], { headers: { 'X-Return-Format': 'markdown' }, signal: AbortSignal.timeout(15000) });
-            if (jr.ok) { const jt = (await jr.text()).slice(0, 6000); if (jt && jt.length > 200) transcript = jt; }
+            const jt = await _exaContents('https://www.youtube.com/watch?v=' + yt[1], 6000);
+            if (jt && jt.length > 200) transcript = jt;
         } catch {}
         if (title || transcript) {
             let out = `\n\n[סרטון יוטיוב שהמשתמש שלח${title ? ' — כותרת: "' + title + '"' + (channel ? ', ערוץ: ' + channel : '') : ''}]`;
@@ -9685,11 +9691,8 @@ async function _fetchLinkInfo(text) {
     const link = text.match(/https?:\/\/[^\s]+/i);
     if (link) {
         try {
-            const r = await fetch('https://r.jina.ai/' + link[0], { headers: { 'X-Return-Format': 'markdown' }, signal: AbortSignal.timeout(15000) });
-            if (r.ok) {
-                const t = (await r.text()).slice(0, 4000);
-                if (t && t.length > 50) return `\n\n[תוכן הדף מהקישור שהמשתמש שלח]:\n${t}\n\n[ענה על סמך תוכן הדף הזה.]`;
-            }
+            const t = await _exaContents(link[0], 4000);
+            if (t && t.length > 50) return `\n\n[תוכן הדף מהקישור שהמשתמש שלח]:\n${t}\n\n[ענה על סמך תוכן הדף הזה.]`;
         } catch {}
     }
     return '';
