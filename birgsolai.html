@@ -7044,7 +7044,10 @@ async function _exaSearch(query) {
 //    מטפל יפה בעברית מעצמו. המקביל הישיר ל-jina-deepsearch-v2 — נבחר רק כשהמודל/המשתמש מבקשים עומק.
 async function _exaAnswer(query) {
     try {
-        const r = await _ghProxy('exa', '/answer', { query: String(query || '').slice(0, 1500), text: false }, { signal: AbortSignal.timeout(45000) });
+        let q = String(query || '').slice(0, 1500);
+        // Exa מדייק הרבה יותר באנגלית (בעברית נתפס על מספרים/תאריכים) — מתרגמים; התשובה חוזרת לעברית ב-_answerToUserLang.
+        if (/[֐-׿]/.test(q)) { const en = await _translateToEn(q).catch(() => null); if (en && en !== q) q = en; }
+        const r = await _ghProxy('exa', '/answer', { query: q, text: false }, { signal: AbortSignal.timeout(45000) });
         if (!r || !r.ok) return null;
         const j = await r.json();
         let txt = await _answerToUserLang(String((j && j.answer) || '').trim());
