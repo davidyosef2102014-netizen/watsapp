@@ -4266,6 +4266,15 @@ const L10N_EXTRA = {
     }
 };
 Object.keys(L10N).forEach(l => Object.assign(L10N[l], L10N_EXTRA[l] || L10N_EXTRA.en));
+/* השלמת מפתחות שחסרו תרגום (or/מקורות/מילת-הפעלה/דפדפן) — כדי שהאנגלית תהיה מלאה */
+const L10N_FIX = {
+    he: { or:'או', show_sources:'מקורות חיפוש', wake_label:'מילת הפעלה ("Hi BIRGSOL" ← לייב)', ext_chrome:'Chrome', ext_edge:'Edge' },
+    en: { or:'or', show_sources:'Search sources', wake_label:'Wake word ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge' },
+    ar: { or:'أو', show_sources:'مصادر البحث', wake_label:'كلمة التنشيط ("Hi BIRGSOL" ← مباشر)', ext_chrome:'Chrome', ext_edge:'Edge' },
+    ru: { or:'или', show_sources:'Источники поиска', wake_label:'Слово активации ("Hi BIRGSOL" → эфир)', ext_chrome:'Chrome', ext_edge:'Edge' },
+    fr: { or:'ou', show_sources:'Sources de recherche', wake_label:'Mot de réveil ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge' }
+};
+Object.keys(L10N).forEach(l => Object.assign(L10N[l], L10N_FIX[l] || L10N_FIX.en));
 
 /* מחזיר טקסט מתורגם לפי השפה הנוכחית; נופל לעברית ואז למפתח עצמו */
 function _t(key) {
