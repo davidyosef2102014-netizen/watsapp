@@ -10064,7 +10064,7 @@ let _agUseChrome = false; // נקבע בתחילת הסוכן: האם הכרום
 // ☁️ דפדפן-ענן (גיבוי): כשאין תוסף/גשר — הסוכן נופל לדפדפן אמיתי שרץ בענן (HF Space) דרך הוורקר.
 let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענן במקום לתוסף
 // 🧠💎 מוח-סוכן Opus 5.5 (Anthropic ישיר, דרך הוורקר). כבוי עד שמפתח ANTHROPIC_KEYS חי בוורקר ונבדק.
-//    כשדולק — _agDecideOpus נבחר ראשון (עם prompt-caching), ואם נכשל נופלים לשרשרת החינמית (_agDecide).
+//    כשדולק — _agDecideClaude (Sonnet/Opus, עם prompt-caching) נבחר לפי סולם-ההסלמה, ואם נכשל נופלים לשרשרת החינמית (_agDecide).
 let _AG_OPUS_ON = true;
 let _cbId = null;        // מזהה סשן הדפדפן-בענן הנוכחי
 // קריאה לשרת הדפדפן-בענן דרך הוורקר (op:'cbrowser'). מחזיר JSON או {error}.
@@ -10547,13 +10547,13 @@ async function _agDecide(sys, user) {
     return null;
 }
 
-// 🧠💎 מוח-סוכן Opus 5.5 (Anthropic ישיר דרך הוורקר) + מנגנון המחזור (prompt caching).
+// 🧠💎 מוח-סוכן Claude (Anthropic ישיר דרך הוורקר) + מנגנון המחזור (prompt caching). model = sonnet (זול, חשיבה רגילה) או opus (קשה/תקוע).
 //    ה-system prompt הקבוע מסומן cache_control:ephemeral → בצעדים 2..N נקרא מהזיכרון ב-10% מהמחיר (חיסכון ~90% על החלק הגדול).
 //    "Low reasoning" = בלי thinking מורחב (ברירת-מחדל) → פלט קטן וזול. נופל ל-null בכישלון כדי שהשרשרת החינמית תמשיך.
-async function _agDecideOpus(sysText, userText) {
+async function _agDecideClaude(model, sysText, userText) {
     try {
         const r = await _ghProxy('anthropic', '/v1/messages', {
-            model: 'claude-opus-5-5',
+            model: model || 'claude-sonnet-5-5',
             max_tokens: 640,
             temperature: 0,
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
@@ -10731,9 +10731,14 @@ async function runNativeAgent(goal, opts) {
             _step('חושב על הצעד הבא… (' + stepN + '/' + MAX + ')', true);
             // 🧠 ההחלטה על הצעד הבא רצה דרך שרשרת GLM→NVIDIA (כמו מוח Axion) — כל ה-GLM לפי הסדר ואז Nemotron של NVIDIA
             // 🧠 GLM-5.3-flash מהיר כברירת-מחדל; ה-GLM המלא נבדק במקביל ונכנס אם ענה (בתוך _agDecide).
-            // 💎 היברידי לחיסכון: רק משתמש AXION, ורק צעד כל 3 (3,6,9…) או כשתקוע (_failStreak) → Opus; כל השאר → GLM חינם. חוסך ~66% מעלות Opus למשימה.
-            const _useOpusStep = _opusTaskOn && (((stepN % 3) === 0) || _failStreak > 0);
-            let decision = _useOpusStep ? await _agDecideOpus(_sysF, user).catch(() => null) : null;
+            // 💎 סולם 3-שכבתי (רק AXION): שגרתי → GLM חינם · חשיבה תקופתית (צעד כל 3) → Sonnet זול ($2/$10) · קשה/תקוע-בלולאה → Opus ($4/$20).
+            //    Sonnet מחליף את Opus בצעדים הרגילים (חצי מחיר), ו-Opus שמור רק כשהסוכן באמת נתקע/לולאה. נפילה ל-GLM חינם אם Anthropic נכשל.
+            let decision = null;
+            if (_opusTaskOn) {
+                const _stuck = _failStreak > 0 || _consecErr >= 2 || _sameErr >= 2;
+                if (_stuck) decision = await _agDecideClaude('claude-opus-5-5', _sysF, user).catch(() => null);
+                else if ((stepN % 3) === 0) decision = await _agDecideClaude('claude-sonnet-5-5', _sysF, user).catch(() => null);
+            }
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
             if (!decision || !decision.op) {
                 _failStreak++;
