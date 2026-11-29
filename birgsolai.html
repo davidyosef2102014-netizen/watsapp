@@ -10560,14 +10560,18 @@ async function _agDecide(sys, user) {
 // 🧠💎 מוח-סוכן Claude (Anthropic ישיר דרך הוורקר) + מנגנון המחזור (prompt caching). model = sonnet (זול, חשיבה רגילה) או opus (קשה/תקוע).
 //    ה-system prompt הקבוע מסומן cache_control:ephemeral → בצעדים 2..N נקרא מהזיכרון ב-10% מהמחיר (חיסכון ~90% על החלק הגדול).
 //    "Low reasoning" = בלי thinking מורחב (ברירת-מחדל) → פלט קטן וזול. נופל ל-null בכישלון כדי שהשרשרת החינמית תמשיך.
-async function _agDecideClaude(model, sysText, userText) {
+async function _agDecideClaude(model, sysText, userText, imageB64) {
     try {
+        // 👁️ אם יש צילום-מסך (סוכן-דפדפן) — שולחים אותו כתמונה כדי שהמוח יראה את הדף.
+        const _content = imageB64
+            ? [{ type: 'text', text: String(userText || '') }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageB64 } }]
+            : String(userText || '');
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: model || 'claude-sonnet-5-5',
-            max_tokens: 640,
+            max_tokens: 4096,   // גדול מספיק לפלט writefile/תוכן בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
             temperature: 0,
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
-            messages: [{ role: 'user', content: String(userText || '') }]
+            messages: [{ role: 'user', content: _content }]
         }, { signal: AbortSignal.timeout(60000) });
         if (!r || !r.ok) return null;
         const j = await r.json();
@@ -11161,7 +11165,12 @@ async function _browserAgent(goal, opts) {
             const _pr = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: _psys }, { role: 'user', content: 'GOAL: ' + goal }], temperature: 0.2, max_tokens: 400, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(10000) }); // ⚡ 10ש' (היה 15) — התכנון best-effort, לא מחכים לו הרבה
             if (_pr.ok) { const _pj = await _pr.json(); const _pc = JSON.parse((_pj?.choices?.[0]?.message?.content || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); if (_pc && Array.isArray(_pc.plan) && _pc.plan.length) { _plan = _pc.plan.map((s, i) => (i + 1) + '. ' + s).join('\n'); } /* התוכנית נשמרת למוח אך לא מוצגת כרשימה (בקשת דוד) */ }
         } catch (e) {}
-        const MAX = _admin ? 80 : 6; // מנהל — עד 40 צעדים למשימות ארוכות (הזמנות/טפסים מרובי-שלבים). משתמש רגיל — 6 (הגבלה גבוהה)
+        let MAX = _admin ? 80 : 6; // מנהל — עד 40 צעדים למשימות ארוכות (הזמנות/טפסים מרובי-שלבים). משתמש רגיל — 6 (הגבלה גבוהה)
+        // 💎 מוח Claude (עם ראייה) למשתמשי AXION גם בסוכן-הדפדפן — אותן הגנות כמו הסוכן ה-native.
+        const _isAxion = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
+        let _opusTaskOn = _isAxion;
+        if (_isAxion) MAX = Math.min(MAX, 10); // תקרת 10 צעדים למשימת-AXION (מגן על תקציב)
+        if (_isAxion && !_admin) { try { const _d = new Date().toISOString().slice(0, 10), _dk = 'birgsol_opus_day_' + _d, _c = parseInt(localStorage.getItem(_dk) || '0', 10) || 0; if (_c >= 2) _opusTaskOn = false; else localStorage.setItem(_dk, String(_c + 1)); } catch (e) {} }
         let _failStreak = 0; // כשלים רצופים בקבלת החלטה — נותנים כמה ניסיונות לפני עצירה
         let _actHist = [], _loopBreaks = 0; // גלאי לולאה — זיהוי חזרה על אותה פעולה בדיוק
         let _hardFails = 0; // כשלים רצופים בביצוע — טריגר ל-Hard-Reset (רענון הדף והמשך)
@@ -11212,7 +11221,20 @@ async function _browserAgent(goal, opts) {
                 '\n\nReturn the next action as JSON.';
             _step('חושב על הצעד הבא… (' + stepN + '/' + MAX + ')', true);
             let decision = null;
-            try {
+            // 💎 AXION: Claude (Sonnet/Opus, עם ראייה) ראשון — איכותי יותר ובלי 429. נכשל → Gemini → Groq (חינם).
+            if (_opusTaskOn) {
+                try {
+                    const _sbC = (state.screenshot && state.screenshot.includes(',')) ? state.screenshot.split(',')[1] : '';
+                    let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'ladder'; } catch (e) {}
+                    let _m = null;
+                    if (_bm === 'sonnet') _m = 'claude-sonnet-5-5';
+                    else if (_bm === 'opus') _m = 'claude-opus-5-5';
+                    else if (_failStreak > 0) _m = 'claude-opus-5-5';          // תקוע → Opus
+                    else if ((stepN % 3) === 0) _m = 'claude-sonnet-5-5';      // תקופתי → Sonnet
+                    if (_m) decision = await _agDecideClaude(_m, sys, user, _sbC).catch(() => null);
+                } catch (e) {}
+            }
+            if (!decision || !decision.op) try {
                 const _parts = [{ text: sys + '\n\n' + user }];
                 if (state.screenshot) { const _sb = state.screenshot.includes(',') ? state.screenshot.split(',')[1] : ''; if (_sb) _parts.push({ inlineData: { mimeType: 'image/jpeg', data: _sb } }); } // 👁️ ראייה — הסוכן רואה את הדף
                 const r = await _ghFetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
