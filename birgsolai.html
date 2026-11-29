@@ -10065,7 +10065,7 @@ let _agUseChrome = false; // נקבע בתחילת הסוכן: האם הכרום
 let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענן במקום לתוסף
 // 🧠💎 מוח-סוכן Opus 5.5 (Anthropic ישיר, דרך הוורקר). כבוי עד שמפתח ANTHROPIC_KEYS חי בוורקר ונבדק.
 //    כשדולק — _agDecideOpus נבחר ראשון (עם prompt-caching), ואם נכשל נופלים לשרשרת החינמית (_agDecide).
-let _AG_OPUS_ON = false;
+let _AG_OPUS_ON = true;
 let _cbId = null;        // מזהה סשן הדפדפן-בענן הנוכחי
 // קריאה לשרת הדפדפן-בענן דרך הוורקר (op:'cbrowser'). מחזיר JSON או {error}.
 async function _cbCall(path, payload) {
