@@ -10750,10 +10750,10 @@ async function runNativeAgent(goal, opts) {
             let decision = null;
             if (_opusTaskOn) {
                 const _stuck = _failStreak > 0 || _consecErr >= 2 || _sameErr >= 2;
-                // ⚙️ מצב-מוח (מנהל בלבד, למדידה): 'sonnet'=הכל Sonnet (מהיר, בלי 429) · 'opus'=הכל Opus · 'ladder'=סולם 3-שכבתי (ברירת-מחדל).
-                let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'ladder'; } catch (e) {}
+                // ⚙️ מצב-מוח (מנהל בלבד): ברירת-מחדל 'sonnet' = Sonnet בכל צעד (מהיר, בלי GLM). 'opus'=הכל Opus · 'ladder'=סולם GLM+Sonnet+Opus. בורר בהגדרות.
+                let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'sonnet'; } catch (e) { if (_admin) _bm = 'sonnet'; }
                 let _m = null;
-                if (_bm === 'sonnet') _m = 'claude-sonnet-5-5';
+                if (_bm === 'sonnet') _m = _stuck ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; // Sonnet בכל צעד; תקוע → Opus. בלי GLM.
                 else if (_bm === 'opus') _m = 'claude-opus-5-5';
                 else if (_stuck) _m = 'claude-opus-5-5';            // סולם: תקוע → Opus
                 else if ((stepN % 3) === 0) _m = 'claude-sonnet-5-5'; // סולם: תקופתי → Sonnet
@@ -11225,9 +11225,9 @@ async function _browserAgent(goal, opts) {
             if (_opusTaskOn) {
                 try {
                     const _sbC = (state.screenshot && state.screenshot.includes(',')) ? state.screenshot.split(',')[1] : '';
-                    let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'ladder'; } catch (e) {}
+                    let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'sonnet'; } catch (e) { if (_admin) _bm = 'sonnet'; }
                     let _m = null;
-                    if (_bm === 'sonnet') _m = 'claude-sonnet-5-5';
+                    if (_bm === 'sonnet') _m = (_failStreak > 0) ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; // Sonnet בכל צעד; תקוע → Opus. בלי GLM.
                     else if (_bm === 'opus') _m = 'claude-opus-5-5';
                     else if (_failStreak > 0) _m = 'claude-opus-5-5';          // תקוע → Opus
                     else if ((stepN % 3) === 0) _m = 'claude-sonnet-5-5';      // תקופתי → Sonnet
