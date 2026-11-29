@@ -10675,6 +10675,9 @@ async function runNativeAgent(goal, opts) {
             if (_r.length) _convCtx = 'CONVERSATION BEFORE THIS TASK (what we were talking about — use it for context):\n' + _r.join('\n') + '\n\n';
         } catch (e) {}
         let MAX = _admin ? 120 : 8, _autoExt = 0; // _autoExt: המשך-אוטומטי בתקרת-הצעדים (בלי לבקש "תמשיך"). מנהל=120 (היה 80) למשימות גדולות
+        // 💎 Opus-סוכן רק ל-AXION (שאר המודלים → שרשרת חינמית בלבד). במשימת-AXION כופים תקרת 10 צעדים — מגן על תקציב Opus.
+        const _isAxion = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
+        if (_isAxion) MAX = Math.min(MAX, 10);
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
@@ -10718,7 +10721,9 @@ async function runNativeAgent(goal, opts) {
             _step('חושב על הצעד הבא… (' + stepN + '/' + MAX + ')', true);
             // 🧠 ההחלטה על הצעד הבא רצה דרך שרשרת GLM→NVIDIA (כמו מוח Axion) — כל ה-GLM לפי הסדר ואז Nemotron של NVIDIA
             // 🧠 GLM-5.3-flash מהיר כברירת-מחדל; ה-GLM המלא נבדק במקביל ונכנס אם ענה (בתוך _agDecide).
-            let decision = _AG_OPUS_ON ? await _agDecideOpus(_sysF, user).catch(() => null) : null;
+            // 💎 היברידי לחיסכון: רק משתמש AXION, ורק צעד כל 3 (3,6,9…) או כשתקוע (_failStreak) → Opus; כל השאר → GLM חינם. חוסך ~66% מעלות Opus למשימה.
+            const _useOpusStep = _isAxion && (((stepN % 3) === 0) || _failStreak > 0);
+            let decision = _useOpusStep ? await _agDecideOpus(_sysF, user).catch(() => null) : null;
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
             if (!decision || !decision.op) {
                 _failStreak++;
