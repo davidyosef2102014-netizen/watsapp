@@ -10842,8 +10842,10 @@ async function runNativeAgent(goal, opts) {
             }
             if (_agentStop) break;
             _actHist.push(_sig); if (_actHist.length > 8) _actHist.shift();
-            // 👄 הפה מדבר רק על רגע משמעותי (milestone) או כשיש בעיה — לא על כל פיפס. רץ במקביל לשרירים.
-            const _tell = decision.milestone === true || (decision.observation && /נכשל|שגיא|בעיה|לא עבד|לא עבדה|תקוע|נתקע|חסר|שבור|conflict|error|fail/i.test(decision.observation));
+            // 👄 הפה (Groq, חינם) מדבר בקול BIRGSOL האחיד — על כל פעולה אמיתית (לא רק milestone), כדי שהמשתמש יראה בזמן אמת מה קורה.
+            //    מדלג רק על קריאות-שגרה זעירות (readfile/ls/grep/note) כדי לא לפטפט על כל פיפס. ככה שקוף + קול אחיד, בלי טוקנים נוספים (Groq חינם).
+            const _bigOp = /^(run|writefile|append|edit|multiedit|python|git|browser|search|fetch|scrape|download|delete|move|copy|mkdir|diff|screenshot|click|type|key|openapp|createpdf|createpptx|subagent|team|camera|readmail|readcalendar|crypto|currency|weather|wiki|news|directions|translate)$/.test(decision.op || '');
+            const _tell = decision.milestone === true || _bigOp || (decision.observation && /נכשל|שגיא|בעיה|לא עבד|לא עבדה|תקוע|נתקע|חסר|שבור|conflict|error|fail/i.test(decision.observation));
             const _mouthP = _tell ? _agMouth((decision.observation ? ('מה שראיתי עכשיו: ' + decision.observation + '\n') : '') + 'מה שאני עומד לעשות: ' + (decision.reason || (decision.op + ' ' + _lbl)) + '\n\nדבר למשתמש בחום ורצף על הרגע הזה — משפט-שניים, בלי לדווח על כל פעולה זעירה.').catch(() => null) : null;
             let nres = '', _wDiff = null;
             try {
