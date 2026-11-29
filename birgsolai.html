@@ -10554,7 +10554,7 @@ async function _agDecideOpus(sysText, userText) {
     try {
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: 'claude-opus-5-5',
-            max_tokens: 1024,
+            max_tokens: 640,
             temperature: 0,
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
             messages: [{ role: 'user', content: String(userText || '') }]
@@ -10678,6 +10678,16 @@ async function runNativeAgent(goal, opts) {
         // 💎 Opus-סוכן רק ל-AXION (שאר המודלים → שרשרת חינמית בלבד). במשימת-AXION כופים תקרת 10 צעדים — מגן על תקציב Opus.
         const _isAxion = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
         if (_isAxion) MAX = Math.min(MAX, 10);
+        // 📅 תקרה יומית: משתמש AXION רגיל = עד 2 משימות-Opus/יום; מעבר לכך המשימה רצה על GLM חינם. ⭐ המנהל פטור (מחליט בעצמו, בלי תקרה).
+        let _opusTaskOn = _isAxion;
+        if (_isAxion && !_admin) {
+            try {
+                const _d = new Date().toISOString().slice(0, 10), _dk = 'birgsol_opus_day_' + _d;
+                const _c = parseInt(localStorage.getItem(_dk) || '0', 10) || 0;
+                if (_c >= 2) { _opusTaskOn = false; }           // ניצל את מכסת היום → GLM בלבד
+                else { localStorage.setItem(_dk, String(_c + 1)); }
+            } catch (e) {}
+        }
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
@@ -10722,7 +10732,7 @@ async function runNativeAgent(goal, opts) {
             // 🧠 ההחלטה על הצעד הבא רצה דרך שרשרת GLM→NVIDIA (כמו מוח Axion) — כל ה-GLM לפי הסדר ואז Nemotron של NVIDIA
             // 🧠 GLM-5.3-flash מהיר כברירת-מחדל; ה-GLM המלא נבדק במקביל ונכנס אם ענה (בתוך _agDecide).
             // 💎 היברידי לחיסכון: רק משתמש AXION, ורק צעד כל 3 (3,6,9…) או כשתקוע (_failStreak) → Opus; כל השאר → GLM חינם. חוסך ~66% מעלות Opus למשימה.
-            const _useOpusStep = _isAxion && (((stepN % 3) === 0) || _failStreak > 0);
+            const _useOpusStep = _opusTaskOn && (((stepN % 3) === 0) || _failStreak > 0);
             let decision = _useOpusStep ? await _agDecideOpus(_sysF, user).catch(() => null) : null;
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
             if (!decision || !decision.op) {
