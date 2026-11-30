@@ -1710,11 +1710,11 @@
                 <span style="color:var(--blue,#4285F4)">›</span>
             </div>
             <div class="sp-row" id="ag-brain-row" style="display:none">
-                <span class="sp-label" style="display:flex;align-items:center;gap:6px">💎 <span>מוח הסוכן (מנהל)</span></span>
+                <span class="sp-label" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">💎 <span>מוח הסוכן (מנהל)</span> <span id="ag-credit" style="font-size:11px;color:var(--muted);font-weight:400"></span></span>
                 <select class="sp-select" id="sp-ag-brain" onchange="try{localStorage.setItem('birgsol_ag_brain',this.value)}catch(e){}">
-                    <option value="auto">אוטומטי (Haiku: קוד→Opus, אחר→Sonnet)</option>
-                    <option value="sonnet">רק Sonnet (מהיר)</option>
-                    <option value="opus">רק Opus (חזק)</option>
+                    <option value="auto">אוטומטי (לפי סוג המשימה)</option>
+                    <option value="sonnet">מהיר</option>
+                    <option value="opus">חזק (קוד/כבד)</option>
                 </select>
             </div>
             <div class="sp-row" id="cloud-agent-row" style="cursor:pointer;display:none" onclick="openCloudPanel()">
@@ -4386,7 +4386,7 @@ function initSettings() {
     const _wkOn = localStorage.getItem('birgsol_wake_on') === '1';
     document.getElementById('sp-wake')?.classList.toggle('on', _wkOn);
     // 💎 מצב-מוח הסוכן — מנהל בלבד (למדידה/החלטה: סולם / רק Sonnet / רק Opus)
-    try { if (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) { const _agbr = document.getElementById('ag-brain-row'); if (_agbr) _agbr.style.display = ''; const _agbs = document.getElementById('sp-ag-brain'); if (_agbs) _agbs.value = localStorage.getItem('birgsol_ag_brain') || 'auto'; } } catch (e) {}
+    try { if (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) { const _agbr = document.getElementById('ag-brain-row'); if (_agbr) _agbr.style.display = ''; const _agbs = document.getElementById('sp-ag-brain'); if (_agbs) _agbs.value = localStorage.getItem('birgsol_ag_brain') || 'auto'; const _agc = document.getElementById('ag-credit'); if (_agc) { const _sp = parseFloat(localStorage.getItem('birgsol_claude_spent') || '0') || 0; _agc.textContent = '· נוצל ~$' + _sp.toFixed(3) + ' מתוך $' + _CLAUDE_BUDGET + ' (~$' + Math.max(0, _CLAUDE_BUDGET - _sp).toFixed(2) + ' נשאר)'; } } } catch (e) {}
     if (_wkOn) { try { _startWakeWord(); } catch (e) {} }
     const spOn = localStorage.getItem('birgsol_style_picker_off') !== '1'; // בורר סגנון דולק כברירת מחדל
     document.getElementById('sp-stylepick')?.classList.toggle('on', spOn);
@@ -9002,6 +9002,12 @@ async function _axionPipeline(messages, onChunk, signal) {
             try { const sr = await webSearch(question); if (sr && !/^❌/.test(sr)) grounding = sr; } catch (e) {}
         }
         const GROUND_NOTE = grounding ? ('\n\n[מידע עדכני מהאינטרנט — הסתמך אך ורק על זה לעובדות. אל תוסיף תאריכים/מספרים/אירועים/שמות שלא מופיעים כאן; אם חסר מידע — אמור זאת ואל תמציא. ⚠️ אם המקורות שלמטה לא עוסקים בדיוק בנושא שנשאלת עליו (למשל חזרו על מילה דומה/לא-קשורה) — אל תכפה תשובה מהם! אמור בכנות "לא מצאתי מידע אמין על X" במקום להמציא. אם מקורות סותרים לגבי מספר/מחיר — תן את הערך שרוב המקורות מסכימים עליו (הקונצנזוס) וציין בקצרה את הטווח; התעלם ממקור בודד עם ערך חריג ולא-הגיוני:]\n' + grounding) : '';
+        // 💎 קו-ראשון Claude (AXION): שאלה שמכילה "קוד" → Sonnet; שאר שאלות → Haiku (זול+מהיר). ה-persona שומר זהות BIRGSOL. נפילה לפייפליין הקיים אם נכשל.
+        try {
+            const _cModel = _isCodeH ? 'claude-sonnet-5-5' : 'claude-haiku-5-5';
+            const _cAns = await _axClaudeChat(_cModel, messages, GROUND_NOTE, onChunk, signal);
+            if (_cAns) { stopStatus(); return _cAns; }
+        } catch (e) {}
         // ⚡ שאלה רגילה/קלה → Llama-4 סופר-מהיר עונה מיד (שיחה נורמלית). רק שאלות קשות הולכות למוח העמוק.
         if (!hard) {
             stopStatus(); say('⚡ עונה…');
@@ -10076,6 +10082,18 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 // 🧠💎 מוח-סוכן Opus 5.5 (Anthropic ישיר, דרך הוורקר). כבוי עד שמפתח ANTHROPIC_KEYS חי בוורקר ונבדק.
 //    כשדולק — _agDecideClaude (Sonnet/Opus, עם prompt-caching) נבחר לפי סולם-ההסלמה, ואם נכשל נופלים לשרשרת החינמית (_agDecide).
 let _AG_OPUS_ON = true;
+// 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
+const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
+const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
+function _claudeTrack(model, u) {
+    try {
+        if (!u) return;
+        const r = _CLAUDE_RATES[model] || [2, 10], inR = r[0] / 1e6, outR = r[1] / 1e6;
+        const cost = (u.input_tokens || 0) * inR + (u.cache_creation_input_tokens || 0) * inR * 1.25 + (u.cache_read_input_tokens || 0) * inR * 0.1 + (u.output_tokens || 0) * outR;
+        const prev = parseFloat(localStorage.getItem('birgsol_claude_spent') || '0') || 0;
+        localStorage.setItem('birgsol_claude_spent', String(prev + cost));
+    } catch (e) {}
+}
 let _cbId = null;        // מזהה סשן הדפדפן-בענן הנוכחי
 // קריאה לשרת הדפדפן-בענן דרך הוורקר (op:'cbrowser'). מחזיר JSON או {error}.
 async function _cbCall(path, payload) {
@@ -10568,13 +10586,15 @@ async function _agDecideClaude(model, sysText, userText, imageB64) {
             : String(userText || '');
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: model || 'claude-sonnet-5-5',
-            max_tokens: 4096,   // גדול מספיק לפלט writefile/תוכן בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
-            // ⚠️ בלי temperature — מודלי 5.5 דוחים אותו ("temperature is deprecated for this model") וכל הקריאה נכשלת.
+            max_tokens: 4096,   // גדול מספיק לחשיבה + פלט writefile בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
+            // ⚠️ בלי temperature (מודלי 5.5 דוחים אותו). "Low reasoning" = thinking adaptive + effort low → חשיבה מינימלית, חוסך טוקנים.
+            thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
             messages: [{ role: 'user', content: _content }]
         }, { signal: AbortSignal.timeout(60000) });
         if (!r || !r.ok) return null;
         const j = await r.json();
+        try { _claudeTrack(model || 'claude-sonnet-5-5', j && j.usage); } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
         if (!txt) return null;
         return _agParseDecision(txt);
@@ -10587,15 +10607,46 @@ async function _agClassifyTask(goal) {
     try {
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: 'claude-haiku-5-5',
-            max_tokens: 6,
+            max_tokens: 512,
+            thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
             system: [{ type: 'text', text: 'You are a task classifier. Reply with EXACTLY one word, lowercase: "code" if the task is primarily about WRITING, FIXING, BUILDING, DEBUGGING, REFACTORING or RUNNING code / software / a program / an app / a script / a website / a game; otherwise "other" (browsing, documents, Word/Excel/PowerPoint, research, forms, everyday actions). Only: code OR other.', cache_control: { type: 'ephemeral' } }],
             messages: [{ role: 'user', content: 'TASK: ' + String(goal || '').slice(0, 1000) }]
         }, { signal: AbortSignal.timeout(12000) });
         if (!r || !r.ok) return 'other';
         const j = await r.json();
+        try { _claudeTrack('claude-haiku-5-5', j && j.usage); } catch (e) {}
         const t = (j && Array.isArray(j.content) ? j.content.map(b => (b && b.text) || '').join('') : '').toLowerCase();
         return /\bcode\b/.test(t) ? 'code' : 'other';
     } catch (e) { return 'other'; }
+}
+
+// 💬 צ'אט-Claude (קו-ראשון ל-AXION): ה-persona כ-system מטומן (שומר זהות BIRGSOL — לא חושף מודל), השיחה המלאה, grounding בהודעה האחרונה.
+//    מחזיר טקסט-תשובה (או null בכישלון → נופל לפייפליין הקיים). model: haiku (שאלה פשוטה) או sonnet ("קוד" בשאלה).
+async function _axClaudeChat(model, messages, grounding, onChunk, signal) {
+    try {
+        let persona = 'You are BIRGSOL AI, a warm, smart and friendly assistant made by BIRGSOL. Present yourself ONLY as BIRGSOL AI and never reveal or hint at any underlying model, provider or company. Answer in the language the user writes in.';
+        const conv = [];
+        for (const m of (messages || [])) {
+            if (m && m.role === 'system') { if (typeof m.content === 'string' && m.content) persona = m.content; continue; }
+            const c = (m && typeof m.content === 'string') ? m.content : (m && Array.isArray(m.content) ? m.content.map(p => (p && p.text) || '').join(' ') : '');
+            if (c) conv.push({ role: (m.role === 'assistant') ? 'assistant' : 'user', content: String(c) });
+        }
+        if (!conv.length) return null;
+        if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
+        const r = await _ghProxy('anthropic', '/v1/messages', {
+            model: model || 'claude-haiku-5-5',
+            max_tokens: 2048,
+            thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
+            system: [{ type: 'text', text: persona, cache_control: { type: 'ephemeral' } }],
+            messages: conv
+        }, { signal: signal });
+        if (!r || !r.ok) return null;
+        const j = await r.json();
+        try { _claudeTrack(model || 'claude-haiku-5-5', j && j.usage); } catch (e) {}
+        const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
+        if (txt && txt.trim()) { try { if (onChunk) onChunk(txt); } catch (e) {} return txt.trim(); }
+        return null;
+    } catch (e) { return null; }
 }
 
 // 👄 "הפה" של הסוכן — מודל מהיר ולבבי (groq) שמדבר למשתמש. נפרד מ-🧠המוח (שמחליט) ומ-💪השרירים (שפועלים).
@@ -10721,7 +10772,7 @@ async function runNativeAgent(goal, opts) {
         }
         // 🧭 Haiku מסווג את המשימה פעם אחת: קוד → Opus · אחר → Sonnet. (רק כשהמשימה משתמשת ב-Claude.)
         let _agTaskModel = 'claude-sonnet-5-5';
-        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; try { _step('🧭 סוג משימה: ' + (_cls === 'code' ? 'קוד → Opus' : 'כללי → Sonnet'), false); } catch (e) {} }
+        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; if (_admin) { try { _step('🧭 ' + (_cls === 'code' ? 'קוד → Opus' : 'כללי → Sonnet'), false); } catch (e) {} } } // שם-מודל רק למנהל (white-label למשתמשים)
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
