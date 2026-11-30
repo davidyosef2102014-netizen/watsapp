@@ -1712,8 +1712,8 @@
             <div class="sp-row" id="ag-brain-row" style="display:none">
                 <span class="sp-label" style="display:flex;align-items:center;gap:6px">💎 <span>מוח הסוכן (מנהל)</span></span>
                 <select class="sp-select" id="sp-ag-brain" onchange="try{localStorage.setItem('birgsol_ag_brain',this.value)}catch(e){}">
-                    <option value="ladder">סולם (GLM+Sonnet+Opus)</option>
-                    <option value="sonnet">רק Sonnet (מהיר, בלי 429)</option>
+                    <option value="auto">אוטומטי (Haiku: קוד→Opus, אחר→Sonnet)</option>
+                    <option value="sonnet">רק Sonnet (מהיר)</option>
                     <option value="opus">רק Opus (חזק)</option>
                 </select>
             </div>
@@ -4386,7 +4386,7 @@ function initSettings() {
     const _wkOn = localStorage.getItem('birgsol_wake_on') === '1';
     document.getElementById('sp-wake')?.classList.toggle('on', _wkOn);
     // 💎 מצב-מוח הסוכן — מנהל בלבד (למדידה/החלטה: סולם / רק Sonnet / רק Opus)
-    try { if (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) { const _agbr = document.getElementById('ag-brain-row'); if (_agbr) _agbr.style.display = ''; const _agbs = document.getElementById('sp-ag-brain'); if (_agbs) _agbs.value = localStorage.getItem('birgsol_ag_brain') || 'ladder'; } } catch (e) {}
+    try { if (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) { const _agbr = document.getElementById('ag-brain-row'); if (_agbr) _agbr.style.display = ''; const _agbs = document.getElementById('sp-ag-brain'); if (_agbs) _agbs.value = localStorage.getItem('birgsol_ag_brain') || 'auto'; } } catch (e) {}
     if (_wkOn) { try { _startWakeWord(); } catch (e) {} }
     const spOn = localStorage.getItem('birgsol_style_picker_off') !== '1'; // בורר סגנון דולק כברירת מחדל
     document.getElementById('sp-stylepick')?.classList.toggle('on', spOn);
@@ -10569,7 +10569,7 @@ async function _agDecideClaude(model, sysText, userText, imageB64) {
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: model || 'claude-sonnet-5-5',
             max_tokens: 4096,   // גדול מספיק לפלט writefile/תוכן בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
-            temperature: 0,
+            // ⚠️ בלי temperature — מודלי 5.5 דוחים אותו ("temperature is deprecated for this model") וכל הקריאה נכשלת.
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
             messages: [{ role: 'user', content: _content }]
         }, { signal: AbortSignal.timeout(60000) });
@@ -10579,6 +10579,23 @@ async function _agDecideClaude(model, sysText, userText, imageB64) {
         if (!txt) return null;
         return _agParseDecision(txt);
     } catch (e) { return null; }
+}
+
+// 🧭 מסווג-משימה (Haiku 5.5 — זול+מהיר): מחזיר 'code' (בניית/תיקון/הרצת קוד/תוכנה/אתר/סקריפט) או 'other' (דפדפן/מסמכים/כללי).
+//    לפי זה נבחר מוח-הסוכן: code → Opus · other → Sonnet. ברירת-מחדל בכישלון: 'other' (Sonnet, הזול).
+async function _agClassifyTask(goal) {
+    try {
+        const r = await _ghProxy('anthropic', '/v1/messages', {
+            model: 'claude-haiku-5-5',
+            max_tokens: 6,
+            system: [{ type: 'text', text: 'You are a task classifier. Reply with EXACTLY one word, lowercase: "code" if the task is primarily about WRITING, FIXING, BUILDING, DEBUGGING, REFACTORING or RUNNING code / software / a program / an app / a script / a website / a game; otherwise "other" (browsing, documents, Word/Excel/PowerPoint, research, forms, everyday actions). Only: code OR other.', cache_control: { type: 'ephemeral' } }],
+            messages: [{ role: 'user', content: 'TASK: ' + String(goal || '').slice(0, 1000) }]
+        }, { signal: AbortSignal.timeout(12000) });
+        if (!r || !r.ok) return 'other';
+        const j = await r.json();
+        const t = (j && Array.isArray(j.content) ? j.content.map(b => (b && b.text) || '').join('') : '').toLowerCase();
+        return /\bcode\b/.test(t) ? 'code' : 'other';
+    } catch (e) { return 'other'; }
 }
 
 // 👄 "הפה" של הסוכן — מודל מהיר ולבבי (groq) שמדבר למשתמש. נפרד מ-🧠המוח (שמחליט) ומ-💪השרירים (שפועלים).
@@ -10702,6 +10719,9 @@ async function runNativeAgent(goal, opts) {
                 else { localStorage.setItem(_dk, String(_c + 1)); }
             } catch (e) {}
         }
+        // 🧭 Haiku מסווג את המשימה פעם אחת: קוד → Opus · אחר → Sonnet. (רק כשהמשימה משתמשת ב-Claude.)
+        let _agTaskModel = 'claude-sonnet-5-5';
+        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; try { _step('🧭 סוג משימה: ' + (_cls === 'code' ? 'קוד → Opus' : 'כללי → Sonnet'), false); } catch (e) {} }
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
@@ -10749,15 +10769,10 @@ async function runNativeAgent(goal, opts) {
             //    Sonnet מחליף את Opus בצעדים הרגילים (חצי מחיר), ו-Opus שמור רק כשהסוכן באמת נתקע/לולאה. נפילה ל-GLM חינם אם Anthropic נכשל.
             let decision = null;
             if (_opusTaskOn) {
-                const _stuck = _failStreak > 0 || _consecErr >= 2 || _sameErr >= 2;
-                // ⚙️ מצב-מוח (מנהל בלבד): ברירת-מחדל 'sonnet' = Sonnet בכל צעד (מהיר, בלי GLM). 'opus'=הכל Opus · 'ladder'=סולם GLM+Sonnet+Opus. בורר בהגדרות.
-                let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'sonnet'; } catch (e) { if (_admin) _bm = 'sonnet'; }
-                let _m = null;
-                if (_bm === 'sonnet') _m = _stuck ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; // Sonnet בכל צעד; תקוע → Opus. בלי GLM.
-                else if (_bm === 'opus') _m = 'claude-opus-5-5';
-                else if (_stuck) _m = 'claude-opus-5-5';            // סולם: תקוע → Opus
-                else if ((stepN % 3) === 0) _m = 'claude-sonnet-5-5'; // סולם: תקופתי → Sonnet
-                if (_m) decision = await _agDecideClaude(_m, _sysF, user).catch(() => null);
+                // 💎 מודל לפי סיווג-Haiku: קוד → Opus · אחר → Sonnet (נקבע פעם אחת למשימה). המנהל יכול לכפות בבורר ההגדרות.
+                let _m = _agTaskModel;
+                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-5'; else if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} } // 'auto' = לפי המסווג
+                decision = await _agDecideClaude(_m, _sysF, user).catch(() => null);
             }
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
             if (!decision || !decision.op) {
@@ -11225,13 +11240,10 @@ async function _browserAgent(goal, opts) {
             if (_opusTaskOn) {
                 try {
                     const _sbC = (state.screenshot && state.screenshot.includes(',')) ? state.screenshot.split(',')[1] : '';
-                    let _bm = 'ladder'; try { if (_admin) _bm = localStorage.getItem('birgsol_ag_brain') || 'sonnet'; } catch (e) { if (_admin) _bm = 'sonnet'; }
-                    let _m = null;
-                    if (_bm === 'sonnet') _m = (_failStreak > 0) ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; // Sonnet בכל צעד; תקוע → Opus. בלי GLM.
-                    else if (_bm === 'opus') _m = 'claude-opus-5-5';
-                    else if (_failStreak > 0) _m = 'claude-opus-5-5';          // תקוע → Opus
-                    else if ((stepN % 3) === 0) _m = 'claude-sonnet-5-5';      // תקופתי → Sonnet
-                    if (_m) decision = await _agDecideClaude(_m, sys, user, _sbC).catch(() => null);
+                    // 💎 סוכן-דפדפן = משימת 'other' → Sonnet תמיד (מהיר, עם ראייה). המנהל יכול לכפות Opus בבורר.
+                    let _m = 'claude-sonnet-5-5';
+                    if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} }
+                    decision = await _agDecideClaude(_m, sys, user, _sbC).catch(() => null);
                 } catch (e) {}
             }
             if (!decision || !decision.op) try {
