@@ -4023,6 +4023,14 @@ function updateGreeting() {
 function toggleSettings() {
     const panel = document.getElementById('settings-panel');
     panel.classList.toggle('open');
+    // 💎 שורת המנהל (מוח הסוכן + קרדיט + גרסה) — מוצגת בכל פתיחה, כש-currentUser כבר קיים (ב-applyUILang של הטעינה הוא עדיין null).
+    try {
+        if (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) {
+            const _agbr = document.getElementById('ag-brain-row'); if (_agbr) _agbr.style.display = '';
+            const _agbs = document.getElementById('sp-ag-brain'); if (_agbs) _agbs.value = localStorage.getItem('birgsol_ag_brain') || 'auto';
+            const _agc = document.getElementById('ag-credit'); if (_agc) { const _sp = parseFloat(localStorage.getItem('birgsol_claude_spent') || '0') || 0; _agc.textContent = '· ' + _APP_VER + ' · נוצל ~$' + _sp.toFixed(3) + ' מתוך $' + _CLAUDE_BUDGET + ' (~$' + Math.max(0, _CLAUDE_BUDGET - _sp).toFixed(2) + ' נשאר)'; }
+        }
+    } catch (e) {}
 }
 
 function applyGreet(val) {
@@ -10084,7 +10092,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v176'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v177'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
