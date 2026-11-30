@@ -8994,9 +8994,8 @@ async function _axionPipeline(messages, onChunk, signal) {
     // 🧭 הנתב (מודל חלש, gpt-oss-20b) מחליט לבד את הרמה: fast (מהיר), mid (קוד קל→GLM-4.7), deep (קוד קשה→GLM-5.3).
     const _isCodeH = /קוד|code|coding|תכנת|פונקצי|function|\bclass\b|סקריפט|\bscript\b|באג|\bbug\b|debug|שגיא|\berror\b|crash|javascript|\bjs\b|python|\bhtml\b|\bcss\b|\bsql\b|\bapi\b|regex|algorithm|אלגוריתם|תתקן|לתקן|refactor|לולאה|מערך|array/i.test(question);
     const _isHardH = question.length > 220 || /פסק.?דין|חוק |רפוא|הוכ|אלגוריתם מורכב|complex|optimi|architecture|ארכיטקטור/i.test(question);
-    let level = await _axRouter(question, signal);
-    if (!level) level = _isHardH ? 'deep' : (_isCodeH ? 'mid' : 'fast'); // גיבוי היוריסטי
-    const hard = (level !== 'fast'); // "קשה" = כל מה שלא מהיר (הולך למוח)
+    // ⚡ הנתב (_axRouter) הפך ל"עצלן" — רץ רק אם Claude נכשל (חוסך קריאה מיותרת לפני כל תשובה → מהיר יותר).
+    let level = null, hard = false;
     // אינדיקציית "Thinking" באנגלית, עדינה, בלי טיימר — עד שהתשובה מופיעה (מוחלף ע"י התשובה בסוף).
     const say = () => {};
     const sayThink = () => { try { onChunk('Thinking…'); } catch (e) {} };
@@ -9016,6 +9015,8 @@ async function _axionPipeline(messages, onChunk, signal) {
             const _cAns = await _axClaudeChat(_cModel, messages, GROUND_NOTE, onChunk, signal);
             if (_cAns) { stopStatus(); return _cAns; }
         } catch (e) {}
+        // 🧭 Claude נכשל → עכשיו (ורק עכשיו) מריצים את הנתב לקבוע רמה לשרשרת החינמית.
+        level = await _axRouter(question, signal); if (!level) level = _isHardH ? 'deep' : (_isCodeH ? 'mid' : 'fast'); hard = (level !== 'fast');
         // ⚡ שאלה רגילה/קלה → Llama-4 סופר-מהיר עונה מיד (שיחה נורמלית). רק שאלות קשות הולכות למוח העמוק.
         if (!hard) {
             stopStatus(); say('⚡ עונה…');
@@ -10092,7 +10093,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v177'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v178'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
