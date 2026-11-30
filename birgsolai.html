@@ -10092,7 +10092,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v179'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v180'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
@@ -10781,7 +10781,7 @@ async function runNativeAgent(goal, opts) {
         }
         // 🧭 Haiku מסווג את המשימה פעם אחת: קוד → Opus · אחר → Sonnet. (רק כשהמשימה משתמשת ב-Claude.)
         let _agTaskModel = 'claude-sonnet-5-5';
-        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; if (_admin) { try { _step('🧭 ' + (_cls === 'code' ? 'קוד → Opus' : 'כללי → Sonnet'), false); } catch (e) {} } } // שם-מודל רק למנהל (white-label למשתמשים)
+        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; if (_admin) { try { _step('🧭 סוג משימה: ' + (_cls === 'code' ? 'קוד' : 'כללי'), false); } catch (e) {} } } // רק סוג-המשימה, בלי שם-מודל (white-label)
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
