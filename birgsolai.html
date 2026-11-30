@@ -2748,11 +2748,10 @@ async function _genSmartTitle(convId) {
     // כותרת פגומה מגרסה קודמת — ננקה וניצור מחדש
     if (conv.smartTitle && _badSmartTitle(conv.smartTitle)) conv.smartTitle = null;
     if (conv.smartTitle) return;
-    // ברכה/הודעה זעירה — אין נושא אמיתי, והמודל ימציא כותרת שגויה. נשאיר את הטקסט המקורי ככותרת.
+    // גם לברכה/שיחת-חולין ניתן כותרת תיאורית (למשל "שיחת התעניינות") — לא משאירים את הטקסט הגולמי.
     const _firstU = conv.messages.find(m => m.role === 'user');
     const _firstUStr = (_firstU && typeof _firstU.content === 'string') ? _firstU.content.trim() : '';
-    const _isGreeting = /^(שלום|היי+|הי|אהלן|מה נשמע|מה קורה|מה המצב|מה קורה\?|בוקר טוב|ערב טוב|לילה טוב|צהריים טובים|שבת שלום|hi+|hello+|hey+|yo)[\s!.,?׳״]*$/i.test(_firstUStr);
-    if (_firstUStr.length < 3 || _isGreeting) return;
+    if (_firstUStr.length < 2) return;
     _titleBusy = true;
     try {
         const sample = conv.messages.slice(0, 4)
@@ -2761,7 +2760,7 @@ async function _genSmartTitle(convId) {
         const res = await _ghProxy('groq', '/openai/v1/chat/completions', {
             model: 'openai/gpt-oss-120b', temperature: 0.2, max_tokens: 60,
             messages: [
-                { role: 'system', content: 'אתה נותן שמות לשיחות. קבל קטע שיחה והחזר נושא קצר של 2-4 מילים בשפת השיחה. בסס את הכותרת אך ורק על מה שנכתב בשיחה בפועל — אסור בהחלט להמציא נושא, שם או פרט שלא הופיע. אם אין נושא ברור (למשל רק ברכה או שיחת חולין), החזר את המילים הראשונות של המשתמש כמו שהן. דוגמאות טובות: "השוואת טלוויזיות", "מתכון פסטה", "עזרה בקוד פייתון". אסור מילים משתמש/עוזר/שיחה/כותרת, אסור נקודתיים, מרכאות או נקודה. החזר את הנושא בלבד.' },
+                { role: 'system', content: 'אתה נותן כותרות קצרות ותיאוריות לשיחות. קבל קטע שיחה והחזר כותרת של 2-4 מילים בשפת השיחה שמתארת על מה השיחה. בסס את הכותרת על התוכן בפועל — אל תמציא שם/מספר/עובדה ספציפית שלא הופיעו. ⭐ גם לשיחת-חולין/ברכה תן כותרת תיאורית שמאפיינת את סוג השיחה (אל תחזור על הטקסט הגולמי): "מה נשמע" → "שיחת התעניינות" · "שלום" → "ברכת שלום" · "בוקר טוב" → "ברכת בוקר" · "סתם מדבר" → "שיחת חולין". דוגמאות לנושא: "השוואת טלוויזיות", "מתכון פסטה", "עזרה בקוד פייתון". אסור המילים משתמש/עוזר/שיחה/כותרת כשלעצמן, אסור נקודתיים/מרכאות/נקודה. החזר את הכותרת בלבד.' },
                 { role: 'user', content: sample }
             ]
         }, { signal: AbortSignal.timeout(12000) });
@@ -10093,7 +10092,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v178'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v179'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
@@ -10654,7 +10653,7 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal) {
         const j = await r.json();
         try { _claudeTrack(model || 'claude-haiku-5-5', j && j.usage); } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
-        if (txt && txt.trim()) { try { if (onChunk) onChunk(txt); } catch (e) {} return txt.trim(); }
+        if (txt && txt.trim()) { const _t = txt.trim(); try { if (onChunk) await _typewriter(_t, onChunk, 8); } catch (e) {} return _t; } // ✨ אפקט הקלדה אות-אות (לא "בבום")
         return null;
     } catch (e) { return null; }
 }
