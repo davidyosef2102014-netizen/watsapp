@@ -10092,7 +10092,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v182'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v183'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
@@ -10595,9 +10595,9 @@ async function _agDecideClaude(model, sysText, userText, imageB64) {
             : String(userText || '');
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: model || 'claude-sonnet-5-5',
-            max_tokens: 4096,   // גדול מספיק לחשיבה + פלט writefile בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
-            // ⚠️ בלי temperature (מודלי 5.5 דוחים אותו). "Low reasoning" = thinking adaptive + effort low → חשיבה מינימלית, חוסך טוקנים.
-            thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
+            max_tokens: 8000,   // מקום לחשיבה (medium ל-Opus) + פלט writefile/קוד בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
+            // ⚠️ בלי temperature (מודלי 5.5 דוחים אותו). קוד (Opus) → effort:medium לחשיבה עמוקה יותר ואיכות-קוד; שאר (Sonnet) → low (זול+מהיר).
+            thinking: { type: 'adaptive' }, output_config: { effort: (model === 'claude-opus-5-5') ? 'medium' : 'low' },
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
             messages: [{ role: 'user', content: _content }]
         }, { signal: AbortSignal.timeout(60000) });
