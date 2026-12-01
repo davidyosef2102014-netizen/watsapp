@@ -10092,7 +10092,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v181'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v182'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
@@ -11152,6 +11152,8 @@ async function _browserAgent(goal, opts) {
     opts = opts || {};
     if (!opts.isFollowup) { _lastAgentGoal = goal; _lastAgentKind = 'browser'; _lastAgentConv = currentConvId; _saveAgentState(); }
     const _admin = ADMIN_USERS.includes(currentUser);
+    // 💎 מצב "סולו" ל-AXION בסוכן-הדפדפן (Sonnet לבד): בלי פה/מתכנן — רואים רק את מחשבות המודל.
+    const _solo = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
     if (currentTier !== 'pro' && currentTier !== 'ultra' && !_admin) {
         if (!opts.skipUser) addMsg('user', goal);
         addMsg('ai', 'סוכן הדפדפן זמין ל-Pro ו-Ultra בלבד. שדרג כדי ש-BIRGSOL יפעל בדפדפן עבורך.');
@@ -11236,7 +11238,7 @@ async function _browserAgent(goal, opts) {
         }
         // 🗺️ תכנון תחילה (Plan-and-Solve) — מפרק את המטרה לרשימת צעדים לפני הביצוע, ומציג אותה. עוזר במשימות מרובות-שלבים.
         let _plan = '';
-        try {
+        if (!_solo) try {
             const _natP = (typeof _isDesktop === 'function' && _isDesktop());
             _step('מתכנן את המשימה…', true);
             const _psys = 'You plan tasks for an autonomous agent that controls a real browser' + (_natP ? ', a terminal and files' : '') + '. Break the GOAL into a SHORT ordered plan (2-6 concrete high-level steps). Reply with ONLY JSON: {"plan":["צעד 1","צעד 2", ...]} — steps in Hebrew, concise.';
@@ -11347,12 +11349,12 @@ async function _browserAgent(goal, opts) {
             if (decision.done) {
                 _step('הושלם ✓', false); _finishHdr(); txt.innerHTML = '';
                 const _recap = (typeof stepsLog !== 'undefined' && Array.isArray(stepsLog)) ? stepsLog.slice(-10).join('\n').slice(0, 1800) : '';
-                let _fin = await _agMouth('המשימה הושלמה.' + (_recap ? ' הצעדים והתוצאות בפועל:\n' + _recap : '') + '\n\nסיכום המוח: ' + (decision.answer || 'בוצע') + '\n\nנסח למשתמש הודעת סיום חמה ואנושית בגוף ראשון שמסכמת את כל מה שעשיתי ואת התוצאות — אם ביצעתי כמה דברים, ציין את כולם ואת הערך של כל אחד (אל תשמיט אף חלק). טבעי וחם כמו חבר, לא רובוטי, 2-4 משפטים.') || decision.answer || 'סיימתי בהצלחה.';
+                let _fin = _solo ? (decision.answer || 'סיימתי בהצלחה.') : (await _agMouth('המשימה הושלמה.' + (_recap ? ' הצעדים והתוצאות בפועל:\n' + _recap : '') + '\n\nסיכום המוח: ' + (decision.answer || 'בוצע') + '\n\nנסח למשתמש הודעת סיום חמה ואנושית בגוף ראשון שמסכמת את כל מה שעשיתי ואת התוצאות — אם ביצעתי כמה דברים, ציין את כולם ואת הערך של כל אחד (אל תשמיט אף חלק). טבעי וחם כמו חבר, לא רובוטי, 2-4 משפטים.') || decision.answer || 'סיימתי בהצלחה.');
                 const ans = document.createElement('div'); try { ans.innerHTML = mdSafe(_fin); } catch (e) { ans.textContent = _fin; } txt.appendChild(ans); hist[hist.length - 1].content = _fin; break;
             }
             // 👄 הפה מדבר רק על רגע משמעותי (milestone) או כשיש בעיה — לא על כל פיפס. רץ במקביל לשרירים.
             const _tellB = decision.milestone === true || (decision.observation && /נכשל|שגיא|בעיה|לא עבד|לא עבדה|תקוע|נתקע|חסר|שבור|error|fail/i.test(decision.observation));
-            const _mouthBP = _tellB ? _agMouth((decision.observation ? ('מה שראיתי עכשיו: ' + decision.observation + '\n') : '') + 'מה שאני עומד לעשות: ' + (decision.reason || String(decision.op)) + '\n\nדבר למשתמש בחום ורצף על הרגע הזה — משפט-שניים, בלי לדווח על כל פעולה זעירה.').catch(() => null) : null;
+            const _mouthBP = (_tellB && !_solo) ? _agMouth((decision.observation ? ('מה שראיתי עכשיו: ' + decision.observation + '\n') : '') + 'מה שאני עומד לעשות: ' + (decision.reason || String(decision.op)) + '\n\nדבר למשתמש בחום ורצף על הרגע הזה — משפט-שניים, בלי לדווח על כל פעולה זעירה.').catch(() => null) : null;
 
             // 🖥️ כלי דסקטופ — טרמינל / קריאת-קובץ / כתיבת-קובץ (הסוכן עובר בין דפדפן, טרמינל וקבצים לבד; מנהל בדסקטופ בלבד)
             if (['run', 'readfile', 'writefile'].includes(decision.op)) {
