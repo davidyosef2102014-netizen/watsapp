@@ -10092,7 +10092,7 @@ let _agUseCloud = false; // כשדולק — _agLook/_agAct מנתבים לענ�
 let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
-const _APP_VER = 'v180'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
+const _APP_VER = 'v181'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
 const _CLAUDE_RATES = { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
@@ -10742,10 +10742,12 @@ async function runNativeAgent(goal, opts) {
         // ⚡ ייעול (#1): מזהים "משימה פשוטה" (פעולה אחת — המרה/שליפה/שאלה/חישוב) מול משימת-קוד (קוד/קבצים/בנייה/דיבאג).
         //    משימה פשוטה מתחילה מיד — בלי פתיח-מוח, בלי תכנון, בלי הקשר-שיחה, בלי ping-דפדפן ובלי אימות-סיום כבד. חוסך כמה קריאות-מודל ועד ~3ש' המתנה.
         const _needsPlan = String(goal || '').length > 80 || /קוד\b|קובץ|קבצים|פרויקט|\brepo\b|תקן|תתקן|refactor|ריפקטור|אתר\b|אפליקצי|מערכת|טסט|בדיק|תבנה|בנה\b|תממש|דיבאג|debug|באג|שרת|\bserver\b|deploy|פרוס|מצגת|word|excel|docx|xlsx|pptx|תורה|פרש/i.test(String(goal || ''));
-        // 👄 פתיח מיידי — רק למשימה מורכבת (שתימשך); למשימה פשוטה התשובה מגיעה מיד, אז פתיח = קריאת-מודל מיותרת. (#2)
-        if (!opts.isFollowup && _needsPlan) { _agMouth('המשתמש ביקש: ' + goal + '\n\nאמור משפט פתיחה אחד, קצר וחם — שאתה מתחיל לעבוד על זה עכשיו. בלי לפרט תוכנית, בלי רשימות.').then(_o => { if (_o) _liveSay(body, _o); }).catch(() => {}); }
+        // 💎 מצב "סולו" ל-AXION (המודל Opus/Sonnet עובד לבד): בלי פה (Groq)/מתכנן/שופט — רואים רק את המחשבות שלו (ה-reason בכל צעד).
+        const _solo = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
+        // 👄 פתיח מיידי — רק למשימה מורכבת; לא ב-solo (המודל לבד). (#2)
+        if (!opts.isFollowup && _needsPlan && !_solo) { _agMouth('המשתמש ביקש: ' + goal + '\n\nאמור משפט פתיחה אחד, קצר וחם — שאתה מתחיל לעבוד על זה עכשיו. בלי לפרט תוכנית, בלי רשימות.').then(_o => { if (_o) _liveSay(body, _o); }).catch(() => {}); }
         let _plan = '';
-        if (_needsPlan) try {
+        if (_needsPlan && !_solo) try {
             _step('מתכנן את המשימה…', true);
             const _pr = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: 'You plan tasks for an autonomous CODING agent with a real terminal, file read/write, content-search (grep), GitHub deploy, and web search. Break the GOAL into a SHORT ordered plan (2-6 concrete steps). Guidance: start with EXPLORATION (grep/ls to find the exact files) when touching existing code; if the goal is to build a file FROM a LARGE EXTERNAL data source with many records (dozens or more), plan to write a GENERATOR SCRIPT that reads the data and outputs the whole file (not record-by-record) — BUT if the data is small or given inline in the goal (a handful of records), plan to write the final file DIRECTLY in ONE step, with NO data file, NO generator script and NO browser step; always end with a VERIFY step (read the output / run it). Reply ONLY JSON: {"plan":["צעד 1", ...]} in Hebrew.' }, { role: 'user', content: 'GOAL: ' + goal }], temperature: 0.2, max_tokens: 400, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(10000) }); // ⚡ 10ש' (היה 15) — התכנון best-effort, לא מחכים לו הרבה
             if (_pr.ok) { const _pj = await _pr.json(); const _pc = JSON.parse((_pj?.choices?.[0]?.message?.content || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); if (_pc && Array.isArray(_pc.plan) && _pc.plan.length) { _plan = _pc.plan.map((s, i) => (i + 1) + '. ' + s).join('\n'); } /* התוכנית נשמרת למוח אך לא מוצגת כרשימה (בקשת דוד) */ }
@@ -10781,7 +10783,8 @@ async function runNativeAgent(goal, opts) {
         }
         // 🧭 Haiku מסווג את המשימה פעם אחת: קוד → Opus · אחר → Sonnet. (רק כשהמשימה משתמשת ב-Claude.)
         let _agTaskModel = 'claude-sonnet-5-5';
-        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; if (_admin) { try { _step('🧭 סוג משימה: ' + (_cls === 'code' ? 'קוד' : 'כללי'), false); } catch (e) {} } } // רק סוג-המשימה, בלי שם-מודל (white-label)
+        // 💎 מודל לפי סיווג-Haiku: קוד → Opus · אחר → Sonnet. (מצב-סולו `_solo` כבר הוגדר בראש הפונקציה.)
+        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-5' : 'claude-sonnet-5-5'; }
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
@@ -10802,7 +10805,7 @@ async function runNativeAgent(goal, opts) {
                 try { if (cw && row && row.parentNode === cw && cw.lastChild !== row) cw.appendChild(row); } catch (e) {}
                 stepsLog.push('🗣️ המשתמש הוסיף עכשיו הוראה תוך כדי המשימה — קרא אותה והתאם את ההמשך מיד (זו הנחיה חדשה מהמשתמש, לא פלט כלי): "' + _inj + '"');
                 _step('קלטתי הודעה תוך כדי — מתאים את המשימה', false);
-                try { _agMouth('המשתמש הוסיף הנחיה תוך כדי שעבדת: "' + _inj + '". אמור משפט אחד קצר וחם שקלטת ושאתה מתאים — בלי לפרט תוכנית.').then(_o => { if (_o) { _liveSay(body, _o); try { if (cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} } }).catch(() => {}); } catch (e) {}
+                try { if (!_solo) _agMouth('המשתמש הוסיף הנחיה תוך כדי שעבדת: "' + _inj + '". אמור משפט אחד קצר וחם שקלטת ושאתה מתאים — בלי לפרט תוכנית.').then(_o => { if (_o) { _liveSay(body, _o); try { if (cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} } }).catch(() => {}); } catch (e) {}
             }
             const sys = '🎖️ YOU ARE IN FULL COMMAND of a real toolbox (terminal, files, code, web search, network, the browser, Office, and more) — YOU decide which tool to use and when, on your own, toward the goal; never wait to be told which tool and never just describe what could be done — reach for the right tool and DO it.\n'
                 + '⚙️ OPERATE LIKE A SHARP SENIOR ENGINEER: read the LAST tool output → work out the REAL cause → choose the ONE best next action with the RIGHT tool for it → then verify. Two hard rules: (1) NEVER repeat an action that just failed or did not help — if something failed, diagnose the exact error and do something DIFFERENT (another tool, another approach, a probe step), never the same thing again hoping it works. (2) STOP the moment the goal is genuinely done (done:true), and do not keep going once it is complete. Pick tools by the real GOAL, not by habit.\n'
@@ -10881,9 +10884,9 @@ async function runNativeAgent(goal, opts) {
                     }
                 }
                 _step('הושלם ✓', false); _finishHdr(); txt.innerHTML = '';
-                // 👄 הפה מנסח את התשובה הסופית בחום; המוח רק נתן סיכום עובדתי
+                // 👄 הפה מנסח את התשובה הסופית בחום; ב-solo (AXION) המודל עצמו נותן את התשובה (בלי פה).
                 const _recap = (typeof stepsLog !== 'undefined' && Array.isArray(stepsLog)) ? stepsLog.slice(-10).join('\n').slice(0, 1800) : '';
-                let _fin = await _agMouth('המשימה הושלמה.' + (_recap ? ' הצעדים והתוצאות בפועל:\n' + _recap : '') + '\n\nסיכום המוח: ' + (decision.answer || 'בוצע') + '\n\nנסח למשתמש הודעת סיום חמה ואנושית בגוף ראשון שמסכמת את כל מה שעשיתי ואת התוצאות — אם ביצעתי כמה דברים, ציין את כולם ואת הערך של כל אחד (אל תשמיט אף חלק). טבעי וחם כמו חבר, לא רובוטי, 2-4 משפטים.') || decision.answer || 'סיימתי בהצלחה.';
+                let _fin = _solo ? (decision.answer || 'סיימתי בהצלחה.') : (await _agMouth('המשימה הושלמה.' + (_recap ? ' הצעדים והתוצאות בפועל:\n' + _recap : '') + '\n\nסיכום המוח: ' + (decision.answer || 'בוצע') + '\n\nנסח למשתמש הודעת סיום חמה ואנושית בגוף ראשון שמסכמת את כל מה שעשיתי ואת התוצאות — אם ביצעתי כמה דברים, ציין את כולם ואת הערך של כל אחד (אל תשמיט אף חלק). טבעי וחם כמו חבר, לא רובוטי, 2-4 משפטים.') || decision.answer || 'סיימתי בהצלחה.');
                 const ans = document.createElement('div'); try { ans.innerHTML = mdSafe(_fin); } catch (e) { ans.textContent = _fin; } txt.appendChild(ans); hist[hist.length - 1].content = _fin; break;
             }
             const _cmd = String(decision.cmd || decision.command || ''), _path = String(decision.path || decision.file || ''), _content = decision.content != null ? String(decision.content) : '', _q = String(decision.query || '');
@@ -10916,8 +10919,8 @@ async function runNativeAgent(goal, opts) {
                     if (!_m) _m = 'נתקעתי — ניסיתי שוב ושוב את אותה פעולה (' + _lbl.slice(0, 50) + ') והיא לא מקדמת. עדיף שנחשוב יחד; תכתוב "תמשיך" עם כיוון אחר ואמשיך.';
                     const _a = document.createElement('div'); try { _a.innerHTML = mdSafe(_m); } catch (e) { _a.textContent = _m; } txt.appendChild(_a); hist[hist.length - 1].content = _m; break;
                 }
-                // 🧭 לולאה זוהתה (ועוד לא עוצרים) — מתייעצים עם השופט לכיוון חדש קונקרטי ומזריקים אותו למוח כדי להישבר מהתבנית (self-correct במקום להיתקע).
-                try {
+                // 🧭 לולאה זוהתה — בלי solo מתייעצים עם השופט (Groq). ב-solo (AXION) המודל החזק לבד — בלי שופט.
+                if (!_solo) try {
                     _step('זוהתה לולאה — מתייעץ עם השופט לכיוון אחר…', true);
                     const _jr = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: 'You are the JUDGE of an autonomous coding agent that is STUCK in a loop (repeating the same action without making progress). Give ONE short, CONCRETE Hebrew hint for a DIFFERENT approach that breaks the loop and reaches the goal — for example: write a generator script instead of editing by hand, run the thing to see the REAL error, explore with ls, split a big file, or read the actual output before acting. Do NOT dictate exact code. Reply with ONLY JSON: {"advice":"<one concrete Hebrew sentence>"}' }, { role: 'user', content: 'GOAL: ' + goal + '\nThe agent keeps repeating: ' + decision.op + ' ' + _lbl + '\nRECENT ACTIONS:\n' + stepsLog.slice(-10).join('\n').slice(0, 3000) }], temperature: 0.2, max_tokens: 200, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(12000) });
                     if (_jr && _jr.ok) { const _jj = await _jr.json(); const _jd = JSON.parse((_jj?.choices?.[0]?.message?.content || '{}').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); if (_jd && _jd.advice) { stepsLog.push('🧭 JUDGE (שבירת-לולאה): ' + String(_jd.advice).slice(0, 200) + ' — נסה את הכיוון הזה עכשיו, לא את מה שחזרת עליו.'); _step('השופט: ' + String(_jd.advice).slice(0, 55), false); } }
@@ -10941,7 +10944,7 @@ async function runNativeAgent(goal, opts) {
             //    מדלג רק על קריאות-שגרה זעירות (readfile/ls/grep/note) כדי לא לפטפט על כל פיפס. ככה שקוף + קול אחיד, בלי טוקנים נוספים (Groq חינם).
             const _bigOp = /^(run|writefile|append|edit|multiedit|python|git|browser|search|fetch|scrape|download|delete|move|copy|mkdir|diff|screenshot|click|type|key|openapp|createpdf|createpptx|subagent|team|camera|readmail|readcalendar|crypto|currency|weather|wiki|news|directions|translate)$/.test(decision.op || '');
             const _tell = decision.milestone === true || _bigOp || (decision.observation && /נכשל|שגיא|בעיה|לא עבד|לא עבדה|תקוע|נתקע|חסר|שבור|conflict|error|fail/i.test(decision.observation));
-            const _mouthP = _tell ? _agMouth((decision.observation ? ('מה שראיתי עכשיו: ' + decision.observation + '\n') : '') + 'מה שאני עומד לעשות: ' + (decision.reason || (decision.op + ' ' + _lbl)) + '\n\nדבר למשתמש בחום ורצף על הרגע הזה — משפט-שניים, בלי לדווח על כל פעולה זעירה.').catch(() => null) : null;
+            const _mouthP = (_tell && !_solo) ? _agMouth((decision.observation ? ('מה שראיתי עכשיו: ' + decision.observation + '\n') : '') + 'מה שאני עומד לעשות: ' + (decision.reason || (decision.op + ' ' + _lbl)) + '\n\nדבר למשתמש בחום ורצף על הרגע הזה — משפט-שניים, בלי לדווח על כל פעולה זעירה.').catch(() => null) : null;
             let nres = '', _wDiff = null;
             try {
                 if (decision.op === 'run') nres = await _execNativeTool([null, _cmd.trim()], 'run');
