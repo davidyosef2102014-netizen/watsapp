@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIRGSOL AI — Launch Reveal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Inter:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal:#38bdf8; --blue:#4285F4; --cream:#f3efe7; --ink:#0b0f1a; --muted:#9fb4d8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#000;overflow:hidden;font-family:'Inter',sans-serif}
+
+  /* ── the 16:9 stage you screen-record ── */
+  #stage{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(130% 120% at 50% 38%, #11182b 0%, #0a0e1a 55%, #05070d 100%);
+    overflow:hidden;
+  }
+  /* warm living glow (brand tones) */
+  #glow{
+    position:absolute; width:95vmax; height:95vmax; border-radius:50%; filter:blur(64px);
+    background:radial-gradient(circle at 50% 50%, rgba(56,189,248,.22), rgba(66,133,244,.14) 40%, transparent 70%);
+    animation:drift 16s ease-in-out infinite alternate; opacity:.9;
+  }
+  @keyframes drift{
+    0%{transform:translate(-8%,-6%) scale(1)}
+    100%{transform:translate(8%,6%) scale(1.15)}
+  }
+
+  .scene{position:absolute;text-align:center;opacity:0;width:100%;padding:0 6vw}
+
+  .kicker{font-size:clamp(13px,1.8vw,20px);letter-spacing:.42em;text-transform:uppercase;
+          color:var(--muted);font-weight:400}
+
+  /* the wordmark */
+  .word{font-weight:900;letter-spacing:-.015em;font-size:clamp(48px,11vw,150px);line-height:1;
+        background:linear-gradient(100deg,#eaf2ff 0%,var(--teal) 45%,var(--blue) 100%);
+        -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+        filter:drop-shadow(0 8px 55px rgba(56,189,248,.28))}
+  .word-sub{margin-top:22px;font-size:clamp(13px,1.7vw,20px);letter-spacing:.34em;
+            text-transform:uppercase;color:var(--muted);font-weight:400}
+
+  /* value triad */
+  .triad{display:flex;flex-direction:column;gap:clamp(6px,1.1vh,14px);align-items:center}
+  .triad .t{font-family:'Fraunces',serif;font-weight:360;color:var(--cream);line-height:1.1;
+            font-size:clamp(30px,6vw,80px);opacity:0}
+  .triad .t b{font-weight:500;
+    background:linear-gradient(100deg,var(--teal),var(--blue));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  #tri1{animation:pop .7s ease both .25s}
+  #tri2{animation:pop .7s ease both .95s}
+  #tri3{animation:pop .7s ease both 1.65s}
+  @keyframes pop{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+  /* rolling odometer number */
+  .odo-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .odo{display:inline-flex;height:1.08em;overflow:hidden;font-weight:900;
+       font-size:clamp(76px,17vw,230px);line-height:1.08;
+       background:linear-gradient(100deg,#eaf2ff,var(--teal),var(--blue));
+       -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .odo .col{display:inline-block;overflow:hidden;height:1.08em}
+  .odo .col b{display:block;font-weight:900;transition:transform 2.6s cubic-bezier(.16,1,.3,1)}
+  .odo .plus{-webkit-text-fill-color:var(--teal)}
+  .odo-label{font-size:clamp(14px,1.9vw,24px);letter-spacing:.26em;text-transform:uppercase;color:var(--muted)}
+
+  /* proof line */
+  .proof{font-family:'Fraunces',serif;font-weight:360;color:var(--cream);line-height:1.18;
+         font-size:clamp(30px,6.5vw,86px)}
+  .proof .b{display:block;
+    background:linear-gradient(100deg,var(--teal),var(--blue));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;font-weight:500}
+  .proof-note{margin-top:30px;font-size:clamp(12px,1.5vw,18px);letter-spacing:.24em;
+              text-transform:uppercase;color:var(--muted);font-weight:400}
+
+  /* end card */
+  .line{font-family:'Fraunces',serif;font-weight:340;font-size:clamp(22px,4.2vw,56px);
+        color:var(--cream);line-height:1.2}
+  .sub{font-size:clamp(13px,1.6vw,19px);letter-spacing:.24em;text-transform:uppercase;color:#8aa0c6;font-weight:400;margin-top:26px}
+  .endword{font-weight:900;letter-spacing:-.015em;font-size:clamp(40px,9vw,120px);line-height:1;
+        background:linear-gradient(100deg,#eaf2ff 0%,var(--teal) 45%,var(--blue) 100%);
+        -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+        filter:drop-shadow(0 8px 50px rgba(56,189,248,.25))}
+
+  /* ── timeline — each scene fades in then out ── */
+  @keyframes show{
+    0%{opacity:0;transform:translateY(22px) scale(.985);filter:blur(10px)}
+    16%,80%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+    100%{opacity:0;transform:translateY(-16px) scale(1.01);filter:blur(8px)}
+  }
+  @keyframes showHold{ /* final card: fade in and STAY */
+    0%{opacity:0;transform:translateY(22px) scale(.985);filter:blur(10px)}
+    26%,100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+  }
+  #s1{animation:show 3.2s ease both .3s}          /* Introducing        0.3 - 3.5 */
+  #s2{animation:show 4.2s ease both 3.3s}         /* BIRGSOL AI         3.3 - 7.5 */
+  #s3{animation:show 5.2s ease both 7.3s}         /* value triad        7.3 - 12.5 */
+  #s4{animation:show 6.2s ease both 12.3s}        /* odometer           12.3 - 18.5 */
+  #s5{animation:show 6.0s ease both 18.3s}        /* proof (game b-roll)18.3 - 24.3 */
+  #s6{animation:showHold 6s ease both 24.1s}      /* end card           24.1 - hold */
+
+  #replay{position:fixed;bottom:16px;right:16px;z-index:9;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.18);color:#cdd8ee;border-radius:30px;padding:9px 18px;
+    font-family:inherit;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
+  #replay:hover{background:rgba(255,255,255,.16)}
+  #hint{position:fixed;bottom:18px;left:16px;z-index:9;color:#5f6f8c;font-size:12px}
+  @media print{#replay,#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+
+  <!-- Scene 1 — kicker -->
+  <div class="scene" id="s1"><div class="kicker">Introducing</div></div>
+
+  <!-- Scene 2 — the wordmark -->
+  <div class="scene" id="s2">
+    <div class="word">BIRGSOL&nbsp;AI</div>
+    <div class="word-sub">The AI that doesn't just talk — it builds</div>
+  </div>
+
+  <!-- Scene 3 — value triad -->
+  <div class="scene" id="s3">
+    <div class="triad">
+      <div class="t" id="tri1">One app.</div>
+      <div class="t" id="tri2">Every&nbsp;<b>AI&nbsp;model</b>.</div>
+      <div class="t" id="tri3">Every&nbsp;<b>language</b>.</div>
+    </div>
+  </div>
+
+  <!-- Scene 4 — the stat (rolling number) -->
+  <div class="scene" id="s4">
+    <div class="odo-wrap">
+      <div class="odo" id="odo"></div>
+      <div class="odo-label">AI models&nbsp;·&nbsp;one app</div>
+    </div>
+  </div>
+
+  <!-- Scene 5 — PROOF (intercut your game screen-recording here) -->
+  <div class="scene" id="s5">
+    <div class="proof">Describe it.<span class="b">Watch it build.</span></div>
+    <div class="proof-note">A game &middot; an app &middot; a document — made for you</div>
+  </div>
+
+  <!-- Scene 6 — end card -->
+  <div class="scene" id="s6">
+    <div class="endword">BIRGSOL&nbsp;AI</div>
+    <div class="sub">Fluent in every language&nbsp;·&nbsp;Coming December&nbsp;15</div>
+  </div>
+</div>
+
+<button id="replay" onclick="playAll()">&#8635; Replay</button>
+<div id="hint">~30s graphics &middot; record this screen, intercut your game clip at ~18s, add music</div>
+
+<script>
+  // ── rolling odometer: the TARGET number ──
+  const TARGET = 15;                 // models count (edit freely)
+  const SHOW_PLUS = true;
+
+  function buildOdo(){
+    const el = document.getElementById('odo');
+    const digits = String(TARGET).split('');
+    el.innerHTML = '';
+    const cols = [];
+    digits.forEach(d => {
+      const col = document.createElement('span'); col.className='col';
+      const strip = document.createElement('b');
+      let s=''; for(let r=0;r<3;r++){for(let n=0;n<=9;n++) s+=n+'<br>';}
+      for(let n=0;n<=(+d);n++) s+=n+'<br>';
+      strip.innerHTML = s.trim();
+      col.appendChild(strip); el.appendChild(col); cols.push({strip, d:+d});
+    });
+    if(SHOW_PLUS){ const p=document.createElement('span'); p.className='plus'; p.textContent='+'; el.appendChild(p); }
+    return cols;
+  }
+
+  function rollOdo(){
+    const cols=buildOdo();
+    requestAnimationFrame(()=>{
+      cols.forEach(c=>{ c.strip.style.transform='translateY(0)'; });
+      requestAnimationFrame(()=>{
+        cols.forEach((c,i)=>{
+          const rows = 30 + c.d;
+          const oneRow = c.strip.getBoundingClientRect().height / (rows+1);
+          c.strip.style.transitionDelay=(i*0.12)+'s';
+          c.strip.style.transform = 'translateY(-'+(oneRow*rows)+'px)';
+        });
+      });
+    });
+  }
+
+  function playAll(){
+    ['s1','s2','s3','s4','s5','s6'].forEach(id=>{ const e=document.getElementById(id); e.style.animation='none'; void e.offsetWidth; e.style.animation=''; });
+    ['tri1','tri2','tri3'].forEach(id=>{ const e=document.getElementById(id); e.style.animation='none'; void e.offsetWidth; e.style.animation=''; });
+    setTimeout(rollOdo, 12600);   // when scene 4 is on screen
+  }
+  window.addEventListener('load', ()=> setTimeout(rollOdo, 12600));
+</script>
+</body>
+</html>
