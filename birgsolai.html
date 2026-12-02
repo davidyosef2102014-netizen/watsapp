@@ -11018,6 +11018,7 @@ async function runNativeAgent(goal, opts) {
             // כרטיס חי בזרימת השיחה — מופיע ברגע הפעולה
             try {
                 if (_mouthP) { const _say = (await _mouthP) || decision.reason; if (_say) _liveSay(body, _say); } // 👄 הפה מדבר רק על רגע משמעותי
+                else if (_solo && _tell && decision.reason) { _liveSay(body, decision.reason); } // 🗣️ סולו: אין פה — המודל עצמו מדבר, מציגים את ה-reason הטבעי שלו
                 if (decision.op === 'writefile') _liveCard(body, { verb: (_wDiff && _wDiff.isNew) ? 'Created' : 'Edited', name: _base(_path), added: _wDiff ? _wDiff.added : 0, removed: _wDiff ? _wDiff.removed : 0 });
                 else if (decision.op === 'append') _liveCard(body, { verb: 'Appended', name: _base(_path), added: _wDiff ? _wDiff.added : 0, removed: 0 });
                 else if (decision.op === 'edit') _liveCard(body, { verb: 'Edited', name: _base(_path), added: _wDiff ? _wDiff.added : 0, removed: _wDiff ? _wDiff.removed : 0, detail: (nres && /^\[edit\]/.test(nres)) ? nres : '' });
