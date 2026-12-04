@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>if(/chain/.test(location.search))document.documentElement.classList.add('chain');/* set BEFORE paint so the Play button + s1 never flash in chained mode */</script>
 <title>BIRGSOL AI — Launch Reveal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -195,6 +196,7 @@
   html.chain #s5{animation:show 4.0s ease both 33.0s}
   html.chain #s6{animation:show 4.8s ease both 36.8s}
   html.chain #s11{animation:showHold 6s ease both 41.1s}
+  html.chain #start{display:none!important}   /* chained: never show the Play button */
 
   #replay{position:fixed;bottom:16px;right:16px;z-index:9;background:rgba(255,255,255,.1);
     border:1px solid rgba(255,255,255,.2);color:#e8eefb;border-radius:30px;padding:9px 18px;
