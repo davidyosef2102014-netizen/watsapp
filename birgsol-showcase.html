@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIRGSOL Axion — Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --teal:#6fd0e8; --blue:#6b95f2; --gold:#f4cf94; --amber:#edac6a; --cream:#f4efe6; --muted:#b9c4d8; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;font-family:'Nunito',sans-serif;overflow:hidden;background:#05070d}
+  #stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    background:linear-gradient(180deg,#0a1826 0%,#11202f 34%,#2a2230 62%,#3c2a24 82%,#1a1118 100%);overflow:hidden}
+  /* warm sunset glow */
+  #horizon{position:absolute;left:50%;bottom:-30%;transform:translateX(-50%);width:150vmax;height:90vmax;border-radius:50%;
+    filter:blur(72px);background:radial-gradient(circle,rgba(244,207,148,.55),rgba(237,172,106,.3) 38%,transparent 66%);
+    opacity:.8;animation:breathe 15s ease-in-out infinite alternate}
+  @keyframes breathe{0%{transform:translateX(-50%) scale(1)}100%{transform:translateX(-50%) scale(1.1)}}
+  .aurora{position:absolute;border-radius:50%;filter:blur(74px);mix-blend-mode:screen;opacity:.42}
+  #a1{width:60vmax;height:60vmax;top:-22%;left:-12%;background:radial-gradient(circle,rgba(111,208,232,.8),transparent 62%);animation:d1 22s ease-in-out infinite alternate}
+  #a2{width:54vmax;height:54vmax;top:-18%;right:-12%;background:radial-gradient(circle,rgba(107,149,242,.75),transparent 62%);animation:d2 26s ease-in-out infinite alternate}
+  @keyframes d1{0%{transform:translate(-6%,-4%)}100%{transform:translate(10%,6%)}}
+  @keyframes d2{0%{transform:translate(6%,-4%)}100%{transform:translate(-10%,6%)}}
+
+  header{position:relative;z-index:3;text-align:center;padding:clamp(18px,3.4vh,40px) 20px clamp(8px,1.6vh,18px)}
+  .kick{font-weight:700;letter-spacing:.42em;text-transform:uppercase;font-size:clamp(11px,1.3vw,15px);color:var(--muted)}
+  h1{font-family:'Fredoka',sans-serif;font-weight:500;line-height:1.05;margin-top:10px;
+    font-size:clamp(28px,4.8vw,62px);color:var(--cream)}
+  h1 b{font-weight:600;background:linear-gradient(100deg,var(--gold),var(--teal));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+  .panels{position:relative;z-index:3;flex:1;display:flex;gap:clamp(14px,2vw,30px);
+    width:100%;max-width:1360px;padding:clamp(8px,2vh,24px) clamp(18px,3vw,46px) clamp(22px,3.5vh,46px);align-items:stretch}
+  .panel{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0;opacity:0;transform:translateY(26px);
+    animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+  .panel:nth-child(1){animation-delay:.2s} .panel:nth-child(2){animation-delay:.5s} .panel:nth-child(3){animation-delay:.8s}
+  @keyframes rise{to{opacity:1;transform:translateY(0)}}
+
+  .prompt{display:flex;align-items:center;gap:8px;font-family:'Nunito';font-size:clamp(11px,1.15vw,14px);color:#cdd8ea;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:30px;padding:8px 14px;line-height:1.35}
+  .prompt .ic{flex-shrink:0}
+  .frame{position:relative;flex:1;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.14);
+    background:#05060b;box-shadow:0 20px 60px rgba(0,0,0,.45), 0 0 50px rgba(111,208,232,.1)}
+  .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  .cap{text-align:center}
+  .cap .t{font-family:'Fredoka',sans-serif;font-weight:600;font-size:clamp(15px,1.7vw,22px);
+    background:linear-gradient(100deg,var(--gold),var(--teal));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .cap .s{font-size:clamp(10px,1.1vw,13px);color:var(--muted);letter-spacing:.14em;text-transform:uppercase;margin-top:2px}
+
+  footer{position:relative;z-index:3;padding-bottom:clamp(10px,2vh,22px);text-align:center;
+    font-family:'Fredoka',sans-serif;font-weight:500;font-size:clamp(14px,1.8vw,24px);color:var(--cream)}
+  footer b{font-weight:700;background:linear-gradient(100deg,#fff,var(--gold) 40%,var(--teal));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="horizon"></div>
+  <div class="aurora" id="a1"></div>
+  <div class="aurora" id="a2"></div>
+
+  <header>
+    <div class="kick">BIRGSOL&nbsp;Axion</div>
+    <h1>Describe it. <b>Watch it build.</b></h1>
+  </header>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="prompt"><span class="ic">🗣️</span><span>&ldquo;Build a 3D solar system&rdquo;</span></div>
+      <div class="frame"><iframe src="solar-system.html" title="Solar System" scrolling="no" loading="eager"></iframe></div>
+      <div class="cap"><div class="t">3D Solar System</div><div class="s">Interactive · in Hebrew</div></div>
+    </div>
+    <div class="panel">
+      <div class="prompt"><span class="ic">🗣️</span><span>&ldquo;Build a 3D particle galaxy&rdquo;</span></div>
+      <div class="frame"><iframe src="galaxy.html" title="Galaxy" scrolling="no" loading="eager"></iframe></div>
+      <div class="cap"><div class="t">Particle Galaxy</div><div class="s">70,000 glowing stars</div></div>
+    </div>
+    <div class="panel">
+      <div class="prompt"><span class="ic">🗣️</span><span>&ldquo;A glowing 3D globe&rdquo;</span></div>
+      <div class="frame"><iframe src="globe.html" title="Globe" scrolling="no" loading="eager"></iframe></div>
+      <div class="cap"><div class="t">Worldwide</div><div class="s">Every language · global</div></div>
+    </div>
+  </div>
+
+  <footer>All built by <b>Axion</b> — each from a single sentence.</footer>
+</div>
+</body>
+</html>
