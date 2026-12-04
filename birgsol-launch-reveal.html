@@ -172,13 +172,15 @@
   .btbl .foot{font-size:clamp(10px,1.1vw,13px);letter-spacing:.14em;text-transform:uppercase;color:#7486a4;margin-top:2px}
 
   #s1{animation:zoomIn 3.4s ease both .2s}        /* intro        0.2 - 3.6 */
-  #s2{animation:show 5.0s ease both 3.4s}         /* model cards  3.4 - 8.4 */
-  #s3{animation:show 5.2s ease both 8.2s}         /* leaderboard  8.2 - 13.4 */
-  #s7{animation:show 4.8s ease both 13.2s}        /* 3.5->4.1     13.2 - 18.0 */
-  #s8{animation:show 5.8s ease both 17.8s}        /* image/voice/search 17.8 - 23.6 */
-  #s4{animation:show 5.2s ease both 23.4s}        /* prices       23.4 - 28.6 */
-  #s5{animation:show 4.2s ease both 28.4s}        /* closing      28.4 - 32.6 */
-  #s6{animation:showHold 6s ease both 32.4s}      /* end card     32.4 - hold */
+  #s2{animation:show 4.6s ease both 3.4s}         /* model cards  3.4 - 8.0 */
+  #s9{animation:show 4.8s ease both 7.8s}         /* 4.1 FLASH table 7.8 - 12.6 */
+  #s10{animation:show 4.8s ease both 12.4s}       /* 4.1 PRO table 12.4 - 17.2 */
+  #s3{animation:show 5.0s ease both 17.0s}        /* AXION table  17.0 - 22.0 */
+  #s7{animation:show 4.4s ease both 21.8s}        /* 3.5->4.1     21.8 - 26.2 */
+  #s8{animation:show 5.6s ease both 26.0s}        /* image/voice/search 26.0 - 31.6 */
+  #s4{animation:show 5.0s ease both 31.4s}        /* prices       31.4 - 36.4 */
+  #s5{animation:show 4.0s ease both 36.2s}        /* closing      36.2 - 40.2 */
+  #s6{animation:showHold 6s ease both 40.0s}      /* end card     40.0 - hold */
 
   #replay{position:fixed;bottom:16px;right:16px;z-index:9;background:rgba(255,255,255,.1);
     border:1px solid rgba(255,255,255,.2);color:#e8eefb;border-radius:30px;padding:9px 18px;
@@ -236,6 +238,44 @@
         <div class="ds">The elite agent — describe it, and it builds it for you.</div>
         <div class="bench">Terminal-Bench 66% · #1 coding agent</div>
       </div>
+    </div>
+  </div>
+
+  <!-- 4.1 FLASH benchmark table -->
+  <div class="scene" id="s9">
+    <div class="btbl">
+      <h3>4.1 FLASH vs its <b>class</b></h3>
+      <table class="bench">
+        <thead>
+          <tr><th></th><th class="me">BIRGSOL&nbsp;4.1&nbsp;FLASH</th><th>GPT&#8209;6.1&nbsp;Terra</th><th>Sonnet&nbsp;5.5</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Bug-fixing &middot; SWE-sweep</td><td class="me">13.5%</td><td>5.8%</td><td>3.1%</td></tr>
+          <tr><td>Reasoning &middot; HLE-Diamond</td><td class="me">58.8%</td><td>47.3%</td><td>53.3%</td></tr>
+          <tr><td>Knowledge &middot; Agents&rsquo; Last Exam</td><td class="me">71.6%</td><td>69.8%</td><td>60.4%</td></tr>
+          <tr><td>Automation &middot; AutomationBench</td><td class="me">76.1%</td><td>60.2%</td><td>71.8%</td></tr>
+          <tr><td>Visual charts &middot; Chartography</td><td class="me">66.6%</td><td>63.2%</td><td>61.6%</td></tr>
+        </tbody>
+      </table>
+      <div class="foot">Fast &amp; light &mdash; yet it leads its tier</div>
+    </div>
+  </div>
+
+  <!-- 4.1 PRO benchmark table -->
+  <div class="scene" id="s10">
+    <div class="btbl">
+      <h3>4.1 PRO <b>leads</b> its field</h3>
+      <table class="bench">
+        <thead>
+          <tr><th></th><th class="me">BIRGSOL&nbsp;4.1&nbsp;PRO</th><th>Top&nbsp;rival</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Cybersecurity &middot; CyberGym</td><td class="me">84.5%</td><td>83.8%</td></tr>
+          <tr><td>Automation &middot; Terminal-Bench 3.0</td><td class="me">28.3%</td><td>17.4%</td></tr>
+          <tr><td>Code &amp; simulation &middot; KingBench 3</td><td class="me">91.3%</td><td>82.5%</td></tr>
+        </tbody>
+      </table>
+      <div class="foot">Ahead of GPT, Claude, Gemini, Kimi &amp; Qwen in its class</div>
     </div>
   </div>
 
@@ -420,7 +460,7 @@
 
   function startBgm(){ if(/chain/.test(location.search)) return; const a=document.getElementById('bgm'); if(a){ try{ a.currentTime=0; a.volume=1; a.play().catch(()=>{}); }catch(e){} } }
   function playAll(){
-    ['s1','s2','s3','s4','s5','s6','s7','s8'].forEach(id=>{const e=document.getElementById(id);if(e){e.style.animation='none';void e.offsetWidth;e.style.animation='';}});
+    ['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10'].forEach(id=>{const e=document.getElementById(id);if(e){e.style.animation='none';void e.offsetWidth;e.style.animation='';}});
     buildPrices(); buildGen();
     startBgm();
     setTimeout(animGen, 13900);    // scene s7 generation (13.2-18.0)
