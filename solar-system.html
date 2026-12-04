@@ -226,7 +226,8 @@ const I18N = {
   en: { title: 'Solar System', doc: 'Solar System — Cinematic 3D', labels: 'Labels', tour: 'Cinematic', speed: 'Speed ×', paused: 'Paused', hint: 'Drag to rotate · Scroll to zoom · Right-drag to pan', planets: {} },
   he: { title: 'מערכת השמש', doc: 'מערכת השמש — תלת-ממד קולנועי', labels: 'תוויות', tour: 'סיור קולנועי', speed: 'מהירות ×', paused: 'מושהה', hint: 'גרירה לסיבוב · גלגלת לזום · גרירה ימנית להזזה', planets: { Mercury: 'כוכב חמה', Venus: 'נוגה', Earth: 'כדור הארץ', Mars: 'מאדים', Jupiter: 'צדק', Saturn: 'שבתאי', Uranus: 'אורנוס', Neptune: 'נפטון' } }
 };
-let lang = localStorage.getItem('solarLang') || 'en';
+const urlLang = new URLSearchParams(location.search).get('lang');
+let lang = (urlLang === 'he' || urlLang === 'en') ? urlLang : (localStorage.getItem('solarLang') || 'en');
 function updateSpeedText() { const L = I18N[lang]; bSpeed.textContent = speedMul === 0 ? L.paused : L.speed + speedMul; }
 function setLang(l) {
   lang = l; localStorage.setItem('solarLang', l);
