@@ -27,6 +27,8 @@
 <div id="panel"><button id="bSpeed">Speed ×1</button><button id="bLabels">Labels</button><button id="bTour">Cinematic</button></div>
 <div id="lang"><button id="lHe">עברית</button><button id="lEn" class="active">English</button></div>
 <div id="hint">Drag to rotate · Scroll to zoom · Right-drag to pan</div>
+<style>html.embed #title,html.embed #hint,html.embed #panel,html.embed #lang{display:none!important}</style>
+<script>if(location.search.indexOf('embed')>=0)document.documentElement.classList.add('embed');</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
