@@ -12162,7 +12162,15 @@ async function send() {
     if (q && !fileUrl && !fileContent && !mediaFile && q.length < 140) {
         const _lastAsst = [...hist].reverse().find(m => m.role === 'assistant' && typeof m.content === 'string');
         const _pm = _lastAsst && _lastAsst.content.match(/^\[GENERATED_IMAGE:.+?§§([\s\S]*?)\]$/);
-        const _isRegen = /שוב|עוד פעם|עוד אחת|נסה|תנסה|תיצור|ליצור|יותר|פחות|ריאליסט|realistic|again|regenerate|different|אחר|שנה|תשנה|תשפר|שפר/i.test(q);
+        // ⚠️ זיהוי בקשת יצירה-מחדש — חייב להיות ממוקד! regex רחב (יותר/פחות/אחר/נסה/שנה) תפס הודעות
+        //    רגילות אחרי תמונה ("ספר לי יותר", "משהו אחר", "נסה להסביר") וצייר תמונה במקום לענות.
+        //    עכשיו: רק ביטוי "שוב/עוד פעם" מפורש, או מילת-מודיפיקציה *עם* אזכור תמונה, או ביטוי-תיאור קצר בלבד.
+        const _qt = (q || '').trim();
+        const _regenAgain = /(^|\s)(שוב|עוד\s*פעם|עוד\s*אחת|פעם\s*נוספת|עוד\s*גרסה|גרסה\s*אחרת|נסה\s*שוב|תנסה\s*שוב|צייר\s*שוב|תצייר\s*שוב|צור\s*שוב|תצור\s*שוב)(\s|$)|regenerate|try\s*again|\bagain\b|another\s+(one|version|image|picture)/i.test(_qt);
+        const _refsImg = /תמונ|ציור|איור|לוגו|פוסטר|צילום|\bimage\b|\bpicture\b|\bphoto\b|\blogo\b/i.test(_qt);
+        const _modify  = /יותר|פחות|\bmore\b|\bless\b|שנה|תשנה|תשפר|שפר|improve|change|ריאליסט|realistic/i.test(_qt);
+        const _imgAdj  = /ריאליסט|realistic|בהיר|כהה|צבעוני|colou?rful|מפורט|detailed|יותר\s*חד|יותר\s*גדול|יותר\s*קטן|אנימה|anime|סגנון\s*\S/i.test(_qt);
+        const _isRegen = _regenAgain || (_refsImg && _modify) || (_qt.length < 32 && _imgAdj);
         if (_pm && _pm[1] && _isRegen) {
             addMsg('user', q);
             inp.value = ''; inp.style.height = 'auto';
@@ -12611,7 +12619,12 @@ async function send() {
             RE_IMAGE.lastIndex = 0;
             const _imgM = RE_IMAGE.exec(fullText);
             const _imgDesc = (_imgM && _imgM[1] && _imgM[1].trim().length > 1) ? _imgM[1].trim() : null;
-            const _bareImg = /\[IMAGE\]/i.test(fullText); // המודל לפעמים פולט [IMAGE] בלי תיאור
+            let _bareImg = /\[IMAGE\]/i.test(fullText); // המודל לפעמים פולט [IMAGE] בלי תיאור
+            // ⚠️ זליגת-תמונה (הבאג ש"אחרי כמה תמונות הכל הופך לתמונה"): מודל שראה שיחה עם הרבה תמונות
+            //    לפעמים פולט [IMAGE] ריק גם כשהמשתמש לא ביקש תמונה. נבצע [IMAGE] ריק *רק* אם המשתמש באמת ביקש
+            //    תמונה (מילת-מפתח / מצב-תמונה); אחרת מנקים את התגית מהטקסט וממשיכים לתשובה רגילה.
+            const _userWantsImg = isImageRequest(q) || (typeof currentMode !== 'undefined' && currentMode === 'image');
+            if (_bareImg && !_imgDesc && !_userWantsImg) { fullText = fullText.replace(/\[IMAGE\]/gi, '').trim(); _bareImg = false; }
             // 😊 אם ההודעה היא תגובה/מחמאה ("חמוד"/"יפה"/"תודה") — אל תייצר תמונה חדשה מהתגית; תן לטקסט לענות רגיל.
             if ((_imgDesc || _bareImg) && !_isReactionMsg(q)) {
                 try { status.style.display = 'none'; status.innerHTML = ''; } catch (e) {}
