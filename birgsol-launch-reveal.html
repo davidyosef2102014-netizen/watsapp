@@ -183,6 +183,19 @@
   #s6{animation:show 4.8s ease both 40.0s}        /* end card     40.0 - 44.8 */
   #s11{animation:showHold 6s ease both 44.3s}     /* creations    44.3 - hold */
 
+  /* 🔗 chain mode: showcase already showed "Introducing", so skip reveal's own s1 intro and pull everything forward ~3.2s (no duplicate intro flash) */
+  html.chain #s1{display:none}
+  html.chain #s2{animation:show 4.6s ease both 0.2s}
+  html.chain #s9{animation:show 4.8s ease both 4.6s}
+  html.chain #s10{animation:show 4.8s ease both 9.2s}
+  html.chain #s3{animation:show 5.0s ease both 13.8s}
+  html.chain #s7{animation:show 4.4s ease both 18.6s}
+  html.chain #s8{animation:show 5.6s ease both 22.8s}
+  html.chain #s4{animation:show 5.0s ease both 28.2s}
+  html.chain #s5{animation:show 4.0s ease both 33.0s}
+  html.chain #s6{animation:show 4.8s ease both 36.8s}
+  html.chain #s11{animation:showHold 6s ease both 41.1s}
+
   #replay{position:fixed;bottom:16px;right:16px;z-index:9;background:rgba(255,255,255,.1);
     border:1px solid rgba(255,255,255,.2);color:#e8eefb;border-radius:30px;padding:9px 18px;
     font-family:inherit;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
@@ -494,7 +507,7 @@
   window.addEventListener('load', ()=>{
     buildPrices(); buildGen();
     const ov=document.getElementById('start');
-    if(/chain/.test(location.search)){ if(ov) ov.remove(); var _h=document.getElementById('hint'); if(_h)_h.style.display='none'; var _rp=document.getElementById('replay'); if(_rp)_rp.style.display='none'; playAll(); return; } // 🔗 chain mode: no overlay/hint/replay, no own audio, auto-play (master handles sound)
+    if(/chain/.test(location.search)){ document.documentElement.classList.add('chain'); if(ov) ov.remove(); var _h=document.getElementById('hint'); if(_h)_h.style.display='none'; var _rp=document.getElementById('replay'); if(_rp)_rp.style.display='none'; playAll(); return; } // 🔗 chain mode: skip s1 intro (showcase already did it), no overlay/hint/replay, no own audio, auto-play (master owns sound)
     if(ov) ov.addEventListener('click', beginShow, {once:true});
   });
 </script>
