@@ -5187,7 +5187,7 @@ async function deepStream(messages, onChunk, signal) {
     const res = await _ghFetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + groqKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'openai/gpt-oss-120b', messages, stream: true, reasoning_effort: 'medium', temperature: 0.7, max_tokens: 4096 }),
+        body: JSON.stringify({ model: 'openai/gpt-oss-120b', messages, stream: true, reasoning_effort: 'medium', temperature: 0.7, max_tokens: (typeof currentMode !== 'undefined' && currentMode === 'code') ? 6000 : 4096 }),
         signal: _sig
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -9228,7 +9228,7 @@ async function callAI(messages, onChunk, signal=null) {
     // SSE streamer: reads OpenAI-compatible server-sent events, calls onChunk with growing text
     const _stream = async (provider, body) => {
         // מצב קוד — תשובות ארוכות; חלון גדול יותר. צ'אט — קצר, כדי ש-failover על ספק תקוע יהיה מהיר (Groq מהיר; אם נתקע/429, עוברים מהר לגיבוי)
-        const _to = (typeof currentMode !== 'undefined' && currentMode === 'code') ? 30000 : 8000; // צ'אט: 8ש' — אם מנוע לא ענה עד אז (עומס), נופלים מהר לגיבוי במקום להמתין
+        const _to = (typeof currentMode !== 'undefined' && currentMode === 'code') ? 120000 : 8000; // קוד: 120ש' — אפליקציה שלמה לוקחת זמן, אסור לקטוע את הזרם באמצע. צ'אט: 8ש' — אם מנוע לא ענה עד אז (עומס), נופלים מהר לגיבוי במקום להמתין
         const _sig = signal
             ? AbortSignal.any([signal, AbortSignal.timeout(_to)])
             : AbortSignal.timeout(_to);
@@ -9322,8 +9322,8 @@ async function callAI(messages, onChunk, signal=null) {
         const res = await _ghFetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:streamGenerateContent?alt=sse', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-goog-api-key': GEMINI_KEY },
-            body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: _codeNow ? 8192 : 2048, temperature: _isGroundedTurn ? 0.1 : (_codeNow ? 0.2 : 0.7), thinkingConfig: { thinkingLevel: _thinkLevel } } }),
-            signal: AbortSignal.timeout(_codeNow ? 30000 : 9000)
+            body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: _codeNow ? 32768 : 2048, temperature: _isGroundedTurn ? 0.1 : (_codeNow ? 0.2 : 0.7), thinkingConfig: { thinkingLevel: _thinkLevel } } }),
+            signal: AbortSignal.timeout(_codeNow ? 120000 : 9000) // קוד: 120ש' + 32K טוקן — אפליקציה שלמה לא נחתכת באמצע
         });
         if (!res.ok) throw new Error('gemini ' + res.status);
         const reader = res.body.getReader();
@@ -9355,11 +9355,12 @@ async function callAI(messages, onChunk, signal=null) {
         return full;
     };
     const _tryOpenRouterKey = async (apiKey) => {
+        const _code = (typeof currentMode !== 'undefined' && currentMode === 'code');
         const res = await _ghFetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: 'openai/gpt-oss-120b:free', messages, temperature: 0.7, max_tokens: 2048 }),
-            signal: AbortSignal.timeout(12000)
+            body: JSON.stringify({ model: 'openai/gpt-oss-120b:free', messages, temperature: 0.7, max_tokens: _code ? 8000 : 2048 }),
+            signal: AbortSignal.timeout(_code ? 60000 : 12000)
         });
         if (!res.ok) throw new Error('openrouter ' + res.status);
         const j = await res.json();
@@ -9377,8 +9378,8 @@ async function callAI(messages, onChunk, signal=null) {
         const res = await _ghFetch('https://api.mistral.ai/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: _code ? 'mistral-large-latest' : 'mistral-small-latest', messages, temperature: _code ? 0.2 : 0.7, max_tokens: _code ? 6000 : 2048 }),
-            signal: AbortSignal.timeout(_code ? 20000 : 7000) // צ'אט: 7ש' — אם נחנק, נכשל מהר במקום להיתקע
+            body: JSON.stringify({ model: _code ? 'mistral-large-latest' : 'mistral-small-latest', messages, temperature: _code ? 0.2 : 0.7, max_tokens: _code ? 16000 : 2048 }),
+            signal: AbortSignal.timeout(_code ? 90000 : 7000) // צ'אט: 7ש' — אם נחנק, נכשל מהר במקום להיתקע
         });
         if (!res.ok) throw new Error('mistral ' + res.status);
         const j = await res.json();
@@ -9394,8 +9395,8 @@ async function callAI(messages, onChunk, signal=null) {
         const res = await _ghFetch('https://api.cohere.ai/v2/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: 'command-a-03-2025', messages: cohMsgs, temperature: _code ? 0.2 : 0.7, max_tokens: _code ? 4000 : 2048 }),
-            signal: AbortSignal.timeout(15000)
+            body: JSON.stringify({ model: 'command-a-03-2025', messages: cohMsgs, temperature: _code ? 0.2 : 0.7, max_tokens: _code ? 8000 : 2048 }),
+            signal: AbortSignal.timeout(_code ? 60000 : 15000)
         });
         if (!res.ok) throw new Error('cohere ' + res.status);
         const j = await res.json();
@@ -9471,7 +9472,7 @@ async function callAI(messages, onChunk, signal=null) {
     // DeepSeek-V4.1-Flash דרך TokenRouter (ספק שלא בשימוש אחר — חוסך את מכסת Runcrate ל-AXION). נבדק חי: 2.3ש', עברית נקייה, היגיון נכון.
     const _sTR = { name: 'TokenRouter-DeepSeek', fn: async () => {
         const _code = (typeof currentMode !== 'undefined' && currentMode === 'code');
-        const r = await _ghProxy('tokenrouter', '/v1/chat/completions', { model: 'deepseek/deepseek-v4.1-flash-1017-free', messages, temperature: _isGroundedTurn ? 0.2 : 0.6, max_tokens: _code ? 4000 : 2048 }, { signal: AbortSignal.timeout(_code ? 25000 : 14000) });
+        const r = await _ghProxy('tokenrouter', '/v1/chat/completions', { model: 'deepseek/deepseek-v4.1-flash-1017-free', messages, temperature: _isGroundedTurn ? 0.2 : 0.6, max_tokens: _code ? 8000 : 2048 }, { signal: AbortSignal.timeout(_code ? 90000 : 14000) });
         if (!r.ok) throw new Error('tokenrouter ' + r.status);
         const j = await r.json(); let t = (j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
         if (!t) throw new Error('tokenrouter empty');
@@ -9486,9 +9487,10 @@ async function callAI(messages, onChunk, signal=null) {
         return _tw(t);
     } };
     const stages = isCode ? [
-        // קוד: gpt-oss-120b ראשון (הכי חזק לקוד), Gemini שני, Cloudflare רשת ביטחון. (לבקשת דוד)
-        { name: 'Groq gpt-oss-120b (code)', fn: () => _groqTry({ model: 'openai/gpt-oss-120b', messages, ..._codeCfg }) },
+        // קוד: Gemini ראשון — תקרת-פלט גדולה (32K טוקן) + זמן ארוך, כך שאפליקציות שלמות (למשל משחק סנייק) לא נחתכות.
+        // Groq gpt-oss-120b חסום ב-6000 טוקן (תקרת TPM של השכבה החינמית) ולכן חתך אפליקציות גדולות → ירד למקום שני (מהיר לקוד קצר).
         { name: 'Gemini (code)',             fn: () => _tryGemini() }, // מזרים בעצמו — בלי _tw
+        { name: 'Groq gpt-oss-120b (code)', fn: () => _groqTry({ model: 'openai/gpt-oss-120b', messages, ..._codeCfg }) },
         { name: 'Cloudflare (code)',         fn: () => _tryCloudflare() },
     ] : (function () {
         // סדר השרשרת לפי המודל שהמשתמש בחר בבורר — הנבחר ראשון, השאר כגיבוי
