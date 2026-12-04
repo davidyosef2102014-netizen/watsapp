@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIRGSOL — Worldwide</title>
+<style>
+  html,body{margin:0;height:100%;background:radial-gradient(130% 120% at 50% 40%,#0a1420 0%,#06080f 60%,#03040a 100%);overflow:hidden;font-family:system-ui,sans-serif}
+  #label{position:fixed;top:22px;left:0;right:0;text-align:center;color:#cfe3f5;letter-spacing:.42em;
+    text-transform:uppercase;font-size:14px;font-weight:600;z-index:2;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+  #sub{position:fixed;bottom:22px;left:0;right:0;text-align:center;color:#7f93b4;letter-spacing:.26em;
+    text-transform:uppercase;font-size:11px;z-index:2}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<div id="label">Every language · Worldwide</div>
+<div id="sub">BIRGSOL AI — fluent across the globe</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 1000);
+  camera.position.z = 320;
+  const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  document.body.appendChild(renderer.domElement);
+
+  const R = 110;
+  const group = new THREE.Group(); scene.add(group);
+
+  // glowing point-globe (Fibonacci sphere)
+  const N = 2600, pos = new Float32Array(N*3), col = new Float32Array(N*3);
+  const cA = new THREE.Color(0x3fd0ec), cB = new THREE.Color(0x8a6bff), cC = new THREE.Color(0xf4cf94);
+  for (let i=0;i<N;i++){
+    const y = 1 - (i/(N-1))*2, r = Math.sqrt(1-y*y), th = i*2.399963;
+    const x = Math.cos(th)*r, z = Math.sin(th)*r;
+    pos[i*3]=x*R; pos[i*3+1]=y*R; pos[i*3+2]=z*R;
+    const t = (y+1)/2; const c = t<.5 ? cA.clone().lerp(cB, t*2) : cB.clone().lerp(cC,(t-.5)*2);
+    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size:2.2, vertexColors:true, transparent:true, opacity:.95, blending:THREE.AdditiveBlending, depthWrite:false }));
+  group.add(pts);
+
+  // soft inner glow sphere
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(R*0.82,32,32), new THREE.MeshBasicMaterial({ color:0x183a55, transparent:true, opacity:.35 }));
+  group.add(glow);
+
+  // glowing connection arcs between random surface points
+  function sp(){ const y=1-Math.random()*2, r=Math.sqrt(1-y*y), th=Math.random()*6.283; return new THREE.Vector3(Math.cos(th)*r*R, y*R, Math.sin(th)*r*R); }
+  const arcs=[];
+  for (let a=0;a<14;a++){
+    const p0=sp(), p2=sp(), mid=p0.clone().add(p2).multiplyScalar(.5).normalize().multiplyScalar(R*1.5);
+    const curve=new THREE.QuadraticBezierCurve3(p0,mid,p2);
+    const geo=new THREE.BufferGeometry().setFromPoints(curve.getPoints(48));
+    const line=new THREE.Line(geo, new THREE.LineBasicMaterial({ color:0xf4cf94, transparent:true, opacity:.0, blending:THREE.AdditiveBlending }));
+    group.add(line); arcs.push({ line, ph:Math.random()*6.283 });
+  }
+
+  // background stars
+  const SN=900, sp2=new Float32Array(SN*3);
+  for(let i=0;i<SN;i++){ const r=600+Math.random()*500, u=Math.random()*2-1, th=Math.random()*6.283, rr=Math.sqrt(1-u*u); sp2[i*3]=Math.cos(th)*rr*r; sp2[i*3+1]=u*r; sp2[i*3+2]=Math.sin(th)*rr*r; }
+  const sg=new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp2,3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ size:1.1, color:0x9fb4d8, transparent:true, opacity:.5 })));
+
+  // gentle mouse parallax
+  let mx=0,my=0; addEventListener('pointermove', e=>{ mx=(e.clientX/innerWidth-.5); my=(e.clientY/innerHeight-.5); });
+
+  let t=0;
+  (function loop(){
+    requestAnimationFrame(loop); t+=0.016;
+    group.rotation.y += 0.0032; group.rotation.x += (my*0.5 - group.rotation.x)*0.04; group.rotation.z = mx*0.25;
+    arcs.forEach((a,i)=>{ a.line.material.opacity = 0.15 + 0.5*Math.max(0, Math.sin(t*1.1 + a.ph)); });
+    renderer.render(scene,camera);
+  })();
+  addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+</script>
+</body>
+</html>
