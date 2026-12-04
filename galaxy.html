@@ -15,6 +15,8 @@ canvas{display:block;}
 </head>
 <body>
 <div id="info">GALAXY · drag to rotate · scroll to zoom</div>
+<style>html.embed #info{display:none!important}</style>
+<script>if(location.search.indexOf('embed')>=0)document.documentElement.classList.add('embed');</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
