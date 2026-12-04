@@ -2798,10 +2798,10 @@ let freeLeft    = FREE_LIMIT;
 
 /* ── מסלולי פרמיום — מכסות יומיות (תמונות / חיפושים) ── */
 const TIERS = {
-    free:  { name:'Birgsol Free',  badge:'Free',    price:0,   imgLimit:20, searchLimit:40, tokenLimit:50000  },
-    basic: { name:'Birgsol Basic', badge:'Basic',   price:50,  imgLimit:10, searchLimit:55, tokenLimit:80000  },
-    pro:   { name:'Birgsol Pro',   badge:'Pro',     price:200, imgLimit:25, searchLimit:80, tokenLimit:300000 },
-    ultra: { name:'Birgsol Ultra', badge:'Ultra', price:450, imgLimit:-1, searchLimit:-1, tokenLimit:-1     }
+    free:  { name:'Birgsol Free',  badge:'Free',    price:0,   imgLimit:20, searchLimit:40, tokenLimit:50000,  agentLimit:3   },
+    basic: { name:'Birgsol Basic', badge:'Basic',   price:50,  imgLimit:10, searchLimit:55, tokenLimit:80000,  agentLimit:15  },
+    pro:   { name:'Birgsol Pro',   badge:'Pro',     price:200, imgLimit:25, searchLimit:80, tokenLimit:300000, agentLimit:50  },
+    ultra: { name:'Birgsol Ultra', badge:'Ultra', price:450, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  }
 };
 
 /* ── בורר מודלים: שמות מותג לפי המודל האמיתי + זמינות לפי גרסה ── */
@@ -2875,6 +2875,7 @@ function _quotaLimit(kind) {
     const t = TIERS[currentTier] || TIERS.free;
     if (kind === 'img') return t.imgLimit;
     if (kind === 'token') return (t.tokenLimit != null ? t.tokenLimit : -1);
+    if (kind === 'agent') return (t.agentLimit != null ? t.agentLimit : -1); // סוכן — מכסה יומית (חינמי=3)
     return t.searchLimit; // legacy 'search' — נשמר לתאימות
 }
 function _quotaCount(kind) { return parseInt(localStorage.getItem(_quotaKey(kind)) || '0'); }
@@ -10622,11 +10623,25 @@ async function _agDecide(sys, user) {
         const t = (((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim();
         return t ? _agParseDecision(t) : null;
     };
-    // 🧠 סדר מפורש וסדרתי (בקשת דוד): GLM → DeepSeek → Qwen → NVIDIA → Llama → Gemini → GPT-OSS (אחרון, "על הפנים"). PRO: Nemotron-550+DeepSeek קודם.
+    // 🌟 4.1 FLASH — מקבל-החלטות Gemini 4 Hydrogen (הכל על Google 4). מבנה זהה ל-_geminiDecide, רק המודל שונה.
+    const _gemini4Decide = async () => {
+        const _st = msgs.filter(m => m.role === 'system').map(m => typeof m.content === 'string' ? m.content : '').join('\n');
+        const _ct = msgs.filter(m => m.role !== 'system').map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: typeof m.content === 'string' ? m.content : ((m.content && m.content[0] && m.content[0].text) || '') }] }));
+        const _body = { contents: _ct, generationConfig: { maxOutputTokens: 2000, temperature: 0.2, responseMimeType: 'application/json' } };
+        if (_st) _body.systemInstruction = { parts: [{ text: _st }] };
+        const r = await _ghProxy('gemini', '/v1beta/models/gemini-4-hydrogen:generateContent', _body, { signal: AbortSignal.timeout(14000) });
+        if (!r.ok) return null; const j = await r.json().catch(() => null);
+        const t = (((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim();
+        return t ? _agParseDecision(t) : null;
+    };
+    const _isFlash = (typeof currentModelId === 'function') && currentModelId() === '4.1flash';
+    // 🧠 ניתוב מוח-הסוכן לפי המודל שנבחר (בקשת דוד): 4.1 FLASH → Gemini 4 · 4.1 PRO → GLM 5.3 · חינמי → GLM.
     //    הראשון בשרשרת שמחזיר op תקין מנצח. לא מירוץ — סדר. כל מודל עד 8ש' (מודל תקוע/429 לא חוסם — עובר מיד להבא).
-    const _chain = _isPro
-        ? [_nemotron550, _deepseekV41].concat(_glm).concat([_qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _geminiDecide, _gptOss, _cohereDecide])
-        : _glm.concat([_deepseekV41, _qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _geminiDecide, _gptOss, _cohereDecide]);
+    const _chain = _isFlash
+        ? [_gemini4Decide, _geminiDecide].concat(_glm).concat([_deepseekV41, _qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _gptOss, _cohereDecide])   // 🌟 4.1 FLASH — Gemini 4 ראשון
+        : _isPro
+        ? _glm.concat([_nemotron550, _deepseekV41, _qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _geminiDecide, _gptOss, _cohereDecide])                 // 💠 4.1 PRO — GLM 5.3 ראשון
+        : _glm.concat([_deepseekV41, _qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _geminiDecide, _gptOss, _cohereDecide]);                              // חינמי — GLM ראשון
     const _capRun = (fn) => Promise.race([Promise.resolve().then(fn).catch(() => null), new Promise(r => setTimeout(() => r(null), 8000))]);
     for (const fn of _chain) { try { const d = await _capRun(fn); if (d && d.op) return d; } catch (e) {} }
     return null;
@@ -10765,6 +10780,14 @@ async function runNativeAgent(goal, opts) {
     opts = opts || {};
     if (!opts.isFollowup) { _lastAgentGoal = goal; _lastAgentKind = 'native'; _lastAgentConv = currentConvId; _saveAgentState(); }
     const _admin = ADMIN_USERS.includes(currentUser);
+    // 📅 מכסת-סוכן יומית (בקשת דוד): התוכנית החינמית מוגבלת ל-3 משימות סוכן ביום. מנהל פטור; המשך-משימה (followup) לא נספר.
+    if (!opts.isFollowup && !_admin && quotaLeft('agent') <= 0) {
+        if (!opts.skipUser) addMsg('user', goal);
+        const _ag = (TIERS[currentTier] && TIERS[currentTier].agentLimit) || 3;
+        addMsg('ai', 'הגעת למגבלת הסוכן היומית בתוכנית ' + ((TIERS[currentTier] && TIERS[currentTier].badge) || 'Free') + ' — ' + _ag + ' משימות סוכן ליום. המכסה מתאפסת בחצות. לעוד משימות סוכן אפשר לשדרג לתוכנית גבוהה יותר. 🚀');
+        return;
+    }
+    if (!opts.isFollowup) { try { quotaUse('agent'); } catch (e) {} } // סופר משימת-סוכן אחת (quotaUse פטור למנהל/בלתי-מוגבל)
     if (!opts.skipUser) addMsg('user', goal);
     const inp = document.getElementById('userInput'); if (inp) { inp.value = ''; inp.style.height = 'auto'; }
     if (isFirstMsg) { addToHistory(goal); isFirstMsg = false; }
@@ -10903,7 +10926,12 @@ async function runNativeAgent(goal, opts) {
             }
             _failStreak = 0;
             // 💳 חיוב מד-הטוקנים גם בסוכן (בקשת דוד: "מד הטוקנים לא עובד") — צעדי הסוכן לא עברו בשורת החיוב של ה-chat.
-            try { quotaUse('token', (decision.__tok && decision.__tok > 0) ? decision.__tok : _estTokens(JSON.stringify(decision))); } catch (e) {}
+            try {
+                let _agTok = (decision.__tok && decision.__tok > 0) ? decision.__tok : _estTokens(JSON.stringify(decision));
+                // 💸 בגרסה החינמית כל פעולת-סוכן "יקרה" (בקשת דוד): מינימום ~350 טוקן/צעד + מכפיל ×3.5 — מנצל מהר את המכסה הקטנה.
+                if (!_admin && currentTier === 'free') _agTok = Math.max(350, Math.round(_agTok * 3.5));
+                quotaUse('token', _agTok);
+            } catch (e) {}
             // 🧠 מציג את החשיבה הגולמית האמיתית של המוח בפאנל החשיבה (מה שהוא באמת חושב, לרוב אנגלית/סינית — לא טקסט מעובד)
             if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.textContent = '🧠 ' + decision.__thinking; _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
             // ✂️ שומר-חיתוך: אם ההחלטה הגיעה קטועה (נגמרו הטוקנים) ומדובר בכתיבת/הוספת קובץ — ה-content חתוך.
