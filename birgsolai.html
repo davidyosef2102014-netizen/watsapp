@@ -9486,13 +9486,41 @@ async function callAI(messages, onChunk, signal=null) {
         if (!t) throw new Error('openrouter empty');
         return _tw(t);
     } };
-    const stages = isCode ? [
-        // קוד: Gemini ראשון — תקרת-פלט גדולה (32K טוקן) + זמן ארוך, כך שאפליקציות שלמות (למשל משחק סנייק) לא נחתכות.
-        // Groq gpt-oss-120b חסום ב-6000 טוקן (תקרת TPM של השכבה החינמית) ולכן חתך אפליקציות גדולות → ירד למקום שני (מהיר לקוד קצר).
-        { name: 'Gemini (code)',             fn: () => _tryGemini() }, // מזרים בעצמו — בלי _tw
-        { name: 'Groq gpt-oss-120b (code)', fn: () => _groqTry({ model: 'openai/gpt-oss-120b', messages, ..._codeCfg }) },
-        { name: 'Cloudflare (code)',         fn: () => _tryCloudflare() },
-    ] : (function () {
+    const _selModel = (typeof currentModelId === 'function') ? currentModelId() : 'flash';
+    // 💻 מנועי-קוד לפי המודל שנבחר (מצב קוד) — תקרות פלט גדולות + זמן ארוך כדי שאפליקציה שלמה לא תיחתך:
+    //    4.1 FLASH → Gemini 4 Hydrogen · 4.1 PRO → GLM 5.3 · חינמי/שאר → Gemini 3.6 → Groq → Cloudflare.
+    //    (AXION של מנהל כבר נותב למעלה ב-_axionPipeline = Sonnet 5.5 לקוד.) בכל מקרה Gemini 3.6 + Cloudflare כגיבוי כדי שלא תהיה "שגיאת חיבור".
+    const _codeGem4 = { name: 'Gemini-4 (code)', fn: async () => {
+        const _sys = messages.filter(m => m.role === 'system').map(m => String(m.content || '')).join('\n');
+        const _contents = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: (typeof _toParts === 'function' ? _toParts(m.content) : [{ text: String(m.content || '') }]) }));
+        const _body = { contents: _contents, generationConfig: { maxOutputTokens: 32768, temperature: 0.2 } };
+        if (_sys) _body.systemInstruction = { parts: [{ text: _sys }] };
+        const r = await _ghProxy('gemini', '/v1beta/models/gemini-4-hydrogen:generateContent', _body, { signal: AbortSignal.timeout(120000) });
+        if (!r.ok) throw new Error('gemini4-code ' + r.status);
+        const j = await r.json();
+        const t = (((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim();
+        if (!t) throw new Error('gemini4-code empty');
+        return t;
+    } };
+    const _codeGLM = { name: 'GLM-5.3 (code)', fn: async () => {
+        try {
+            const r = await _ghProxy('openrouter', '/api/v1/chat/completions', { model: 'z-ai/glm-5.3', messages, temperature: 0.2, max_tokens: 16000 }, { signal: AbortSignal.timeout(120000) });
+            if (r.ok) { const j = await r.json(); const t = (j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim(); if (t) return t; }
+        } catch (e) {}
+        const r2 = await _ghProxy('nvidia', '/v1/chat/completions', { model: 'z-ai/glm-5.3-flash', messages, temperature: 0.2, max_tokens: 16000, reasoning_effort: 'low' }, { signal: AbortSignal.timeout(120000) });
+        if (!r2.ok) throw new Error('glm-code ' + r2.status);
+        const j2 = await r2.json(); const t2 = (j2?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        if (!t2) throw new Error('glm-code empty');
+        return t2;
+    } };
+    const _codeGemFree = { name: 'Gemini (code)', fn: () => _tryGemini() };          // Gemini 3.6 חינמי (עם התיקון: 32K טוקן + 120ש')
+    const _codeGroqFree = { name: 'Groq gpt-oss-120b (code)', fn: () => _groqTry({ model: 'openai/gpt-oss-120b', messages, ..._codeCfg }) };
+    const _codeCloud = { name: 'Cloudflare (code)', fn: () => _tryCloudflare() };
+    const stages = isCode ? (
+        _selModel === '4.1flash' ? [_codeGem4, _codeGemFree, _codeCloud]   // 4.1 FLASH — הכל על Gemini 4
+      : _selModel === '4.1pro'   ? [_codeGLM,  _codeGemFree, _codeCloud]   // 4.1 PRO — קוד על GLM 5.3
+      :                            [_codeGemFree, _codeGroqFree, _codeCloud] // חינמי/שאר — Gemini 3.6 → Groq → Cloudflare
+    ) : (function () {
         // סדר השרשרת לפי המודל שהמשתמש בחר בבורר — הנבחר ראשון, השאר כגיבוי
         const _sGem  = { name: 'Gemini',   fn: () => _tryGemini() }; // מזרים בעצמו (streamGenerateContent) — בלי _tw
         // צ'אט ראשי = gpt-oss-20b: נבדק חי (UTF-8 תקין) — עברית מושלמת ב-0.75 שניות, וקטן פי-6 מ-120b → מהיר ופחות 429.
@@ -9535,6 +9563,15 @@ async function callAI(messages, onChunk, signal=null) {
             if (!t) throw new Error('search empty');
             return _tw(t);
         } };
+        // 🦙 LLaMA 4 (Cloudflare llama-4-scout) — מנוע הצ'אט של 4.1 PRO
+        const _sLlama4 = { name: 'Llama-4', fn: async () => {
+            const _cfMsgs = messages.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : (m.content?.find(c => c.type === 'text')?.text || '') }));
+            const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'cfai', model: '@cf/meta/llama-4-scout-17b-16e-instruct', messages: _cfMsgs, temperature: _isGroundedTurn ? 0.1 : 0.6, max_tokens: 2048 }), signal: AbortSignal.timeout(30000) });
+            if (!r.ok) throw new Error('llama4 ' + r.status);
+            const j = await r.json(); const t = (j.text || '').trim();
+            if (!t) throw new Error('llama4 empty');
+            return _tw(t);
+        } };
         const _mid = (typeof currentModelId === 'function') ? currentModelId() : 'flash';
         // ⚓ נאמנות-להקשר: אם הוזרקו לתור תוצאות חיפוש חי (עובדות/משפט/חדשות) — Gemini עונה ראשון.
         // gpt-oss מוכח כמי שמתעלם מהתוצאות המוזרקות וממציא (פסקי דין/חדשות שגויים), Gemini נצמד להקשר.
@@ -9559,6 +9596,7 @@ async function callAI(messages, onChunk, signal=null) {
         if (_mid === 'pro')    return [_sGpt, _sGem, _sGpt2, _sCloud];            // 3.5 PRO — חזקים + Cloudflare רצפה. בלי Mistral (נחנק)
         if (_mid === 'flash')  return [_sGem, _sGpt, _sGpt2, _sCloud];            // 3.5 FLASH — Gemini ראשי, gpt-oss, 120b, Cloudflare רצפה. בלי Mistral (נחנק)
         if (_mid === '4.1flash') return [_sGem4, _sNemo, _sGpt2, _sCloud];        // 🌟 4.1 FLASH — Gemini 4 ראשי (הדור החדש, חינם), ואז Nemotron-3.5/120b/Cloudflare גיבוי מיידי אם 429
+        if (_mid === '4.1pro')   return [_sLlama4, _sGem, _sGpt2, _sCloud];        // 💠 4.1 PRO — צ'אט על LLaMA 4 (Cloudflare), עם Gemini/120b/Cloudflare גיבוי
         if (_mid === '3.0pro') return [_sCloud, _sGem, _sGpt, _sGpt2];           // 3.0 PRO — Cloudflare ראשון
         if (_mid === '3.0')    return [_sGpt, _sGem, _sGpt2, _sCloud, _sMis];     // 3.0 FLASH — Mistral חירום אחרון (אחרי Cloudflare)
         if (_mid === '2.0pro') return [_sGpt, _sGem, _sGpt2, _sCloud, _sMis];     // 2.0 PRO
