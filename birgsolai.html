@@ -10778,7 +10778,7 @@ async function runNativeAgent(goal, opts) {
         let MAX = _admin ? 120 : 8, _autoExt = 0; // _autoExt: המשך-אוטומטי בתקרת-הצעדים (בלי לבקש "תמשיך"). מנהל=120 (היה 80) למשימות גדולות
         // 💎 Opus-סוכן רק ל-AXION (שאר המודלים → שרשרת חינמית בלבד). במשימת-AXION כופים תקרת 10 צעדים — מגן על תקציב Opus.
         const _isAxion = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
-        if (_isAxion) MAX = Math.min(MAX, 10);
+        if (_isAxion && !_admin) MAX = Math.min(MAX, 10);
         // 📅 תקרה יומית: משתמש AXION רגיל = עד 2 משימות-Opus/יום; מעבר לכך המשימה רצה על GLM חינם. ⭐ המנהל פטור (מחליט בעצמו, בלי תקרה).
         let _opusTaskOn = _isAxion;
         if (_isAxion && !_admin) {
@@ -11260,7 +11260,7 @@ async function _browserAgent(goal, opts) {
         // 💎 מוח Claude (עם ראייה) למשתמשי AXION גם בסוכן-הדפדפן — אותן הגנות כמו הסוכן ה-native.
         const _isAxion = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
         let _opusTaskOn = _isAxion;
-        if (_isAxion) MAX = Math.min(MAX, 10); // תקרת 10 צעדים למשימת-AXION (מגן על תקציב)
+        if (_isAxion && !_admin) MAX = Math.min(MAX, 10); // תקרת 10 צעדים למשימת-AXION (מגן על תקציב)
         if (_isAxion && !_admin) { try { const _d = new Date().toISOString().slice(0, 10), _dk = 'birgsol_opus_day_' + _d, _c = parseInt(localStorage.getItem(_dk) || '0', 10) || 0; if (_c >= 2) _opusTaskOn = false; else localStorage.setItem(_dk, String(_c + 1)); } catch (e) {} }
         let _failStreak = 0; // כשלים רצופים בקבלת החלטה — נותנים כמה ניסיונות לפני עצירה
         let _actHist = [], _loopBreaks = 0; // גלאי לולאה — זיהוי חזרה על אותה פעולה בדיוק
