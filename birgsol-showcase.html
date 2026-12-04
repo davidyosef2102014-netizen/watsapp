@@ -45,13 +45,21 @@
   #replay{position:fixed;bottom:12px;right:12px;z-index:9;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
     color:#e8eefb;border-radius:30px;padding:7px 15px;font-family:'Nunito';font-size:12px;cursor:pointer;backdrop-filter:blur(6px)}
   @media print{#replay{display:none}}
+
+  /* ── Anthropic-style tactile/analog finish: film grain + soft vignette over everything ── */
+  #vignette{position:fixed;inset:0;z-index:18;pointer-events:none;box-shadow:inset 0 0 200px 46px rgba(0,0,0,.5)}
+  #filmgrain{position:fixed;inset:-60%;z-index:20;pointer-events:none;opacity:.10;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    animation:grainmove 1.05s steps(3) infinite}
+  @keyframes grainmove{0%{transform:translate(0,0)}33%{transform:translate(-3%,2%)}66%{transform:translate(2.5%,-3%)}100%{transform:translate(0,0)}}
+  #replay{z-index:30}
 </style>
 </head>
 <body>
 <div id="grid">
   <!-- LEFT creation -->
   <div class="col">
-    <iframe src="solar-system.html" title="Solar System" scrolling="no" loading="eager"></iframe>
+    <iframe src="solar-system.html?embed" title="Solar System" scrolling="no" loading="eager"></iframe>
     <div class="plabel">Built from one sentence</div>
   </div>
 
@@ -68,11 +76,13 @@
 
   <!-- RIGHT creation -->
   <div class="col">
-    <iframe src="galaxy.html" title="Galaxy" scrolling="no" loading="eager"></iframe>
+    <iframe src="galaxy.html?embed" title="Galaxy" scrolling="no" loading="eager"></iframe>
     <div class="plabel">Built from one sentence</div>
   </div>
 </div>
 
+<div id="vignette"></div>
+<div id="filmgrain"></div>
 <button id="replay" onclick="location.reload()">&#8635; Replay</button>
 </body>
 </html>
