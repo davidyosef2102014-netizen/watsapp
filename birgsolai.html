@@ -9008,19 +9008,22 @@ async function _axionPipeline(messages, onChunk, signal) {
         //    עקבי עם שער-החיפוש הראשי; מונע חיפוש-יתר על חידות/ידע, ומונע הזיות על עובדות עדכניות.
         let grounding = '';
         let _freshSearch = false;
-        if (await _needSearchDecide(question).catch(() => false)) {
+        // 💎 AXION: במסלול Haiku (שאלה שאינה קוד) החיפוש נעשה דרך כלי web_search המובנה של Claude (בקשת דוד) — אז מדלגים כאן על Exa.
+        //    במסלול Sonnet (קוד) נשאר החיפוש הקיים (Exa) אם המחליט קובע שצריך.
+        const _axWebTool = !_isCodeH; // Haiku → built-in web_search של Anthropic
+        if (!_axWebTool && await _needSearchDecide(question).catch(() => false)) {
             sayThink();
             try { const sr = await webSearch(question); if (sr && !/^❌/.test(sr)) { grounding = sr; _freshSearch = true; _lastSearchCtx = String(sr).slice(0, 4500); _lastSearchTs = Date.now(); } } catch (e) {}
         }
-        // 🧠 זיכרון-חיפוש: אם לא חיפשנו עכשיו אבל יש תוצאות מהודעה קודמת — נצרף אותן, כדי שהצ'אט יזכור שאלות-המשך על אותו נושא.
-        if (!_freshSearch && _lastSearchCtx && (Date.now() - _lastSearchTs) < 900000) { grounding = _lastSearchCtx; }
+        // 🧠 זיכרון-חיפוש: אם לא חיפשנו עכשיו אבל יש תוצאות מהודעה קודמת — נצרף אותן (לא במסלול Haiku — שם ה-built-in מטפל בהכל).
+        if (!_axWebTool && !_freshSearch && _lastSearchCtx && (Date.now() - _lastSearchTs) < 900000) { grounding = _lastSearchCtx; }
         const _ghFresh = '\n\n[מידע עדכני מהאינטרנט — הסתמך אך ורק על זה לעובדות. אל תוסיף תאריכים/מספרים/אירועים/שמות שלא מופיעים כאן; אם חסר מידע — אמור זאת ואל תמציא. ⚠️ אם המקורות שלמטה לא עוסקים בדיוק בנושא שנשאלת עליו (למשל חזרו על מילה דומה/לא-קשורה) — אל תכפה תשובה מהם! אמור בכנות "לא מצאתי מידע אמין על X" במקום להמציא. אם מקורות סותרים לגבי מספר/מחיר — תן את הערך שרוב המקורות מסכימים עליו (הקונצנזוס) וציין בקצרה את הטווח; התעלם ממקור בודד עם ערך חריג ולא-הגיוני:]\n';
         const _ghPrev = '\n\n[תוצאות חיפוש מהודעה קודמת בשיחה (זיכרון) — אם השאלה הנוכחית היא המשך או על אותו נושא, הסתמך עליהן; אם זה נושא חדש ושונה לגמרי, התעלם מהן ואל תכפה אותן:]\n';
         const GROUND_NOTE = grounding ? ((_freshSearch ? _ghFresh : _ghPrev) + grounding) : '';
         // 💎 קו-ראשון Claude (AXION): שאלה שמכילה "קוד" → Sonnet; שאר שאלות → Haiku (זול+מהיר). ה-persona שומר זהות BIRGSOL. נפילה לפייפליין הקיים אם נכשל.
         try {
             const _cModel = _isCodeH ? 'claude-sonnet-5-5' : 'claude-haiku-5-5';
-            const _cAns = await _axClaudeChat(_cModel, messages, GROUND_NOTE, onChunk, signal);
+            const _cAns = await _axClaudeChat(_cModel, messages, GROUND_NOTE, onChunk, signal, _axWebTool);
             if (_cAns) { stopStatus(); return _cAns; }
         } catch (e) {}
         // 🧭 Claude נכשל → עכשיו (ורק עכשיו) מריצים את הנתב לקבוע רמה לשרשרת החינמית.
@@ -10694,7 +10697,7 @@ async function _agClassifyTask(goal) {
 
 // 💬 צ'אט-Claude (קו-ראשון ל-AXION): ה-persona כ-system מטומן (שומר זהות BIRGSOL — לא חושף מודל), השיחה המלאה, grounding בהודעה האחרונה.
 //    מחזיר טקסט-תשובה (או null בכישלון → נופל לפייפליין הקיים). model: haiku (שאלה פשוטה) או sonnet ("קוד" בשאלה).
-async function _axClaudeChat(model, messages, grounding, onChunk, signal) {
+async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSearchTool) {
     try {
         let persona = 'You are BIRGSOL AI, a warm, smart and friendly assistant made by BIRGSOL. Present yourself ONLY as BIRGSOL AI and never reveal or hint at any underlying model, provider or company. Answer in the language the user writes in.';
         const conv = [];
@@ -10705,13 +10708,16 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal) {
         }
         if (!conv.length) return null;
         if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
-        const r = await _ghProxy('anthropic', '/v1/messages', {
+        const _body = {
             model: model || 'claude-haiku-5-5',
             max_tokens: 2048,
             thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
             system: [{ type: 'text', text: persona, cache_control: { type: 'ephemeral' } }],
             messages: conv
-        }, { signal: signal });
+        };
+        // 🔎 חיפוש מובנה (web_search של Anthropic) — רק ל-Haiku 5.5 (בקשת דוד). Claude מחפש לבד ומצטט; עד 3 חיפושים להודעה (~$0.03 מקס).
+        if (webSearchTool) _body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+        const r = await _ghProxy('anthropic', '/v1/messages', _body, { signal: signal });
         if (!r || !r.ok) return null;
         const j = await r.json();
         try { _claudeTrack(model || 'claude-haiku-5-5', j && j.usage); } catch (e) {}
