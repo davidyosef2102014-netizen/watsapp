@@ -393,6 +393,18 @@
                 border-radius: 20px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.22);
             }
         }
+        /* ☁️ Live cloud-browser panel (right side) */
+        .cblive-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 48%; min-width: 320px; background: #0b0f16; z-index: 470; display: none; flex-direction: column; box-shadow: -8px 0 40px rgba(0,0,0,.35); }
+        .cblive-panel.open { display: flex; }
+        .cblive-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.1); flex-shrink: 0; color: #e8eefb; }
+        .cblive-title { font-weight: 700; font-size: 14px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cblive-live { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #ff6b6b; font-weight: 800; letter-spacing: .05em; }
+        .cblive-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff4444; animation: cbpulse 1.2s infinite; }
+        @keyframes cbpulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+        .cblive-body { flex: 1; position: relative; overflow: hidden; background: #05070b; display: flex; align-items: center; justify-content: center; }
+        #cblive-img { max-width: 100%; max-height: 100%; display: block; object-fit: contain; }
+        .cblive-wait { color: #8595ad; font-size: 13px; }
+        @media (max-width: 700px) { .cblive-panel { width: 100%; min-width: 0; } }
         .code-block pre { background: none; border: none; border-radius: 0; padding: 14px 16px; margin: 0; overflow-x: auto; }
         .code-block pre code { background: none; padding: 0; font-size: 13.5px; color: #e8eaed; }
         .code-preview { width:100%; min-height:180px; border:none; border-top:1px solid var(--border); border-radius:0 0 12px 12px; background:#fff; display:none; }
@@ -1789,6 +1801,18 @@
     <div class="canvas-body">
         <textarea id="canvas-code" spellcheck="false" oninput="canvasDirty()"></textarea>
         <iframe id="canvas-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin allow-pointer-lock allow-downloads allow-popups-to-escape-sandbox"></iframe>
+    </div>
+</div>
+<!-- ☁️ פאנל תצוגה-חיה של הדפדפן-בענן (רואים את התזוזות בזמן אמת; בלי קול) -->
+<div class="cblive-panel" id="cblive-panel">
+    <div class="cblive-head">
+        <span class="cblive-live"><span class="cblive-dot"></span><span data-i18n="cblive_live">חי</span></span>
+        <div class="cblive-title" data-i18n="cblive_title">דפדפן בענן</div>
+        <button class="canvas-btn" onclick="_cbLiveHide()" title="סגור" style="color:#cdd8ea">✕</button>
+    </div>
+    <div class="cblive-body">
+        <img id="cblive-img" alt="live cloud browser" style="display:none">
+        <div class="cblive-wait" id="cblive-wait" data-i18n="cblive_wait">מתחבר לדפדפן…</div>
     </div>
 </div>
 <!-- לחצן צף לפתיחה/סגירה של הקנבס (מוצג במצב קוד או כשיש תוכן בקנבס) -->
@@ -4230,6 +4254,7 @@ const L10N_EXTRA = {
         mem_delete:'מחק', mem_cleared:'הזיכרון נמחק', mem_confirm_clear:'למחוק את כל מה ש-BIRGSOL זוכר עליך? אי אפשר לשחזר.',
         mem_off_on:'הזיכרון כבוי — לא אלמד עליך דברים חדשים', mem_off_off:'הזיכרון פעיל שוב',
         canvas_title:'Canvas — תצוגה חיה', canvas_live:'תצוגה חיה', canvas_code:'קוד',
+        cblive_title:'דפדפן בענן', cblive_live:'חי', cblive_wait:'מתחבר לדפדפן…',
         code_completing:'משלים את הקוד…',
         mode_chip_image:'@תמונות · כל הודעה יוצרת תמונה', ph_image:'@תמונה · תאר תמונה ליצירה…', ph_search:'@חיפוש · שאל כל שאלה, BIRGSOL יחפש באינטרנט',
         install_ios:'התקנה באייפון (Safari):\n\n1️⃣ לחץ על כפתור השיתוף ⬆️ בתחתית המסך\n2️⃣ בחר "הוסף למסך הבית" (Add to Home Screen)\n3️⃣ לחץ "הוסף"\n\nהאפליקציה תיפתח במסך מלא כמו אפליקציה רגילה.\n\n(אין צורך חובה להתקין — אפשר פשוט להמשיך להשתמש באתר.)',
@@ -4260,6 +4285,7 @@ const L10N_EXTRA = {
         mem_delete:'Delete', mem_cleared:'Memory cleared', mem_confirm_clear:'Delete everything BIRGSOL remembers about you? This cannot be undone.',
         mem_off_on:'Memory off — I won\'t learn new things about you', mem_off_off:'Memory active again',
         canvas_title:'Canvas — live preview', canvas_live:'Live preview', canvas_code:'Code',
+        cblive_title:'Cloud browser', cblive_live:'LIVE', cblive_wait:'Connecting to browser…',
         code_completing:'Completing the code…',
         mode_chip_image:'@images · every message creates an image', ph_image:'@image · Describe an image to create…', ph_search:'@search · Ask anything, BIRGSOL will search',
         install_ios:'Install on iPhone (Safari):\n\n1️⃣ Tap the Share button ⬆️ at the bottom of the screen\n2️⃣ Choose "Add to Home Screen"\n3️⃣ Tap "Add"\n\nThe app will open in full screen like a regular app.\n\n(Installing is optional — you can just keep using the site.)',
@@ -10167,29 +10193,53 @@ async function _cbCall(path, payload) {
         return await r.json();
     } catch (e) { return { error: 'cloud-browser: ' + String(e && e.message || e) }; }
 }
+// ☁️ פאנל תצוגה-חיה של הדפדפן-בענן — רואים את התזוזות בזמן אמת (בלי קול). עדכון בכל צעד-סוכן + poll עדין בין צעדים.
+let _cbLiveTimer = null, _cbBusy = false, _cbPolling = false, _cbFrameEp = null;
+function _cbSetFrame(src) { if (!src) return; const im = document.getElementById('cblive-img'), w = document.getElementById('cblive-wait'); if (im) { im.src = src; im.style.display = 'block'; } if (w) w.style.display = 'none'; }
+function _cbLiveShow() { const p = document.getElementById('cblive-panel'); if (p) p.classList.add('open'); if (!_cbLiveTimer) _cbLiveTimer = setInterval(_cbPollTick, 1300); }
+function _cbLiveHide() { const p = document.getElementById('cblive-panel'); if (p) p.classList.remove('open'); if (_cbLiveTimer) { clearInterval(_cbLiveTimer); _cbLiveTimer = null; } const im = document.getElementById('cblive-img'), w = document.getElementById('cblive-wait'); if (im) { im.style.display = 'none'; im.removeAttribute('src'); } if (w) w.style.display = ''; }
+async function _cbPollTick() {
+    if (!_cbId || _cbBusy || _cbPolling) return; // לא מתנגש עם פעולת-סוכן פעילה
+    _cbPolling = true;
+    try {
+        let r = null;
+        if (_cbFrameEp === '/look') r = await _cbCall('/look', { id: _cbId }); // אין /frame בשרת → נופלים ל-/look
+        else { r = await _cbCall('/frame', { id: _cbId }); if (r && r.screenshot) _cbFrameEp = '/frame'; else if (!_cbFrameEp) { r = await _cbCall('/look', { id: _cbId }); _cbFrameEp = '/look'; } }
+        if (r && r.screenshot) _cbSetFrame(r.screenshot);
+    } catch (e) {}
+    _cbPolling = false;
+}
 // פותח סשן ענן חדש. מחזיר true אם הצליח.
 async function _cbStart() {
     const r = await _cbCall('/session', {});
-    if (r && r.id) { _cbId = r.id; return true; }
+    if (r && r.id) { _cbId = r.id; _cbFrameEp = null; _cbLiveShow(); return true; } // ☁️ פותח תצוגה חיה
     return false;
 }
 // קורא את מצב הדף בענן — אותה צורה כמו _agLook של התוסף (fields/screenshot/url/title).
 async function _cbLook() {
     if (!_cbId) return { ok: false, error: 'no cloud session' };
-    const r = await _cbCall('/look', { id: _cbId });
-    if (r && r.error && !r.fields) return { ok: false, error: r.error };
-    return { ok: true, ...r };
+    _cbBusy = true;
+    try {
+        const r = await _cbCall('/look', { id: _cbId });
+        if (r && r.screenshot) _cbSetFrame(r.screenshot); // ☁️ עדכון התצוגה החיה בכל צעד
+        if (r && r.error && !r.fields) return { ok: false, error: r.error };
+        return { ok: true, ...r };
+    } finally { _cbBusy = false; }
 }
 // מבצע פעולה בענן — ממפה את ה-op של המוח לקריאות השרת. אותה צורת-החזרה כמו _agAct.
 async function _cbAct(action) {
     if (!_cbId) return { ok: false, error: 'no cloud session' };
-    const op = (action && action.op) || '';
-    let r;
-    if (op === 'navigate') r = await _cbCall('/goto', { id: _cbId, url: action.url || '' });
-    else if (op === 'wait') { await new Promise(res => setTimeout(res, Math.min(action.ms || 1000, 5000))); r = await _cbCall('/look', { id: _cbId }); }
-    else r = await _cbCall('/act', { id: _cbId, action: op, ref: action.ref, text: action.text, dir: action.dir, key: action.key });
-    if (r && r.error && !r.fields) return { ok: false, error: r.error };
-    return { ok: true, acted: true, ...r };
+    _cbBusy = true;
+    try {
+        const op = (action && action.op) || '';
+        let r;
+        if (op === 'navigate') r = await _cbCall('/goto', { id: _cbId, url: action.url || '' });
+        else if (op === 'wait') { await new Promise(res => setTimeout(res, Math.min(action.ms || 1000, 5000))); r = await _cbCall('/look', { id: _cbId }); }
+        else r = await _cbCall('/act', { id: _cbId, action: op, ref: action.ref, text: action.text, dir: action.dir, key: action.key });
+        if (r && r.screenshot) _cbSetFrame(r.screenshot); // ☁️ עדכון התצוגה החיה
+        if (r && r.error && !r.fields) return { ok: false, error: r.error };
+        return { ok: true, acted: true, ...r };
+    } finally { _cbBusy = false; }
 }
 // 🔗 זיכרון-המשך לסוכן: כל עוד אנחנו באותה שיחה שבה הסוכן עבד, הודעת-תיקון קצרה חוזרת אליו
 // (ולא זולגת לצ'אט שממציא ריצות). כבול לשיחה — לא לטיימר.
@@ -11565,6 +11615,7 @@ async function _browserAgent(goal, opts) {
         busy = false; _agentRunning = false; updateBtn();
         try { _extSend({ type: 'birgsol-stop' }); } catch (e) {}
         try { if (_agUseCloud && _cbId) { _cbCall('/close', { id: _cbId }); } } catch (e) {} // ☁️ סגירת סשן הענן
+        try { _cbLiveHide(); } catch (e) {} // ☁️ סגירת פאנל התצוגה-החיה
         _agUseCloud = false; _cbId = null;
         // 🔚 אם הסוכן פתח את הדפדפן לבד — סוגר אותו בסוף (לא סוגר דפדפן שהמשתמש פתח)
         try { if (_agOpenedBrowser && window.BIRGSOL_NATIVE && window.BIRGSOL_NATIVE.closeBrowser) { window.BIRGSOL_NATIVE.closeBrowser(_selBrowser()); } } catch (e) {} finally { _agOpenedBrowser = false; }
