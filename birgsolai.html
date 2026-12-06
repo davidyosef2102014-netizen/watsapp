@@ -2497,6 +2497,15 @@ function renderAdminUsers(cloudUsers) {
 
         acts.appendChild(sel); acts.appendChild(resetBtn); acts.appendChild(delBtn);
 
+        // ⏸️ השעיה ידנית עם הודעה מותאמת — המשתמש יראה את ההודעה כשינסה להיכנס
+        if (!u.suspended) {
+            const susBtn = document.createElement('button'); susBtn.className = 'admin-reset-btn';
+            susBtn.style.cssText = 'background:rgba(255,138,0,.16);border-color:rgba(255,138,0,.4);color:#ff9a3c';
+            susBtn.textContent = 'השעה';
+            susBtn.addEventListener('click', () => adminSuspend(name));
+            acts.appendChild(susBtn);
+        }
+
         // מושהה מטעמי אבטחה — תג + הסבר AI + החלטה: אשר חסימה / שחרר
         if (u.suspended) {
             meta.innerHTML += `<br><span style="color:#ff8a80;font-weight:700">${u.blocked ? '🚫 חסום לצמיתות' : '⏸️ מושהה — ממתין להחלטתך'}</span>`;
@@ -2520,6 +2529,13 @@ function renderAdminUsers(cloudUsers) {
     });
 }
 
+async function adminSuspend(username) {
+    if (!ADMIN_USERS.includes(currentUser)) return;
+    if (!await _confirm(_trf('להשעות את "{u}"? הוא יראה הודעת-השעיה ויתנתק בכניסה הבאה (אפשר לשחרר בהמשך).', { u: username }))) return;
+    const ok = await ghUpdate('db/ai_users.json', u => { if (!u || !u[username]) return undefined; u[username].suspended = true; u[username].suspendedAt = Date.now(); return u; });
+    if (ok) { _tierToast(_trf('{u} הושעה', { u: username })); openAdminPanel(); }
+    else _alert('שגיאה — נסה שוב.');
+}
 async function adminUnsuspend(username) {
     if (!ADMIN_USERS.includes(currentUser)) return;
     const ok = await ghUpdate('db/ai_users.json', u => { if (!u || !u[username]) return undefined; u[username].suspended = false; u[username].blocked = false; delete u[username].suspendReason; delete u[username].suspendExplain; delete u[username].suspendedAt; return u; });
