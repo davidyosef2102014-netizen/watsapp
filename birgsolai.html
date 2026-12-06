@@ -3027,7 +3027,7 @@ async function doLogin() {
         }
         if (_aRes.migrated && cloudUsers[user].password) { try { await ghUpdate('db/ai_users.json', u => { if (u && u[user]) { delete u[user].password; u[user].hasPw = true; } return u; }); } catch (e) {} }
         _clearLoginLock(user);
-        if (cloudUsers[user].suspended && !ADMIN_USERS.includes(user)) { err.textContent = _tLang('⛔ The account was suspended due to suspicious activity. Please contact customer service: birgsolai@gmail.com', '⛔ החשבון הושהה עקב פעילות חשודה. אנא פנו לשירות הלקוחות: birgsolai@gmail.com'); err.style.display='block'; return; }
+        if (cloudUsers[user].suspended && !ADMIN_USERS.includes(user)) { err.textContent = '⛔ Your account has been suspended due to suspicious activity. For inquiries, contact birgsolai@gmail.com'; err.style.display='block'; return; }
         await _finishLogin(user);
     } catch(e) {
         err.textContent = '❌ שגיאת חיבור — נסה שוב.'; err.style.display='block';
@@ -3228,7 +3228,7 @@ async function _finishLogin(user) {
     ghReadFresh('db/ai_users.json').then(u => {
         if (u && u[user]) {
             // חשבון מושהה (אבטחה) — דוד חסין; כל השאר מנותקים מיד
-            if (u[user].suspended && !ADMIN_USERS.includes(user)) { _alert(_tLang('⛔ The account was suspended due to suspicious activity. Please contact customer service: birgsolai@gmail.com', '⛔ החשבון הושהה עקב פעילות חשודה. אנא פנו לשירות הלקוחות: birgsolai@gmail.com')); doLogout(true); return; }
+            if (u[user].suspended && !ADMIN_USERS.includes(user)) { _alert('⛔ Your account has been suspended due to suspicious activity. For inquiries, contact birgsolai@gmail.com'); doLogout(true); return; }
             localStorage.setItem('birgsol_instr_' + user, u[user].instructions || '');
             syncTierFromCloud(user, u[user]);
             if (u[user].name) { currentName = u[user].name; updateUserChip(); updateGreeting(); }
@@ -12269,7 +12269,7 @@ async function send() {
     if (_sec) {
         const suspended = await _suspendAndAlert(_sec, q);
         inp.value = '';
-        if (suspended) { _alert(_tLang('⛔ The account was suspended due to detected suspicious activity. Please contact customer service: birgsolai@gmail.com', '⛔ החשבון הושהה עקב פעילות חשודה שזוהתה. אנא פנו לשירות הלקוחות: birgsolai@gmail.com')); doLogout(true); return; }
+        if (suspended) { _alert('⛔ Your account has been suspended due to suspicious activity. For inquiries, contact birgsolai@gmail.com'); doLogout(true); return; }
     }
 
     // הגבלת-קצב בצד-הלקוח — הגנה מפני הצפה (25 הודעות/דקה). דוד פטור.
