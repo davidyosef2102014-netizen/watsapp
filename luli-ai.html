@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LULI AI 🤖 | נוצר על ידי BIRGSOL AI</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:linear-gradient(135deg,#1e1b4b,#4c1d95 50%,#7c3aed);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:12px}
+.app{width:100%;max-width:760px;height:94vh;background:#ffffffee;border-radius:22px;box-shadow:0 20px 60px #0006;display:flex;flex-direction:column;overflow:hidden}
+header{background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:1.5rem}
+header small{opacity:.85;display:block;font-size:.8rem}
+.gear{background:#ffffff33;border:none;color:#fff;font-size:1.2rem;border-radius:10px;padding:6px 10px;cursor:pointer}
+.settings{display:none;padding:12px 20px;background:#f5f3ff;border-bottom:1px solid #ddd6fe;gap:8px;flex-wrap:wrap;align-items:center}
+.settings.show{display:flex}
+.settings input{flex:1;min-width:200px;padding:9px;border:1px solid #c4b5fd;border-radius:10px;direction:ltr}
+.settings button,.send{background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:bold}
+#chat{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;background:#faf5ff}
+.msg{max-width:80%;padding:11px 15px;border-radius:16px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word;animation:pop .25s}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+.user{align-self:flex-start;background:#7c3aed;color:#fff;border-bottom-right-radius:4px}
+.bot{align-self:flex-end;background:#fff;color:#1f2937;border:1px solid #e9d5ff;border-bottom-left-radius:4px}
+.err{align-self:center;background:#fee2e2;color:#991b1b;font-size:.9rem}
+.typing{opacity:.7;font-style:italic}
+form{display:flex;gap:8px;padding:12px;border-top:1px solid #ede9fe;background:#fff}
+textarea{flex:1;resize:none;height:48px;padding:12px;border:1px solid #c4b5fd;border-radius:12px;font-family:inherit;font-size:1rem}
+.send:disabled{opacity:.5}
+footer{text-align:center;padding:8px;font-size:.85rem;color:#6d28d9;background:#f5f3ff;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="app">
+ <header>
+  <div><h1>🤖 LULI AI</h1><small>העוזר החכם שלך • מודל birgsol-3.5-pro</small></div>
+  <div><button class="gear" id="clearBtn" title="שיחה חדשה">🧹</button> <button class="gear" id="gearBtn" title="הגדרות">⚙️</button></div>
+ </header>
+ <div class="settings" id="settings">
+  <span>🔑 מפתח API:</span>
+  <input id="keyInput" type="password" placeholder="bgs_live_...">
+  <button id="saveKey">שמור</button>
+  <small style="width:100%;color:#6b7280">המפתח נשמר רק בדפדפן שלך (localStorage) ולא נשלח לשום מקום חוץ מה-API.</small>
+ </div>
+ <div id="chat"></div>
+ <form id="form">
+  <textarea id="input" placeholder="כתוב הודעה ל-LULI AI... (Enter לשליחה)"></textarea>
+  <button class="send" id="sendBtn" type="submit">שלח ➤</button>
+ </form>
+ <footer>✨ נוצר על ידי BIRGSOL AI ✨</footer>
+</div>
+<script>
+const API_URL='https://birgsol-gh.davidyosef2102014.workers.dev/v1/chat/completions';
+const MODEL='birgsol-3.5-pro';
+const SYSTEM='You are LULI AI, a helpful, warm and friendly assistant created by BIRGSOL AI. Always answer in the same language the user writes in (Hebrew if they write Hebrew).';
+const chat=document.getElementById('chat'),input=document.getElementById('input'),sendBtn=document.getElementById('sendBtn');
+const settings=document.getElementById('settings'),keyInput=document.getElementById('keyInput');
+let history=[{role:'system',content:SYSTEM}];
+function getKey(){return localStorage.getItem('luli_api_key')||''}
+function add(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function welcome(){chat.innerHTML='';add('שלום! אני LULI AI 🤖✨ איך אפשר לעזור לך היום?','bot');if(!getKey()){settings.classList.add('show');add('🔑 כדי להתחיל, הדבק את מפתח ה-API שלך בשדה למעלה ולחץ שמור.','err')}}
+document.getElementById('gearBtn').onclick=()=>{settings.classList.toggle('show');keyInput.value=getKey()};
+document.getElementById('saveKey').onclick=()=>{const k=keyInput.value.trim();if(!k)return;localStorage.setItem('luli_api_key',k);settings.classList.remove('show');add('✅ המפתח נשמר! אפשר להתחיל לדבר איתי.','bot')};
+document.getElementById('clearBtn').onclick=()=>{history=[{role:'system',content:SYSTEM}];welcome()};
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('form').requestSubmit()}});
+document.getElementById('form').onsubmit=async e=>{
+ e.preventDefault();const text=input.value.trim();if(!text)return;
+ const key=getKey();if(!key){settings.classList.add('show');add('🔑 קודם צריך להזין מפתח API.','err');return}
+ input.value='';add(text,'user');history.push({role:'user',content:text});
+ sendBtn.disabled=true;const t=add('LULI AI חושב... 💭','bot typing');
+ try{
+  const r=await fetch(API_URL,{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:MODEL,messages:history,temperature:0.7})});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((data.error&&(data.error.message||data.error))||('שגיאה '+r.status));
+  const reply=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'(אין תשובה)';
+  t.className='msg bot';t.textContent=reply;history.push({role:'assistant',content:reply});
+ }catch(err){t.className='msg err';t.textContent='⚠️ '+err.message;history.pop()}
+ sendBtn.disabled=false;input.focus();chat.scrollTop=chat.scrollHeight;
+};
+welcome();
+</script>
+</body>
+</html>
