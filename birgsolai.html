@@ -9164,6 +9164,10 @@ async function callAI(messages, onChunk, signal=null) {
 
     // ── Vision path ──
     if (hasImage) {
+        // 💎👁️ AXION: Claude רואה את התמונה בעצמו (native vision של Anthropic, Haiku 5.5) — מהיר ומדויק, בדיוק כמו החיפוש המובנה. נופל לשרשרת-הראייה החינמית רק אם נכשל.
+        if (typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser)) {
+            try { const _cv = await _axClaudeChat('claude-haiku-5-5', messages, '', onChunk, signal, false); if (_cv) return _cv; } catch (e) {}
+        }
         const _ghVision = (model) => _ghAI({ model, messages, temperature: 0.8, max_tokens: 1024 }, AbortSignal.timeout(18000))
           .then(r => { if (!r.ok) throw new Error('gh-v ' + r.status); return r.json(); })
           .then(j => { try { if (j?.usage?.completion_tokens) _turnTokens += j.usage.completion_tokens; } catch (e) {} const t = j?.choices?.[0]?.message?.content?.trim(); if (!t) throw new Error('empty'); return t; });
@@ -10769,11 +10773,27 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         const conv = [];
         for (const m of (messages || [])) {
             if (m && m.role === 'system') { if (typeof m.content === 'string' && m.content) persona = m.content; continue; }
-            const c = (m && typeof m.content === 'string') ? m.content : (m && Array.isArray(m.content) ? m.content.map(p => (p && p.text) || '').join(' ') : '');
-            if (c) conv.push({ role: (m.role === 'assistant') ? 'assistant' : 'user', content: String(c) });
+            const role = (m && m.role === 'assistant') ? 'assistant' : 'user';
+            if (m && Array.isArray(m.content)) {
+                // 👁️ תמונות: ממיר image_url (data-URL) לבלוק image של Anthropic — כך Claude *רואה* את התמונה בעצמו (native vision), מהיר ומדויק (קודם התמונה נזרקה וה-vision לא עבד ב-AXION).
+                const blocks = [];
+                for (const p of m.content) {
+                    if (!p) continue;
+                    if (p.type === 'text' && p.text) blocks.push({ type: 'text', text: String(p.text) });
+                    else if (p.type === 'image_url' && p.image_url && p.image_url.url) {
+                        const mm = String(p.image_url.url).match(/^data:([^;]+);base64,(.+)$/);
+                        if (mm) blocks.push({ type: 'image', source: { type: 'base64', media_type: mm[1], data: mm[2] } });
+                    }
+                }
+                if (blocks.length) conv.push({ role, content: blocks });
+            } else {
+                const c = (m && typeof m.content === 'string') ? m.content : '';
+                if (c) conv.push({ role, content: String(c) });
+            }
         }
         if (!conv.length) return null;
-        if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
+        // grounding → מצורף להודעת-המשתמש האחרונה (טקסט או מערך-בלוקים עם תמונה)
+        if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { if (Array.isArray(conv[i].content)) conv[i].content.push({ type: 'text', text: grounding }); else conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
         const _body = {
             model: model || 'claude-haiku-5-5',
             max_tokens: 2048,
