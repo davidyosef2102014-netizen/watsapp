@@ -55,7 +55,7 @@ const SYSTEM='You are LULI AI, a helpful, warm and friendly assistant created by
 const chat=document.getElementById('chat'),input=document.getElementById('input'),sendBtn=document.getElementById('sendBtn');
 const settings=document.getElementById('settings'),keyInput=document.getElementById('keyInput');
 let history=[{role:'system',content:SYSTEM}];
-function getKey(){return localStorage.getItem('luli_api_key')||''}
+function getKey(){return localStorage.getItem('luli_api_key')||'bgs_live_5e25074e621c081430ee2fcb8fd7b4f2f127e0f0fb77dccf'}
 function add(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
 function welcome(){chat.innerHTML='';add('שלום! אני LULI AI 🤖✨ איך אפשר לעזור לך היום?','bot');if(!getKey()){settings.classList.add('show');add('🔑 כדי להתחיל, הדבק את מפתח ה-API שלך בשדה למעלה ולחץ שמור.','err')}}
 document.getElementById('gearBtn').onclick=()=>{settings.classList.toggle('show');keyInput.value=getKey()};
