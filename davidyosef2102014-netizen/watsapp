@@ -74,6 +74,22 @@ textarea::placeholder{color:var(--muted)}
 .send:disabled{opacity:.4;transform:none;cursor:default}
 footer{text-align:center;padding:10px 0 2px;font-size:.85rem;color:var(--muted)}
 footer b{background:linear-gradient(90deg,var(--accent1),var(--accent2),var(--accent3));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.mic{width:46px;height:46px;border:1px solid var(--border);border-radius:15px;background:rgba(255,255,255,.06);color:var(--text);font-size:1.15rem;cursor:pointer;transition:.2s;flex:0 0 46px}
+.mic:hover{background:rgba(255,255,255,.14)}
+.mic.rec{background:linear-gradient(135deg,#ef4444,#f97316);border-color:transparent;animation:pulse 1.2s infinite}
+.mic.off{opacity:.45}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}70%{box-shadow:0 0 0 14px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.hist{display:none;margin-top:10px;padding:12px;background:var(--panel);border:1px solid var(--border);border-radius:18px;backdrop-filter:blur(20px);max-height:45vh;overflow-y:auto;flex-direction:column;gap:6px}
+.hist.show{display:flex;animation:pop .25s}
+.hist h3{font-size:.95rem;color:var(--muted);padding:2px 6px 6px;font-weight:500}
+.h-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:.2s}
+.h-item:hover{background:rgba(255,255,255,.08)}
+.h-item.active{border-color:var(--accent1);background:rgba(139,92,246,.15)}
+.h-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.h-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-txt small{color:var(--muted);font-size:.75rem}
+.h-del{background:none;border:none;cursor:pointer;opacity:.5;font-size:.95rem}.h-del:hover{opacity:1}
+.h-empty{color:var(--muted);text-align:center;padding:14px}
 @media(max-width:600px){.app{padding:8px}.chips{grid-template-columns:1fr}.bubble{max-width:86%}.welcome h2{font-size:1.5rem}.brand small{display:none}}
 </style>
 </head>
@@ -82,9 +98,10 @@ footer b{background:linear-gradient(90deg,var(--accent1),var(--accent2),var(--ac
 <div class="app">
 <header>
 <div class="brand"><div class="logo">🤖</div><div><h1>LULI AI</h1><small>העוזר החכם שלך · מופעל ע״י BIRGSOL</small></div></div>
-<div class="actions"><button class="icon-btn" id="clearBtn" title="שיחה חדשה">🧹</button><button class="icon-btn" id="gearBtn" title="הגדרות">⚙️</button></div>
+<div class="actions"><button class="icon-btn" id="histBtn" title="שיחות שמורות">📂</button><button class="icon-btn" id="clearBtn" title="שיחה חדשה">🧹</button><button class="icon-btn" id="gearBtn" title="הגדרות">⚙️</button></div>
 </header>
 <div class="settings" id="settings"><input id="keyInput" type="password" placeholder="מפתח API (אופציונלי)"><button class="btn" id="saveKey">שמור</button><small>ריק = שימוש במפתח המובנה</small></div>
+<div class="hist" id="histPanel"><h3>💾 השיחות השמורות שלך</h3><div id="histList"></div></div>
 <div id="chat">
 <div class="welcome" id="welcome"><div class="big">✨</div><h2>שלום, אני <span>LULI AI</span></h2><p>שאל אותי כל דבר: כתיבה, קוד, רעיונות, תרגום ועוד</p>
 <div class="chips">
@@ -94,7 +111,7 @@ footer b{background:linear-gradient(90deg,var(--accent1),var(--accent2),var(--ac
 <div class="chip" data-q="תרגם לאנגלית: אני אוהב ללמוד דברים חדשים כל יום"><b>🌍 תרגום</b>תרגום משפט לאנגלית</div>
 </div></div>
 </div>
-<div class="composer"><textarea id="input" rows="1" placeholder="כתוב הודעה ל-LULI AI..."></textarea><button class="send" id="sendBtn" title="שלח">➤</button></div>
+<div class="composer"><textarea id="input" rows="1" placeholder="כתוב הודעה ל-LULI AI..."></textarea><button class="mic" id="micBtn" title="הקלטה קולית">🎤</button><button class="send" id="sendBtn" title="שלח">➤</button></div>
 <footer>✨ נוצר על ידי <b>BIRGSOL AI</b> ✨</footer>
 </div>
 <script>
@@ -107,14 +124,31 @@ function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g
 function md(t){return t.split('```').map((p,i)=>{if(i%2){p=p.replace(/^\w*\n/,'');return '<pre><code>'+esc(p)+'</code></pre>'}return esc(p).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')}).join('')}
 function add(role,html){const w=$('welcome');if(w)w.remove();const r=document.createElement('div');r.className='row '+role;r.innerHTML='<div class="av">'+(role==='user'?'🙂':'🤖')+'</div><div class="bubble">'+html+'</div>';if(role==='bot'){const c=document.createElement('button');c.className='copy';c.title='העתק';c.textContent='📋';c.onclick=()=>{navigator.clipboard.writeText(r.querySelector('.bubble').innerText);c.textContent='✅';setTimeout(()=>c.textContent='📋',1200)};r.appendChild(c)}chat.appendChild(r);chat.scrollTop=chat.scrollHeight;return r}
 function autoH(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,160)+'px'}
-async function send(q){q=(q||input.value).trim();if(!q||sendBtn.disabled)return;input.value='';autoH();add('user',esc(q).replace(/\n/g,'<br>'));history.push({role:'user',content:q});const t=add('bot','<div class="dots"><i></i><i></i><i></i></div>');sendBtn.disabled=true;try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getKey()},body:JSON.stringify({model:MODEL,messages:history})});const d=await r.json();if(!r.ok)throw new Error((d.error&&(d.error.message||d.error))||('HTTP '+r.status));const a=d.choices[0].message.content;history.push({role:'assistant',content:a});t.querySelector('.bubble').innerHTML=md(a)}catch(e){t.className='row err';t.querySelector('.bubble').textContent='⚠️ שגיאה: '+e.message;history.pop()}sendBtn.disabled=false;chat.scrollTop=chat.scrollHeight;input.focus()}
+async function send(q){if(recOn&&recog)recog.stop();q=(q||input.value).trim();if(!q||sendBtn.disabled)return;input.value='';autoH();add('user',esc(q).replace(/\n/g,'<br>'));history.push({role:'user',content:q});const t=add('bot','<div class="dots"><i></i><i></i><i></i></div>');sendBtn.disabled=true;try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getKey()},body:JSON.stringify({model:MODEL,messages:history})});const d=await r.json();if(!r.ok)throw new Error((d.error&&(d.error.message||d.error))||('HTTP '+r.status));const a=d.choices[0].message.content;history.push({role:'assistant',content:a});saveConv();t.querySelector('.bubble').innerHTML=md(a)}catch(e){t.className='row err';t.querySelector('.bubble').textContent='⚠️ שגיאה: '+e.message;history.pop()}sendBtn.disabled=false;chat.scrollTop=chat.scrollHeight;input.focus()}
 input.addEventListener('input',autoH);
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 sendBtn.onclick=()=>send();
-document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>send(c.dataset.q));
+chat.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)send(c.dataset.q)});
 $('gearBtn').onclick=()=>$('settings').classList.toggle('show');
 $('saveKey').onclick=()=>{const v=$('keyInput').value.trim();if(v)localStorage.setItem('luli_key',v);else localStorage.removeItem('luli_key');$('settings').classList.remove('show')};
-$('clearBtn').onclick=()=>location.reload();
+$('clearBtn').onclick=()=>newChat();
+$('histBtn').onclick=()=>{renderList();$('histPanel').classList.toggle('show')};
+const SYS=history[0];
+const welcomeHTML=chat.innerHTML;
+let curId=null;
+function loadConvs(){try{return JSON.parse(localStorage.getItem('luli_convs')||'[]')}catch(e){return[]}}
+function storeConvs(a){localStorage.setItem('luli_convs',JSON.stringify(a))}
+function saveConv(){const msgs=history.slice(1);if(!msgs.length)return;let a=loadConvs();if(!curId)curId=Date.now().toString(36);const first=msgs.find(m=>m.role==='user');const c={id:curId,title:(first?first.content:'שיחה').slice(0,40),ts:Date.now(),messages:msgs};a=a.filter(x=>x.id!==curId);a.unshift(c);storeConvs(a.slice(0,50));localStorage.setItem('luli_cur',curId);renderList()}
+function newChat(){if(recOn&&recog)recog.stop();history=[SYS];curId=null;localStorage.removeItem('luli_cur');chat.innerHTML=welcomeHTML;$('histPanel').classList.remove('show');renderList();input.focus()}
+function openConv(id){const c=loadConvs().find(x=>x.id===id);if(!c)return;history=[SYS,...c.messages];curId=id;localStorage.setItem('luli_cur',id);chat.innerHTML='';c.messages.forEach(m=>add(m.role==='user'?'user':'bot',m.role==='user'?esc(m.content).replace(/\n/g,'<br>'):md(m.content)));$('histPanel').classList.remove('show');renderList()}
+function delConv(id){storeConvs(loadConvs().filter(x=>x.id!==id));if(id===curId)newChat();else renderList()}
+function renderList(){const a=loadConvs(),L=$('histList');if(!a.length){L.innerHTML='<div class="h-empty">אין עדיין שיחות שמורות 💬</div>';return}L.innerHTML='';a.forEach(c=>{const d=document.createElement('div');d.className='h-item'+(c.id===curId?' active':'');const w=document.createElement('div');w.className='h-txt';const t=document.createElement('span');t.className='h-title';t.textContent=c.title;const s=document.createElement('small');s.textContent=new Date(c.ts).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});w.append(t,s);const x=document.createElement('button');x.className='h-del';x.title='מחק';x.textContent='🗑️';x.onclick=e=>{e.stopPropagation();if(confirm('למחוק את השיחה?'))delConv(c.id)};d.append(w,x);d.onclick=()=>openConv(c.id);L.appendChild(d)})}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const micBtn=$('micBtn');
+let recog=null,recOn=false,baseTxt='';
+if(SR){recog=new SR();recog.lang='he-IL';recog.interimResults=true;recog.continuous=true;recog.onresult=e=>{let txt='';for(let k=0;k<e.results.length;k++)txt+=e.results[k][0].transcript;input.value=(baseTxt?baseTxt+' ':'')+txt;autoH()};recog.onend=()=>{recOn=false;micBtn.classList.remove('rec');micBtn.title='הקלטה קולית'};recog.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')alert('צריך לאשר גישה למיקרופון כדי להקליט 🎤')}}else{micBtn.classList.add('off');micBtn.title='הקלטה קולית לא נתמכת בדפדפן הזה (נסה Chrome או Edge)'}
+micBtn.onclick=()=>{if(!recog){alert('הקלטה קולית לא נתמכת בדפדפן הזה — נסה Chrome או Edge 🎤');return}if(recOn){recog.stop();return}baseTxt=input.value.trim();try{recog.start();recOn=true;micBtn.classList.add('rec');micBtn.title='לחץ לעצירת ההקלטה'}catch(err){}};
+const lastId=localStorage.getItem('luli_cur');if(lastId)openConv(lastId);else renderList();
 input.focus();
 </script>
 </body>
