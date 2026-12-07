@@ -9158,8 +9158,13 @@ async function callAI(messages, onChunk, signal=null) {
     // ── Axion 4.1 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
     // 🔎 אחרי חיפוש (grounded — הוזרקו תוצאות): דלג על החשיבה הכבדה של Axion (מוח→מנסח→שופט) — ענה מהר ונאמן מהתוצאות דרך השרשרת הרגילה.
     const _groundedNow = (() => { try { const lu = [...messages].reverse().find(m => m.role === 'user' && typeof m.content === 'string'); return !!lu && /\[מידע עדכני מהאינטרנט\]|\[תוצאות חיפוש|\[מבזק חדשות|\[תשובה מסונתזת/i.test(lu.content); } catch (e) { return false; } })();
-    if (!hasImage && !_groundedNow && typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser)) {
-        try { const t = await _axionPipeline(messages, onChunk, signal); if (t) return t; } catch (e) {}
+    if (!hasImage && typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser)) {
+        if (_groundedNow) {
+            // 🔎 תוצאות חיפוש כבר מוזרקות בהודעה → Claude (Haiku) עונה מהן ישירות: מהיר ונאמן, בלי חיפוש כפול ובלי ליפול לשרשרת החינמית (שם היה openrouter 401). נופל לחינמי רק אם Claude נכשל.
+            try { const t = await _axClaudeChat('claude-haiku-5-5', messages, '', onChunk, signal, false); if (t) return t; } catch (e) {}
+        } else {
+            try { const t = await _axionPipeline(messages, onChunk, signal); if (t) return t; } catch (e) {}
+        }
     }
 
     // ── Vision path ──
