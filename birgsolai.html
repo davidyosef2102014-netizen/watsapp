@@ -7236,8 +7236,9 @@ async function webSearch(query) {
     const _cached = _searchCacheGet(_ck);
     if (_cached) return _cached + _langInstr;
     const _wrap = (v) => { if (v) { _searchCache.set(_ck, { v, t: Date.now() }); if (_searchCache.size > 60) _searchCache.delete(_searchCache.keys().next().value); } return v ? (v + _langInstr) : v; };
-    // 🔎 Axion/פרימיום: Exa ראשון (חוקי מסחרית, בלי כרטיס) — Perplexity-like. אם נכשל → נופל ל-Tavily. משתמשים חינמיים → Tavily כרגיל.
-    const _premiumSearch = (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) || (typeof currentModelId === 'function' && /axion|4\.1/i.test(String(currentModelId() || '')));
+    // 🔎 מנוע-חיפוש לפי טיר (בקשת דוד): 4.1 PRO + AXION(code/deep) + מנהל → Exa (איכותי, Perplexity-like). 3.5 PRO ומטה → Tavily. 4.1 FLASH מחפש מובנה ב-Gemini (google_search) ולא מגיע לכאן; AXION auto מחפש מובנה ב-Claude.
+    const _midS = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
+    const _premiumSearch = (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) || _midS === '4.1pro' || _midS === 'axion';
     if (_premiumSearch) {
         // המודל מחליט לבד: מחקר עמוק (Exa Answer) או חיפוש מהיר רגיל (Exa Search). deep איטי → רק אם באמת צריך.
         // override מפורש: אם המשתמש אמר במילים "חיפוש עמוק"/"מחקר מעמיק"/deep research — כופים עמוק (בלי להמתין לדסיידר).
@@ -9660,12 +9661,26 @@ async function callAI(messages, onChunk, signal=null) {
             const _g4sys = messages.filter(m => m.role === 'system').map(m => String(m.content || '')).join('\n');
             const _g4body = { contents: _g4contents, generationConfig: { maxOutputTokens: 4096, temperature: _isGroundedTurn ? 0.2 : 0.6 } }; // 4096 — Gemini 4 הוא מודל-חשיבה, צריך מקום ל*חשיבה + תשובה* (אחרת חוזר ריק/MAX_TOKENS)
             if (_g4sys) _g4body.systemInstruction = { parts: [{ text: _g4sys }] };
+            // 🔎 4.1 FLASH: חיפוש-גוגל מובנה של Gemini (המודל מחליט לבד מתי לחפש ומנסח שאילתה חכמה). לא מפעילים כשכבר הוזרקו תוצאות (grounded).
+            const _g4flash = (((typeof currentModelId === 'function') ? String(currentModelId() || '') : '') === '4.1flash');
+            if (_g4flash && !_isGroundedTurn) _g4body.tools = [{ google_search: {} }];
             const r = await _ghProxy('gemini', '/v1beta/models/gemini-4-hydrogen:generateContent', _g4body, { signal: AbortSignal.timeout(30000) });
             if (!r.ok) throw new Error('gemini4 ' + r.status);
             const j = await r.json();
             const t = (((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim();
             if (!t) throw new Error('gemini4 empty');
-            return _tw(t);
+            // 🔎 חשיפת החיפוש המובנה: שאילתות + מקורות מה-groundingMetadata (כך רואים שחיפש ומה).
+            let _gHdr = '', _gSrc = '';
+            try {
+                const gm = j.candidates && j.candidates[0] && j.candidates[0].groundingMetadata;
+                if (gm) {
+                    const _wq = (gm.webSearchQueries || []).slice(0, 3);
+                    if (_wq.length) _gHdr = '> 🔍 **חיפוש:** ' + _wq.map(x => '“' + String(x).slice(0, 80) + '”').join(' · ') + '\n\n';
+                    const _webs = (gm.groundingChunks || []).map(c => c && c.web).filter(w => w && w.uri);
+                    if (_webs.length) _gSrc = '\n\n---\n🔗 **מקורות:** ' + _webs.slice(0, 4).map(w => '[' + String(w.title || w.uri).slice(0, 32) + '](' + w.uri + ')').join(' · ');
+                }
+            } catch (e) {}
+            return _tw(_gHdr + t + _gSrc);
         } };
         // 🔎 מודל-חיפוש (כמו Perplexity) — gpt-5-search-api דרך OrcaRouter: חיפוש מובנה. ראשון לשאלות-מידע; אם נכשל/בתשלום → נופל לשרשרת הרגילה.
         const _sSearch = { name: 'gpt5-search', fn: async () => {
@@ -12668,14 +12683,17 @@ async function send() {
         //    _needSearchDecide: רק אם התשובה באמת תלויה במידע-חי נחפש; חידה/ידע/הסבר → המודל פשוט עונה.
         const _mustSearch = _searchMode || isMilitaryOrNews || _isLegalRuling || _newsDigest;
         let _doSearch = false;
-        // 💎 AXION (מנהל): המודל מחליט לבד מתי/כמה/מה לחפש — דרך הכלי המובנה של Claude (שאילתה חכמה, סינון וסיכום נקי). לא כופים Exa גולמי שמזריק "חדשות גולמיות" בלי סינון.
-        //    כופים Exa רק ב(א) מצב-חיפוש מפורש שהמשתמש בחר, או (ב) פסיקה משפטית — שם צריך הארקה קשיחה נגד זיוף פסקי-דין (בטיחות). חדשות/מבזק/נושא → Claude מחליט ומסכם לבד.
-        const _axionAuto = (typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser));
+        // 🧭 כל מודל מחליט לבד (בקשת דוד): כופים חיפוש-Exa/Tavily רק ב(א) מצב-חיפוש מפורש שהמשתמש בחר, או (ב) פסיקה משפטית (בטיחות נגד זיוף פסקי-דין).
+        //    מודלים עם חיפוש *מובנה* (AXION=Claude · 4.1 FLASH=Gemini google_search) מחליטים ומחפשים לבד → אין חיפוש-רקע ואין הזרקת תוצאות גולמיות.
+        //    שאר המודלים (4.1 PRO=Exa · 3.5 ומטה=Tavily): _needSearchDecide מחליט אם לחפש — גם על חדשות/מבזק (לא כפייה; המודל מחליט).
+        void _mustSearch;
+        const _mdNow = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
+        const _inModelSearch = (_mdNow === 'axion' && ADMIN_USERS.includes(currentUser)) || _mdNow === '4.1flash';
         if (!_isTranslate) {
-            if (_axionAuto) _doSearch = (_searchMode || _isLegalRuling);
-            else if (_mustSearch) _doSearch = true;
-            else if (_hasSubject || _ctxSubject) {
-                const _qDecide = _hasSubject ? q : ((_ctxSubject + ' ' + _subjectWords.join(' ')).trim() || q);
+            if (_searchMode || _isLegalRuling) _doSearch = true;
+            else if (_inModelSearch) _doSearch = false;
+            else if (isMilitaryOrNews || _newsDigest || _hasSubject || _ctxSubject) {
+                const _qDecide = _hasSubject ? q : ((_ctxSubject ? (_ctxSubject + ' ' + _subjectWords.join(' ')).trim() : '') || q);
                 _doSearch = await _needSearchDecide(_qDecide).catch(() => false);
             }
         }
