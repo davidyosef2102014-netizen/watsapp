@@ -7229,6 +7229,27 @@ async function _needSearchDecide(query) {
         return !!(mm && mm.length && /yes/i.test(mm[mm.length - 1]));
     } catch (e) { return false; }
 }
+// 🔎 Google Search דרך grounding מובנה של Gemini (google_search) — מחזיר תשובה-מסונתזת + מקורות כבלוק-תוצאות. המנוע מחפש ומסנן לבד. גיבוי ל-Claude ומנוע ראשי ל-4.1 PRO (בקשת דוד).
+async function _googleGroundSearch(query) {
+    try {
+        let q = String(query || '').slice(0, 500);
+        const body = { contents: [{ role: 'user', parts: [{ text: q }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2, maxOutputTokens: 2048 } };
+        const r = await _ghProxy('gemini', '/v1beta/models/gemini-3.6-flash:generateContent', body, { signal: AbortSignal.timeout(14000) });
+        if (!r || !r.ok) return null;
+        const j = await r.json();
+        const cand = j && j.candidates && j.candidates[0];
+        const t = (((cand && cand.content && cand.content.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim();
+        if (!t || t.length < 20) return null;
+        let srcs = '';
+        try {
+            const gm = cand && cand.groundingMetadata;
+            const webs = ((gm && gm.groundingChunks) || []).map(c => c && c.web && c.web.uri).filter(Boolean);
+            const urls = [...new Set(webs)].slice(0, 6);
+            if (urls.length) srcs = '\n\nמקורות:\n' + urls.map(u => '• ' + u).join('\n');
+        } catch (e) {}
+        return '[תוצאות חיפוש עדכניות מהאינטרנט (Google)]\n' + t.slice(0, 3500) + srcs;
+    } catch (e) { return null; }
+}
 async function webSearch(query) {
     // Cache: אותה שאלת-חיפוש בתוך 5 דקות → תוצאה שמורה מיד (בלי Tavily/Serper). מוריד עומס ומזרז.
     const _ck = (query || '').trim().toLowerCase();
@@ -7245,6 +7266,8 @@ async function webSearch(query) {
         const _explicitDeep = /חיפוש\s*עמוק|מחקר\s*(?:מעמיק|עמוק)|תחקיר|deep\s*(?:search|research|dive)/i.test(query || '');
         const _depth = _explicitDeep ? 'deep' : await _searchDepthDecide(query).catch(() => 'quick');
         if (_depth === 'deep') { const _dr = await _exaAnswer(query).catch(() => null); if (_dr) return _wrap(_dr); }
+        // סדר (בקשת דוד): Google Search (grounding) → Exa → Tavily.
+        const _gg = await _googleGroundSearch(query).catch(() => null); if (_gg) return _wrap(_gg);
         const _er = await _exaSearch(query).catch(() => null); if (_er) return _wrap(_er);
     }
     // 🇮🇱 עברית קודם! לנושאים ישראליים/מקומיים (מקומות, אנשים, עסקים) החיפוש העברי מדויק הרבה יותר,
@@ -9119,13 +9142,18 @@ async function _axionPipeline(messages, onChunk, signal) {
         if (!_axWebTool && !_freshSearch && _lastSearchCtx && (Date.now() - _lastSearchTs) < 900000) { grounding = _lastSearchCtx; }
         const _ghFresh = '\n\n[מידע עדכני מהאינטרנט — הסתמך אך ורק על זה לעובדות. אל תוסיף תאריכים/מספרים/אירועים/שמות שלא מופיעים כאן; אם חסר מידע — אמור זאת ואל תמציא. ⚠️ אם המקורות שלמטה לא עוסקים בדיוק בנושא שנשאלת עליו (למשל חזרו על מילה דומה/לא-קשורה) — אל תכפה תשובה מהם! אמור בכנות "לא מצאתי מידע אמין על X" במקום להמציא. אם מקורות סותרים לגבי מספר/מחיר — תן את הערך שרוב המקורות מסכימים עליו (הקונצנזוס) וציין בקצרה את הטווח; התעלם ממקור בודד עם ערך חריג ולא-הגיוני:]\n';
         const _ghPrev = '\n\n[תוצאות חיפוש מהודעה קודמת בשיחה (זיכרון) — אם השאלה הנוכחית היא המשך או על אותו נושא, הסתמך עליהן; אם זה נושא חדש ושונה לגמרי, התעלם מהן ואל תכפה אותן:]\n';
-        const GROUND_NOTE = grounding ? ((_freshSearch ? _ghFresh : _ghPrev) + grounding) : '';
+        let GROUND_NOTE = grounding ? ((_freshSearch ? _ghFresh : _ghPrev) + grounding) : '';
         // 💎 קו-ראשון Claude (AXION): שאלה שמכילה "קוד" → Sonnet; שאר שאלות → Haiku (זול+מהיר). ה-persona שומר זהות BIRGSOL. נפילה לפייפליין הקיים אם נכשל.
         try {
             const _cModel = _isCodeH ? 'claude-sonnet-5-5' : 'claude-haiku-5-5';
             const _cAns = await _axClaudeChat(_cModel, messages, GROUND_NOTE, onChunk, signal, _axWebTool);
             if (_cAns) { stopStatus(); return _cAns; }
         } catch (e) {}
+        // 🔁 גיבוי-חיפוש ל-Claude (בקשת דוד: Claude → Google → Exa → Tavily): אם Claude נפל, אין עדיין תוצאות, ונדרש מידע-חי → מחפשים (webSearch = Google→Exa→Tavily) ומזריקים לשרשרת-הגיבוי.
+        if (!grounding && await _needSearchDecide(question).catch(() => false)) {
+            sayThink();
+            try { const sr = await webSearch(question); if (sr && !/^❌/.test(sr)) { grounding = sr; _freshSearch = true; _lastSearchCtx = String(sr).slice(0, 4500); _lastSearchTs = Date.now(); GROUND_NOTE = _ghFresh + grounding; } } catch (e) {}
+        }
         // 🧭 Claude נכשל → עכשיו (ורק עכשיו) מריצים את הנתב לקבוע רמה לשרשרת החינמית.
         level = await _axRouter(question, signal); if (!level) level = _isHardH ? 'deep' : (_isCodeH ? 'mid' : 'fast'); hard = (level !== 'fast');
         // ⚡ שאלה רגילה/קלה → Llama-4 סופר-מהיר עונה מיד (שיחה נורמלית). רק שאלות קשות הולכות למוח העמוק.
