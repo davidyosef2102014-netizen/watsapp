@@ -9710,6 +9710,23 @@ async function callAI(messages, onChunk, signal=null) {
             } catch (e) {}
             return _tw(_gHdr + t + _gSrc);
         } };
+        // 🔁 גיבוי-חיפוש ל-4.1 FLASH (בקשת דוד: Google → Exa → Tavily): אם Gemini (google_search) נפל/מוצת (429/503) ונדרש מידע-חי —
+        //    מחפשים ישירות Exa→Tavily (בלי לנסות שוב את Google) ועונים מהתוצאות דרך Cloudflare LLaMA (לא Gemini — כי Gemini מוצת).
+        const _sFlash4Search = { name: 'Flash4-search', fn: async () => {
+            const _q = (() => { for (let i = messages.length - 1; i >= 0; i--) { if (messages[i].role === 'user') { const c = messages[i].content; return typeof c === 'string' ? c : (Array.isArray(c) ? ((c.find(p => p.type === 'text') || {}).text || '') : ''); } } return ''; })();
+            if (!_q || !(await _needSearchDecide(_q).catch(() => false))) throw new Error('flash4-no-search'); // רק אם באמת צריך מידע-חי
+            let sr = await _exaSearch(_q).catch(() => null);
+            if (!sr) { sr = await _tryTavily(_q).catch(() => null); if (!sr && /[֐-׿]/.test(_q)) { const en = await _translateToEn(_q).catch(() => null); if (en && en !== _q) sr = await _tryTavily(en).catch(() => null); } }
+            if (!sr || /^❌/.test(sr)) throw new Error('flash4-nosr');
+            const _gnote = '\n\n[מידע עדכני מהאינטרנט — הסתמך אך ורק על זה לעובדות; אל תמציא פרטים (מחיר/טלפון/תאריך/שם) שלא מופיעים כאן. סכם נקי ומסודר בשפת המשתמש:]\n' + sr;
+            const _fm = messages.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : (m.content && m.content.find ? (m.content.find(c => c.type === 'text')?.text || '') : '') }));
+            for (let i = _fm.length - 1; i >= 0; i--) { if (_fm[i].role === 'user') { _fm[i] = { role: 'user', content: _fm[i].content + _gnote }; break; } }
+            const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'cfai', model: '@cf/meta/llama-4-scout-17b-16e-instruct', messages: _fm, temperature: 0.2, max_tokens: 2048 }), signal: AbortSignal.timeout(30000) });
+            if (!r.ok) throw new Error('flash4-ans ' + r.status);
+            const j = await r.json(); const t = (j.text || '').trim();
+            if (!t) throw new Error('flash4 empty');
+            return _tw('> 🔍 **חיפוש:** Exa\n\n' + t);
+        } };
         // 🔎 מודל-חיפוש (כמו Perplexity) — gpt-5-search-api דרך OrcaRouter: חיפוש מובנה. ראשון לשאלות-מידע; אם נכשל/בתשלום → נופל לשרשרת הרגילה.
         const _sSearch = { name: 'gpt5-search', fn: async () => {
             const r = await _ghProxy('orcarouter', '/v1/chat/completions', { model: 'openai/gpt-5-search-api', messages, temperature: 0.3, max_tokens: 2048 }, { signal: AbortSignal.timeout(22000) });
@@ -9750,7 +9767,7 @@ async function callAI(messages, onChunk, signal=null) {
         if (_grounded) return [_sGem, _sGpt, _sGpt2, _sCloud]; // עובדות/משפט/חדשות — נאמנים (Gemini + Tavily). בלי Mistral (מזייף)
         if (_mid === 'pro')    return [_sGpt, _sGem, _sGpt2, _sCloud];            // 3.5 PRO — חזקים + Cloudflare רצפה. בלי Mistral (נחנק)
         if (_mid === 'flash')  return [_sGem, _sGpt, _sGpt2, _sCloud];            // 3.5 FLASH — Gemini ראשי, gpt-oss, 120b, Cloudflare רצפה. בלי Mistral (נחנק)
-        if (_mid === '4.1flash') return [_sGem4, _sNemo, _sGpt2, _sCloud];        // 🌟 4.1 FLASH — Gemini 4 ראשי (הדור החדש, חינם), ואז Nemotron-3.5/120b/Cloudflare גיבוי מיידי אם 429
+        if (_mid === '4.1flash') return [_sGem4, _sFlash4Search, _sNemo, _sGpt2, _sCloud];  // 🌟 4.1 FLASH — Gemini 4 + google_search מובנה → אם נפל/מוצת: גיבוי-חיפוש Exa→Tavily → Nemotron/120b/Cloudflare
         if (_mid === '4.1pro')   return [_sLlama4, _sGem, _sGpt2, _sCloud];        // 💠 4.1 PRO — צ'אט על LLaMA 4 (Cloudflare), עם Gemini/120b/Cloudflare גיבוי
         if (_mid === '3.0pro') return [_sCloud, _sGem, _sGpt, _sGpt2];           // 3.0 PRO — Cloudflare ראשון
         if (_mid === '3.0')    return [_sGpt, _sGem, _sGpt2, _sCloud, _sMis];     // 3.0 FLASH — Mistral חירום אחרון (אחרי Cloudflare)
