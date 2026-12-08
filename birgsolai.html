@@ -10858,7 +10858,7 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { if (Array.isArray(conv[i].content)) conv[i].content.push({ type: 'text', text: grounding }); else conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
         // 🧰 מודעות-כלים: Claude יידע מה הוא יכול לעשות ב-BIRGSOL (שלא יסרב/יתבלבל) וישתמש בכלים כשצריך.
         persona += '\n\n[YOUR CAPABILITIES AS BIRGSOL AI] You can: see & analyze images the user attaches; search the live web for current facts; and BIRGSOL also lets the user generate images, edit images, talk in a live voice mode, and run autonomous agent tasks on their computer (files/terminal/web). If the user asks for something another BIRGSOL mode handles (e.g. "make an image"), briefly tell them BIRGSOL can do it — never refuse as if impossible.';
-        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool — USE IT for anything depending on real-world, local, current or factual info you are not 100% sure of (phone numbers, addresses, prices, opening hours, people, places, businesses, news, dates, sport, products). Write SHORT, EFFECTIVE KEYWORD queries, never the whole sentence: for "מה הטלפון של מכולת אקסלרד" search «מכולת אקסלרד טלפון». Search up to 3 times, refining if the first results are weak. Base every specific fact ONLY on the results — never invent a phone/address/price. Answer in the user\'s language.';
+        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool — USE IT for anything depending on real-world, local, current or factual info you are not 100% sure of (phone numbers, addresses, prices, opening hours, people, places, businesses, news, dates, sport, products). Write SHORT, EFFECTIVE KEYWORD queries, never the whole sentence: for "מה הטלפון של מכולת אקסלרד" search «מכולת אקסלרד טלפון». Search up to 3 times, refining if the first results are weak. Base every specific fact ONLY on the results — never invent a phone/address/price. When asked to summarize news or a topic, write a clean, organized summary IN YOUR OWN WORDS (for news: today\'s date, then the top 4-6 headlines, each a short title + one explaining line) — NEVER paste the raw search results. Answer in the user\'s language.';
         const _body = {
             model: model || 'claude-haiku-5-5',
             max_tokens: 2048,
@@ -12668,11 +12668,12 @@ async function send() {
         //    _needSearchDecide: רק אם התשובה באמת תלויה במידע-חי נחפש; חידה/ידע/הסבר → המודל פשוט עונה.
         const _mustSearch = _searchMode || isMilitaryOrNews || _isLegalRuling || _newsDigest;
         let _doSearch = false;
-        // 💎 AXION (מנהל): חיפוש-רקע אוטומטי נעשה דרך הכלי המובנה של Claude (שאילתה חכמה + גלוי) — לא Exa עם השאלה הגולמית. מצב-חיפוש/חדשות/פסיקה עדיין דרך Exa (אמין).
+        // 💎 AXION (מנהל): המודל מחליט לבד מתי/כמה/מה לחפש — דרך הכלי המובנה של Claude (שאילתה חכמה, סינון וסיכום נקי). לא כופים Exa גולמי שמזריק "חדשות גולמיות" בלי סינון.
+        //    כופים Exa רק ב(א) מצב-חיפוש מפורש שהמשתמש בחר, או (ב) פסיקה משפטית — שם צריך הארקה קשיחה נגד זיוף פסקי-דין (בטיחות). חדשות/מבזק/נושא → Claude מחליט ומסכם לבד.
         const _axionAuto = (typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser));
         if (!_isTranslate) {
-            if (_mustSearch) _doSearch = true;
-            else if (_axionAuto) _doSearch = false;
+            if (_axionAuto) _doSearch = (_searchMode || _isLegalRuling);
+            else if (_mustSearch) _doSearch = true;
             else if (_hasSubject || _ctxSubject) {
                 const _qDecide = _hasSubject ? q : ((_ctxSubject + ' ' + _subjectWords.join(' ')).trim() || q);
                 _doSearch = await _needSearchDecide(_qDecide).catch(() => false);
