@@ -10799,21 +10799,39 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         if (!conv.length) return null;
         // grounding → מצורף להודעת-המשתמש האחרונה (טקסט או מערך-בלוקים עם תמונה)
         if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { if (Array.isArray(conv[i].content)) conv[i].content.push({ type: 'text', text: grounding }); else conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
+        // 🧰 מודעות-כלים: Claude יידע מה הוא יכול לעשות ב-BIRGSOL (שלא יסרב/יתבלבל) וישתמש בכלים כשצריך.
+        persona += '\n\n[YOUR CAPABILITIES AS BIRGSOL AI] You can: see & analyze images the user attaches; search the live web for current facts; and BIRGSOL also lets the user generate images, edit images, talk in a live voice mode, and run autonomous agent tasks on their computer (files/terminal/web). If the user asks for something another BIRGSOL mode handles (e.g. "make an image"), briefly tell them BIRGSOL can do it — never refuse as if impossible.';
+        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool — USE IT for anything depending on real-world, local, current or factual info you are not 100% sure of (phone numbers, addresses, prices, opening hours, people, places, businesses, news, dates, sport, products). Write SHORT, EFFECTIVE KEYWORD queries, never the whole sentence: for "מה הטלפון של מכולת אקסלרד" search «מכולת אקסלרד טלפון». Search up to 3 times, refining if the first results are weak. Base every specific fact ONLY on the results — never invent a phone/address/price. Answer in the user\'s language.';
         const _body = {
             model: model || 'claude-haiku-5-5',
             max_tokens: 2048,
+            // ⚡ Haiku על המהירות המקסימלית: effort:low (הרמה המהירה ביותר) + חשיבה אדפטיבית (חושב רק אם באמת צריך).
             thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
             system: [{ type: 'text', text: persona, cache_control: { type: 'ephemeral' } }],
             messages: conv
         };
-        // 🔎 חיפוש מובנה (web_search של Anthropic) — רק ל-Haiku 5.5 (בקשת דוד). Claude מחפש לבד ומצטט; עד 3 חיפושים להודעה (~$0.03 מקס).
-        if (webSearchTool) _body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+        // 🔎 חיפוש מובנה (web_search של Anthropic). Claude מחפש לבד, מנסח שאילתה חכמה ומצטט; עד 3 חיפושים להודעה (~$0.03 מקס).
+        if (webSearchTool) {
+            _body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+            try { if (onChunk) onChunk('🔍 מחפש…'); } catch (e) {} // חיווי-חיפוש גלוי (סמל חיפוש) — כי החיפוש מובנה במודל ואחרת לא רואים אותו
+        }
         const r = await _ghProxy('anthropic', '/v1/messages', _body, { signal: signal });
         if (!r || !r.ok) return null;
         const j = await r.json();
         try { _claudeTrack(model || 'claude-haiku-5-5', j && j.usage); } catch (e) {}
+        // 🔎 חשיפת החיפוש: שולף את שאילתות-החיפוש (server_tool_use) ואת המקורות (web_search_tool_result) ומציג אותם — כך *רואים* שחיפש ומה.
+        let _searchHdr = '', _srcLine = '';
+        try {
+            if (Array.isArray(j.content)) {
+                const _qs = j.content.filter(b => b && b.type === 'server_tool_use' && b.name === 'web_search' && b.input && b.input.query).map(b => String(b.input.query).slice(0, 80));
+                const _srcs = [];
+                for (const b of j.content) { if (b && b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const rr of b.content) { if (rr && rr.url) _srcs.push({ t: String(rr.title || rr.url), u: String(rr.url) }); } }
+                if (_qs.length) _searchHdr = '> 🔍 **חיפוש:** ' + _qs.map(q => '“' + q + '”').join(' · ') + '\n\n';
+                if (_srcs.length) _srcLine = '\n\n---\n🔗 **מקורות:** ' + _srcs.slice(0, 4).map(s => '[' + (s.t.length > 32 ? s.t.slice(0, 32) + '…' : s.t) + '](' + s.u + ')').join(' · ');
+            }
+        } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
-        if (txt && txt.trim()) { const _t = txt.trim(); try { if (onChunk) await _typewriter(_t, onChunk, 8); } catch (e) {} return _t; } // ✨ אפקט הקלדה אות-אות (לא "בבום")
+        if (txt && txt.trim()) { const _t = _searchHdr + txt.trim() + _srcLine; try { if (onChunk) await _typewriter(_t, onChunk, 7); } catch (e) {} return _t; } // ✨ כותרת-חיפוש + תשובה + מקורות
         return null;
     } catch (e) { return null; }
 }
@@ -12593,8 +12611,11 @@ async function send() {
         //    _needSearchDecide: רק אם התשובה באמת תלויה במידע-חי נחפש; חידה/ידע/הסבר → המודל פשוט עונה.
         const _mustSearch = _searchMode || isMilitaryOrNews || _isLegalRuling || _newsDigest;
         let _doSearch = false;
+        // 💎 AXION (מנהל): חיפוש-רקע אוטומטי נעשה דרך הכלי המובנה של Claude (שאילתה חכמה + גלוי) — לא Exa עם השאלה הגולמית. מצב-חיפוש/חדשות/פסיקה עדיין דרך Exa (אמין).
+        const _axionAuto = (typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser));
         if (!_isTranslate) {
             if (_mustSearch) _doSearch = true;
+            else if (_axionAuto) _doSearch = false;
             else if (_hasSubject || _ctxSubject) {
                 const _qDecide = _hasSubject ? q : ((_ctxSubject + ' ' + _subjectWords.join(' ')).trim() || q);
                 _doSearch = await _needSearchDecide(_qDecide).catch(() => false);
