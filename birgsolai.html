@@ -9691,7 +9691,7 @@ async function callAI(messages, onChunk, signal=null) {
             // 🔎 4.1 FLASH: חיפוש-גוגל מובנה של Gemini (המודל מחליט לבד). לא מפעילים כשכבר הוזרקו תוצאות (grounded).
             const _g4flash = (((typeof currentModelId === 'function') ? String(currentModelId() || '') : '') === '4.1flash');
             // ריסון-חיפוש: שלא יחפש כל הזמן — רק כשבאמת צריך מידע-חי/חיצוני.
-            const _g4SearchNote = '\n\n[Use Google Search ONLY when the answer truly needs current or external facts you cannot know on your own (today\'s news, live prices, a specific real-world phone/address/hours, very recent events). For general knowledge, explanations, math, coding, writing or chat — answer directly WITHOUT searching.]';
+            const _g4SearchNote = '\n\n[Use Google Search ONLY when the answer truly needs current or external facts you cannot know on your own (today\'s news, live prices, a specific real-world phone/address/hours, very recent events). For general knowledge, explanations, math, coding, writing or chat — answer directly WITHOUT searching. When you DO search, base every fact ONLY on the results. ⚠️ For news: NEVER invent or guess names, deaths, meetings or events; translate accurately; if a name/fact is unclear or the translation looks garbled, SKIP that item rather than guess. Every item must be a coherent, sensible sentence.]';
             const _g4sysF = (_g4flash && !_isGroundedTurn) ? (_g4sys + _g4SearchNote) : _g4sys;
             if (_g4sysF) _g4body.systemInstruction = { parts: [{ text: _g4sysF }] };
             if (_g4flash && !_isGroundedTurn) _g4body.tools = [{ google_search: {} }];
@@ -10938,7 +10938,7 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { if (Array.isArray(conv[i].content)) conv[i].content.push({ type: 'text', text: grounding }); else conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
         // 🧰 מודעות-כלים: Claude יידע מה הוא יכול לעשות ב-BIRGSOL (שלא יסרב/יתבלבל) וישתמש בכלים כשצריך.
         persona += '\n\n[YOUR CAPABILITIES AS BIRGSOL AI] You can: see & analyze images the user attaches; search the live web for current facts; and BIRGSOL also lets the user generate images, edit images, talk in a live voice mode, and run autonomous agent tasks on their computer (files/terminal/web). If the user asks for something another BIRGSOL mode handles (e.g. "make an image"), briefly tell them BIRGSOL can do it — never refuse as if impossible.';
-        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool. Use it ONLY when answering genuinely REQUIRES current or external facts you cannot know reliably on your own — today\'s news, live prices/rates, a specific real-world phone/address/opening-hours, very recent events. For general knowledge, explanations, definitions, history, science, math, coding, writing, advice or casual chat — ANSWER DIRECTLY WITHOUT SEARCHING. Do NOT search just to double-check something you already know. When you DO search: write SHORT KEYWORD queries, not the whole sentence ("מה הטלפון של מכולת אקסלרד" → «מכולת אקסלרד טלפון»); base specific facts ONLY on the results (never invent a phone/address/price); and for a news/topic summary write a clean organized summary in your OWN words (never paste raw results). Answer in the user\'s language.';
+        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool. Use it ONLY when answering genuinely REQUIRES current or external facts you cannot know reliably on your own — today\'s news, live prices/rates, a specific real-world phone/address/opening-hours, very recent events. For general knowledge, explanations, definitions, history, science, math, coding, writing, advice or casual chat — ANSWER DIRECTLY WITHOUT SEARCHING. Do NOT search just to double-check something you already know. When you DO search: write SHORT KEYWORD queries, not the whole sentence ("מה הטלפון של מכולת אקסלרד" → «מכולת אקסלרד טלפון»); base specific facts ONLY on the results (never invent a phone/address/price); and for a news/topic summary write a clean organized summary in your OWN words (never paste raw results). ⚠️ CRITICAL for news: report ONLY facts that appear explicitly in the results — NEVER invent or guess names, deaths, meetings or events. Translate accurately; if a name or fact is unclear, or the translation looks doubtful/garbled, SKIP that item entirely rather than guess. Every item must read as a coherent, sensible sentence — if it does not, drop it. Answer in the user\'s language.';
         const _body = {
             model: model || 'claude-haiku-5-5',
             max_tokens: 2048,
@@ -12755,10 +12755,10 @@ async function send() {
         const _mdNow = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
         const _inModelSearch = (_mdNow === 'axion' && ADMIN_USERS.includes(currentUser)) || _mdNow === '4.1flash';
         if (!_isTranslate) {
-            // 📰 חדשות/מבזק/צבאי + מצב-חיפוש + פסיקה → תמיד דרך Exa/Tavily עם הפרומפט המחמיר נגד-הזיה (גם ל-AXION/4.1 FLASH). החיפוש-המובנה של Gemini הזה עובדות בחדשות (למשל "אייזנקוט פגש ח"כ שמת") — המסלול האמין מונע זאת.
-            if (_searchMode || _isLegalRuling || isMilitaryOrNews || _newsDigest) _doSearch = true;
+            // כפייה רק: מצב-חיפוש מפורש + פסיקה משפטית. AXION/4.1 FLASH (חיפוש מובנה) מחפשים לבד גם חדשות — עם הוראות-אמינות חזקות בפרומפט (לא מעקפים ל-Exa).
+            if (_searchMode || _isLegalRuling) _doSearch = true;
             else if (_inModelSearch) _doSearch = false;
-            else if (_hasSubject || _ctxSubject) {
+            else if (isMilitaryOrNews || _newsDigest || _hasSubject || _ctxSubject) {
                 const _qDecide = _hasSubject ? q : ((_ctxSubject ? (_ctxSubject + ' ' + _subjectWords.join(' ')).trim() : '') || q);
                 _doSearch = await _needSearchDecide(_qDecide).catch(() => false);
             }
