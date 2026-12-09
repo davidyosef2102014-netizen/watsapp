@@ -9710,6 +9710,7 @@ async function callAI(messages, onChunk, signal=null) {
             let sr = await _exaSearch(_q).catch(() => null);
             if (!sr) { sr = await _tryTavily(_q).catch(() => null); if (!sr && /[֐-׿]/.test(_q)) { const en = await _translateToEn(_q).catch(() => null); if (en && en !== _q) sr = await _tryTavily(en).catch(() => null); } }
             if (!sr || /^❌/.test(sr)) throw new Error('flash4-nosr');
+            try { _lastTurnSources = _lastTurnSources.concat(_extractDomains(sr)); } catch (e) {} // 🔗 מקורות לפאנל מתחת לתשובה
             const _gnote = '\n\n[מידע עדכני מהאינטרנט — הסתמך אך ורק על זה לעובדות; אל תמציא פרטים (מחיר/טלפון/תאריך/שם) שלא מופיעים כאן. סכם נקי ומסודר בשפת המשתמש:]\n' + sr;
             const _fm = messages.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : (m.content && m.content.find ? (m.content.find(c => c.type === 'text')?.text || '') : '') }));
             for (let i = _fm.length - 1; i >= 0; i--) { if (_fm[i].role === 'user') { _fm[i] = { role: 'user', content: _fm[i].content + _gnote }; break; } }
@@ -10928,6 +10929,17 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         if (!r || !r.ok) return null;
         const j = await r.json();
         try { _claudeTrack(model || 'claude-haiku-5-5', j && j.usage); } catch (e) {}
+        // 🔗 מקורות החיפוש → פאנל-המקורות הקבוע מתחת לתשובה (לחיצה → האתרים). לא בתוך התשובה (שתישאר נקייה).
+        try {
+            if (Array.isArray(j.content)) {
+                const _urls = [];
+                for (const b of j.content) { if (b && b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const rr of b.content) { if (rr && rr.url) _urls.push(rr.url); } }
+                if (_urls.length && typeof _lastTurnSources !== 'undefined') {
+                    const _doms = _urls.map(u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }).filter(Boolean);
+                    if (_doms.length) _lastTurnSources = _lastTurnSources.concat(_doms);
+                }
+            }
+        } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
         if (txt && txt.trim()) { const _t = txt.trim(); try { if (onChunk) await _typewriter(_t, onChunk, 7); } catch (e) {} return _t; } // תשובה נקייה בלבד (בלי כותרת-חיפוש גדולה)
         return null;
