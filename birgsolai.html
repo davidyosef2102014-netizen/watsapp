@@ -9688,27 +9688,19 @@ async function callAI(messages, onChunk, signal=null) {
             const _g4contents = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: (typeof _toParts === 'function' ? _toParts(m.content) : [{ text: String(m.content || '') }]) }));
             const _g4sys = messages.filter(m => m.role === 'system').map(m => String(m.content || '')).join('\n');
             const _g4body = { contents: _g4contents, generationConfig: { maxOutputTokens: 4096, temperature: _isGroundedTurn ? 0.2 : 0.6 } }; // 4096 — Gemini 4 הוא מודל-חשיבה, צריך מקום ל*חשיבה + תשובה* (אחרת חוזר ריק/MAX_TOKENS)
-            if (_g4sys) _g4body.systemInstruction = { parts: [{ text: _g4sys }] };
-            // 🔎 4.1 FLASH: חיפוש-גוגל מובנה של Gemini (המודל מחליט לבד מתי לחפש ומנסח שאילתה חכמה). לא מפעילים כשכבר הוזרקו תוצאות (grounded).
+            // 🔎 4.1 FLASH: חיפוש-גוגל מובנה של Gemini (המודל מחליט לבד). לא מפעילים כשכבר הוזרקו תוצאות (grounded).
             const _g4flash = (((typeof currentModelId === 'function') ? String(currentModelId() || '') : '') === '4.1flash');
+            // ריסון-חיפוש: שלא יחפש כל הזמן — רק כשבאמת צריך מידע-חי/חיצוני.
+            const _g4SearchNote = '\n\n[Use Google Search ONLY when the answer truly needs current or external facts you cannot know on your own (today\'s news, live prices, a specific real-world phone/address/hours, very recent events). For general knowledge, explanations, math, coding, writing or chat — answer directly WITHOUT searching.]';
+            const _g4sysF = (_g4flash && !_isGroundedTurn) ? (_g4sys + _g4SearchNote) : _g4sys;
+            if (_g4sysF) _g4body.systemInstruction = { parts: [{ text: _g4sysF }] };
             if (_g4flash && !_isGroundedTurn) _g4body.tools = [{ google_search: {} }];
             const r = await _ghProxy('gemini', '/v1beta/models/gemini-4-hydrogen:generateContent', _g4body, { signal: AbortSignal.timeout(30000) });
             if (!r.ok) throw new Error('gemini4 ' + r.status);
             const j = await r.json();
             const t = (((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim();
             if (!t) throw new Error('gemini4 empty');
-            // 🔎 חשיפת החיפוש המובנה: שאילתות + מקורות מה-groundingMetadata (כך רואים שחיפש ומה).
-            let _gHdr = '', _gSrc = '';
-            try {
-                const gm = j.candidates && j.candidates[0] && j.candidates[0].groundingMetadata;
-                if (gm) {
-                    const _wq = (gm.webSearchQueries || []).slice(0, 3);
-                    if (_wq.length) _gHdr = '> 🔍 **חיפוש:** ' + _wq.map(x => '“' + String(x).slice(0, 80) + '”').join(' · ') + '\n\n';
-                    const _webs = (gm.groundingChunks || []).map(c => c && c.web).filter(w => w && w.uri);
-                    if (_webs.length) _gSrc = '\n\n---\n🔗 **מקורות:** ' + _webs.slice(0, 4).map(w => '[' + String(w.title || w.uri).slice(0, 32) + '](' + w.uri + ')').join(' · ');
-                }
-            } catch (e) {}
-            return _tw(_gHdr + t + _gSrc);
+            return _tw(t); // תשובה נקייה בלבד (בלי כותרת-חיפוש גדולה)
         } };
         // 🔁 גיבוי-חיפוש ל-4.1 FLASH (בקשת דוד: Google → Exa → Tavily): אם Gemini (google_search) נפל/מוצת (429/503) ונדרש מידע-חי —
         //    מחפשים ישירות Exa→Tavily (בלי לנסות שוב את Google) ועונים מהתוצאות דרך Cloudflare LLaMA (לא Gemini — כי Gemini מוצת).
@@ -9725,7 +9717,7 @@ async function callAI(messages, onChunk, signal=null) {
             if (!r.ok) throw new Error('flash4-ans ' + r.status);
             const j = await r.json(); const t = (j.text || '').trim();
             if (!t) throw new Error('flash4 empty');
-            return _tw('> 🔍 **חיפוש:** Exa\n\n' + t);
+            return _tw(t); // תשובה נקייה בלבד
         } };
         // 🔎 מודל-חיפוש (כמו Perplexity) — gpt-5-search-api דרך OrcaRouter: חיפוש מובנה. ראשון לשאלות-מידע; אם נכשל/בתשלום → נופל לשרשרת הרגילה.
         const _sSearch = { name: 'gpt5-search', fn: async () => {
@@ -10918,7 +10910,7 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         if (grounding) { for (let i = conv.length - 1; i >= 0; i--) { if (conv[i].role === 'user') { if (Array.isArray(conv[i].content)) conv[i].content.push({ type: 'text', text: grounding }); else conv[i] = { role: 'user', content: conv[i].content + grounding }; break; } } }
         // 🧰 מודעות-כלים: Claude יידע מה הוא יכול לעשות ב-BIRGSOL (שלא יסרב/יתבלבל) וישתמש בכלים כשצריך.
         persona += '\n\n[YOUR CAPABILITIES AS BIRGSOL AI] You can: see & analyze images the user attaches; search the live web for current facts; and BIRGSOL also lets the user generate images, edit images, talk in a live voice mode, and run autonomous agent tasks on their computer (files/terminal/web). If the user asks for something another BIRGSOL mode handles (e.g. "make an image"), briefly tell them BIRGSOL can do it — never refuse as if impossible.';
-        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool — USE IT for anything depending on real-world, local, current or factual info you are not 100% sure of (phone numbers, addresses, prices, opening hours, people, places, businesses, news, dates, sport, products). Write SHORT, EFFECTIVE KEYWORD queries, never the whole sentence: for "מה הטלפון של מכולת אקסלרד" search «מכולת אקסלרד טלפון». Search up to 3 times, refining if the first results are weak. Base every specific fact ONLY on the results — never invent a phone/address/price. When asked to summarize news or a topic, write a clean, organized summary IN YOUR OWN WORDS (for news: today\'s date, then the top 4-6 headlines, each a short title + one explaining line) — NEVER paste the raw search results. Answer in the user\'s language.';
+        if (webSearchTool) persona += '\n\n[WEB SEARCH TOOL] You have a live web_search tool. Use it ONLY when answering genuinely REQUIRES current or external facts you cannot know reliably on your own — today\'s news, live prices/rates, a specific real-world phone/address/opening-hours, very recent events. For general knowledge, explanations, definitions, history, science, math, coding, writing, advice or casual chat — ANSWER DIRECTLY WITHOUT SEARCHING. Do NOT search just to double-check something you already know. When you DO search: write SHORT KEYWORD queries, not the whole sentence ("מה הטלפון של מכולת אקסלרד" → «מכולת אקסלרד טלפון»); base specific facts ONLY on the results (never invent a phone/address/price); and for a news/topic summary write a clean organized summary in your OWN words (never paste raw results). Answer in the user\'s language.';
         const _body = {
             model: model || 'claude-haiku-5-5',
             max_tokens: 2048,
@@ -10930,25 +10922,14 @@ async function _axClaudeChat(model, messages, grounding, onChunk, signal, webSea
         // 🔎 חיפוש מובנה (web_search של Anthropic). Claude מחפש לבד, מנסח שאילתה חכמה ומצטט; עד 3 חיפושים להודעה (~$0.03 מקס).
         if (webSearchTool) {
             _body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
-            try { if (onChunk) onChunk('🔍 מחפש…'); } catch (e) {} // חיווי-חיפוש גלוי (סמל חיפוש) — כי החיפוש מובנה במודל ואחרת לא רואים אותו
+            try { if (onChunk) onChunk('Searching the web…'); } catch (e) {} // חיווי-חיפוש קטן באנגלית (בקשת דוד) — נעלם כשהתשובה מגיעה
         }
         const r = await _ghProxy('anthropic', '/v1/messages', _body, { signal: signal });
         if (!r || !r.ok) return null;
         const j = await r.json();
         try { _claudeTrack(model || 'claude-haiku-5-5', j && j.usage); } catch (e) {}
-        // 🔎 חשיפת החיפוש: שולף את שאילתות-החיפוש (server_tool_use) ואת המקורות (web_search_tool_result) ומציג אותם — כך *רואים* שחיפש ומה.
-        let _searchHdr = '', _srcLine = '';
-        try {
-            if (Array.isArray(j.content)) {
-                const _qs = j.content.filter(b => b && b.type === 'server_tool_use' && b.name === 'web_search' && b.input && b.input.query).map(b => String(b.input.query).slice(0, 80));
-                const _srcs = [];
-                for (const b of j.content) { if (b && b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const rr of b.content) { if (rr && rr.url) _srcs.push({ t: String(rr.title || rr.url), u: String(rr.url) }); } }
-                if (_qs.length) _searchHdr = '> 🔍 **חיפוש:** ' + _qs.map(q => '“' + q + '”').join(' · ') + '\n\n';
-                if (_srcs.length) _srcLine = '\n\n---\n🔗 **מקורות:** ' + _srcs.slice(0, 4).map(s => '[' + (s.t.length > 32 ? s.t.slice(0, 32) + '…' : s.t) + '](' + s.u + ')').join(' · ');
-            }
-        } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
-        if (txt && txt.trim()) { const _t = _searchHdr + txt.trim() + _srcLine; try { if (onChunk) await _typewriter(_t, onChunk, 7); } catch (e) {} return _t; } // ✨ כותרת-חיפוש + תשובה + מקורות
+        if (txt && txt.trim()) { const _t = txt.trim(); try { if (onChunk) await _typewriter(_t, onChunk, 7); } catch (e) {} return _t; } // תשובה נקייה בלבד (בלי כותרת-חיפוש גדולה)
         return null;
     } catch (e) { return null; }
 }
