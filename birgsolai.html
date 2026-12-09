@@ -13640,9 +13640,9 @@ function _liveListenOnce() {
             for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
             finalText = t;
             document.getElementById('live-transcript').textContent = ''; // לא מציגים את דיבור המשתמש
-            // כל עוד מדברים — מאפסים את טיימר-השקט; אחרי ~2.5ש שקט = המשתמש סיים
+            // כל עוד מדברים — מאפסים את טיימר-השקט; אחרי 2ש שקט = המשתמש סיים → חושב ועונה (בקשת דוד)
             clearTimeout(silenceTimer);
-            silenceTimer = setTimeout(() => { try { rec.stop(); } catch(_) {} }, 2500);
+            silenceTimer = setTimeout(() => { try { rec.stop(); } catch(_) {} }, 2000);
         };
         rec.onerror = e => { console.warn('[STT]', e.error); finish(finalText); };
         maxCap = setTimeout(() => { try { rec.stop(); } catch(e) {} }, 120000); // תקרה: 2 דקות למשפט ארוך מאוד
