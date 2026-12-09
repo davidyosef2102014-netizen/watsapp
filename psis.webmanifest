@@ -1,0 +1,14 @@
+{
+  "name": "PSIS Vision",
+  "short_name": "PSIS Vision",
+  "description": "PSIS Vision — security camera & viewer. Choose camera or viewer at login.",
+  "start_url": "psis.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "icons": [
+    { "src": "psis-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
