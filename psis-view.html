@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>PSIS Vision — Viewer</title>
+<link rel="manifest" href="psis-view.webmanifest">
+<meta name="theme-color" content="#0a0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root{ --bg:#0a0e14; --panel:#121823; --line:rgba(255,255,255,.08); --txt:#e8edf5; --muted:#8b95a7; --red:#e8102f; --red2:#ff2d4a; --ok:#22c55e; }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px}
+  .brand svg{height:34px;width:auto}
+  .brand .txt{font-weight:800;font-size:22px;letter-spacing:1px}
+  .brand .sub{font-size:8.5px;letter-spacing:3px;color:var(--muted);text-align:center;margin-top:2px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(420px,92vw)}
+  .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:18px}
+  h1{font-size:17px;font-weight:700;margin-bottom:4px}
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+  input{width:100%;background:#0c1220;border:1px solid var(--line);border-radius:12px;padding:13px 14px;color:var(--txt);font-size:15px;outline:none}
+  input:focus{border-color:var(--red)}
+  .btn{width:100%;border:none;border-radius:14px;padding:15px;font-size:16px;font-weight:700;cursor:pointer;margin-top:16px;color:#fff;background:linear-gradient(135deg,var(--red),var(--red2));transition:transform .1s,opacity .2s}
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{background:#0c1220;border:1px solid var(--line);color:var(--txt)}
+  .err{color:var(--red2);font-size:13px;margin-top:10px;min-height:18px;text-align:center}
+  .hide{display:none!important}
+  /* viewer screen */
+  #live{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+  #vid{flex:1;width:100%;height:100%;object-fit:contain;background:#000}
+  .topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:linear-gradient(#000a,transparent);z-index:5}
+  .statuschip{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;background:#000a;padding:7px 13px;border-radius:30px;backdrop-filter:blur(6px)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:#f59e0b;animation:blink 1s infinite}
+  .dot.conn{background:var(--ok)}
+  @keyframes blink{50%{opacity:.3}}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);text-align:center;padding:24px;z-index:3}
+  .spinner{width:46px;height:46px;border:3px solid rgba(255,255,255,.15);border-top-color:var(--red);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .controls{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px;padding:22px;background:linear-gradient(transparent,#000a);z-index:5}
+  .cbtn{width:58px;height:58px;border-radius:50%;border:1px solid var(--line);background:#121823cc;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(6px)}
+  .cbtn svg{width:24px;height:24px}
+  .cbtn.exit{background:linear-gradient(135deg,var(--red),var(--red2));border:none}
+  .foot{font-size:11px;color:var(--muted);text-align:center;padding:10px}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="loginScreen" class="center">
+  <div class="brand">
+    <svg viewBox="0 0 120 120"><path d="M8 20 L84 20 L112 60 L84 100 L8 100 Z" fill="#e8102f"/><circle cx="46" cy="52" r="13" fill="#fff"/><path d="M40 60 L52 60 L49 82 L43 82 Z" fill="#fff"/></svg>
+    <div><div class="txt">PSIS</div><div class="sub">VISION · VIEWER</div></div>
+  </div>
+  <div class="card">
+    <h1>כניסת מנהל</h1>
+    <div style="font-size:12px;color:var(--muted)">הזן מייל וסיסמה כדי לצפות במצלמה</div>
+    <label>מייל</label>
+    <input id="liEmail" type="email" inputmode="email" autocomplete="username" placeholder="your@email.com" value="davidyosef2102014@gmail.com">
+    <label>סיסמה</label>
+    <input id="liPass" type="password" autocomplete="current-password" placeholder="••••••">
+    <button class="btn" id="loginBtn">התחבר</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+  <div class="foot">PONINIO SECRET INTELLIGENCE SERVICE</div>
+</div>
+
+<!-- ===== HOME ===== -->
+<div id="homeScreen" class="center hide">
+  <div class="brand">
+    <svg viewBox="0 0 120 120"><path d="M8 20 L84 20 L112 60 L84 100 L8 100 Z" fill="#e8102f"/><circle cx="46" cy="52" r="13" fill="#fff"/><path d="M40 60 L52 60 L49 82 L43 82 Z" fill="#fff"/></svg>
+    <div><div class="txt">PSIS</div><div class="sub">VISION · VIEWER</div></div>
+  </div>
+  <div class="card" style="text-align:center">
+    <h1>צפייה במצלמה</h1>
+    <div style="font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0 4px">ודא שאפליקציית המצלמה משדרת, ואז לחץ "התחבר למצלמה".</div>
+    <button class="btn" id="connectBtn">▶ התחבר למצלמה</button>
+    <button class="btn ghost" id="logoutBtn">התנתק</button>
+  </div>
+  <div class="foot">PONINIO SECRET INTELLIGENCE SERVICE</div>
+</div>
+
+<!-- ===== LIVE VIEW ===== -->
+<div id="live" class="hide">
+  <video id="vid" autoplay playsinline></video>
+  <div class="overlay" id="overlay"><div class="spinner"></div><div id="ovText">מחפש שידור מהמצלמה…</div></div>
+  <div class="topbar">
+    <div class="statuschip"><span class="dot on" id="stDot"></span><span id="stText">מתחבר…</span></div>
+  </div>
+  <div class="controls">
+    <button class="cbtn" id="soundBtn" title="קול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+    <button class="cbtn exit" id="exitBtn" title="צא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <button class="cbtn" id="reconnBtn" title="התחבר מחדש"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+  </div>
+</div>
+
+<script>
+// ═══════════ PSIS Vision — Viewer ═══════════
+const PASSWORD = 'usto2014';
+const WORKER   = 'https://birgsol-gh.davidyosef2102014.workers.dev';
+const ROOM     = 'main';
+const ICE = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'turn:openrelay.metered.ca:80',  username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+];
+
+const $ = id => document.getElementById(id);
+let pc = null, offerPoll = null, lastOffer = '', soundOn = false;
+
+function showLogin(){ $('loginScreen').classList.remove('hide'); $('homeScreen').classList.add('hide'); }
+function showHome(){ $('loginScreen').classList.add('hide'); $('homeScreen').classList.remove('hide'); $('live').classList.add('hide'); }
+if (sessionStorage.getItem('psis_ok') === '1') showHome();
+
+$('loginBtn').onclick = () => {
+  const em = $('liEmail').value.trim(), pw = $('liPass').value;
+  if (!em || !/.@./.test(em)) { $('loginErr').textContent = 'הזן מייל תקין'; return; }
+  if (pw !== PASSWORD) { $('loginErr').textContent = 'סיסמה שגויה'; return; }
+  sessionStorage.setItem('psis_ok','1'); $('loginErr').textContent=''; showHome();
+};
+$('liPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logoutBtn').onclick = () => { sessionStorage.removeItem('psis_ok'); stopView(); showLogin(); };
+
+async function sig(action, sdp){
+  const body = { op:'psis', action, room:ROOM, pw:PASSWORD };
+  if (sdp) body.sdp = JSON.stringify(sdp);
+  const r = await fetch(WORKER, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('sig '+r.status);
+  return r.json().catch(()=>({}));
+}
+function iceDone(pc){
+  return new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 3000);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete'){ clearTimeout(t); res(); } });
+  });
+}
+
+function startView(){
+  $('homeScreen').classList.add('hide'); $('live').classList.remove('hide');
+  $('overlay').style.display='flex'; $('ovText').textContent='מחפש שידור מהמצלמה…';
+  $('stText').textContent='מתחבר…'; $('stDot').className='dot on';
+  lastOffer=''; connectLoop();
+}
+function connectLoop(){
+  clearInterval(offerPoll);
+  offerPoll = setInterval(async () => {
+    try {
+      const { sdp } = await sig('getoffer');
+      if (sdp && sdp !== lastOffer){
+        lastOffer = sdp;
+        await answerOffer(JSON.parse(sdp));
+      }
+    } catch(e){}
+  }, 2000);
+}
+async function answerOffer(offer){
+  if (pc) { try{ pc.close(); }catch(e){} }
+  pc = new RTCPeerConnection({ iceServers: ICE });
+  pc.ontrack = e => {
+    $('vid').srcObject = e.streams[0];
+    $('vid').muted = !soundOn;
+    $('overlay').style.display='none';
+    $('stText').textContent='חי'; $('stDot').className='dot conn';
+  };
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    if (s === 'connected'){ $('overlay').style.display='none'; $('stText').textContent='חי'; $('stDot').className='dot conn'; }
+    else if (s === 'failed' || s === 'disconnected'){ $('stText').textContent='התנתק — מנסה שוב'; $('stDot').className='dot on'; $('overlay').style.display='flex'; $('ovText').textContent='החיבור נותק — מתחבר מחדש…'; lastOffer=''; }
+  };
+  await pc.setRemoteDescription(offer);
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  await iceDone(pc);
+  await sig('answer', pc.localDescription);
+}
+function stopView(){
+  clearInterval(offerPoll);
+  try { if (pc) pc.close(); } catch(e){} pc=null;
+  try { $('vid').srcObject = null; } catch(e){}
+}
+
+$('connectBtn').onclick = startView;
+$('exitBtn').onclick = () => { stopView(); showHome(); };
+$('reconnBtn').onclick = () => { lastOffer=''; $('overlay').style.display='flex'; $('ovText').textContent='מתחבר מחדש…'; connectLoop(); };
+$('soundBtn').onclick = () => { soundOn = !soundOn; try { $('vid').muted = !soundOn; } catch(e){} $('soundBtn').style.opacity = soundOn ? '1' : '.45'; };
+$('soundBtn').style.opacity = '.45';
+
+if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('psis-sw.js'); } catch(e){} }
+</script>
+</body>
+</html>
