@@ -10582,7 +10582,7 @@ function _agSpinner(container) {
     wrap.style.marginInlineEnd = '4px';
     wrap.innerHTML = '<span class="d d1"></span><span class="d d2"></span><span class="d d3"></span>';
     container.insertBefore(wrap, container.firstChild);
-    return { stop: (ok) => { try { wrap.className = ''; wrap.style.cssText = 'margin-inline-end:4px'; wrap.innerHTML = ok === false ? '<span style="color:#dc2626">✗</span>' : '<span style="color:#22c55e">✓</span>'; } catch (e) {} } };
+    return { stop: (ok) => { try { wrap.className = ''; wrap.style.cssText = 'margin-inline-end:4px'; wrap.innerHTML = ok === false ? '<span style="color:#dc2626">✗</span>' : '<span style="color:var(--muted,#8b909a)">✓</span>'; } catch (e) {} } };
 }
 // זיהוי הצלחת פריסה בפלט ghdeploy → כרטיס פריסה עם commit + קישור
 function _deployCardFrom(container, cmd, out) {
@@ -10838,6 +10838,30 @@ async function _agDecide(sys, user) {
 // 🧠💎 מוח-סוכן Claude (Anthropic ישיר דרך הוורקר) + מנגנון המחזור (prompt caching). model = sonnet (זול, חשיבה רגילה) או opus (קשה/תקוע).
 //    ה-system prompt הקבוע מסומן cache_control:ephemeral → בצעדים 2..N נקרא מהזיכרון ב-10% מהמחיר (חיסכון ~90% על החלק הגדול).
 //    "Low reasoning" = בלי thinking מורחב (ברירת-מחדל) → פלט קטן וזול. נופל ל-null בכישלון כדי שהשרשרת החינמית תמשיך.
+// 🧠 מרנדר את חשיבת-המודל בסגנון מדורג (כמו בתמונה): כל קטע = וי-אפור בעיגול + כותרת מודגשת + תיאור, ובסוף "Thinking completed". בלי אימוג'ים.
+function _agThinkHTML(raw) {
+    const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const _check = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;opacity:.5"><circle cx="12" cy="12" r="10"/><path d="M8.5 12.5l2.4 2.4 4.6-5.4"/></svg>';
+    const lines = String(raw || '').replace(/\r/g, '').split('\n');
+    let out = '', header = null, body = [];
+    const flush = () => {
+        if (header === null && !body.length) return;
+        out += '<div style="display:flex;gap:7px;align-items:flex-start;margin:9px 0 2px"><span style="color:var(--muted,#8b909a)">' + _check + '</span><b style="font-weight:600;font-size:12.5px;color:var(--text);line-height:1.4">' + esc(header || '') + '</b></div>';
+        if (body.length) out += '<div style="margin-inline-start:21px;font-size:11.5px;line-height:1.6;color:var(--muted,#8b909a)">' + esc(body.join('\n')).replace(/\n/g, '<br>') + '</div>';
+        header = null; body = [];
+    };
+    for (const ln of lines) {
+        const t = ln.trim();
+        if (!t) continue;
+        if (/^#{1,4}\s+/.test(t) || /^\*\*.+\*\*[:：]?$/.test(t)) { flush(); header = t.replace(/^#{1,4}\s*/, '').replace(/\*\*/g, '').replace(/[:：]\s*$/, '').trim(); }
+        else if (header === null && !body.length && !out) { header = t.replace(/\*\*/g, '').replace(/[:：]\s*$/, '').trim(); } // שורה ראשונה בלי כותרת מפורשת = כותרת
+        else body.push(t.replace(/\*\*(.+?)\*\*/g, '$1'));
+    }
+    flush();
+    const _bulb = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:.5"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z"/></svg>';
+    out += '<div style="display:flex;gap:6px;align-items:center;margin-top:9px;color:var(--muted,#8b909a);font-size:12px;opacity:.85"><span>' + _bulb + '</span><b style="font-weight:600">Thinking completed</b></div>';
+    return out;
+}
 async function _agDecideClaude(model, sysText, userText, imageB64) {
     try {
         // 👁️ אם יש צילום-מסך (סוכן-דפדפן) — שולחים אותו כתמונה כדי שהמוח יראה את הדף.
@@ -11031,9 +11055,9 @@ async function runNativeAgent(goal, opts) {
     status.appendChild(_hdr); status.appendChild(_det);
     let _open = false; _hdr.onclick = () => { _open = !_open; _det.style.display = _open ? 'block' : 'none'; const ch = _hdr.querySelector('#_nic_chev'); if (ch) ch.textContent = _open ? '▴' : '▾'; };
     const _spin = _agSpinner(_hdr); // לוגו מסתובב + טיימר
-    const _finishHdr = () => { try { const d = _hdr.querySelector('#_nic_dot'); if (d) d.outerHTML = '<span style="color:#22c55e">✓</span>'; } catch (e) {} try { _spin.stop(true); } catch (e) {} try { if (acts && acts.remove) acts.remove(); } catch (e) {} try { if (body && txt) body.appendChild(txt); } catch (e) {} /* מזיז את הודעת-הסיום לתחתית — אחרי כל הכרטיסים/הפתיח (בקשת דוד) */ };
+    const _finishHdr = () => { try { const d = _hdr.querySelector('#_nic_dot'); if (d) d.outerHTML = '<span style="color:var(--muted,#8b909a)">✓</span>'; } catch (e) {} try { _spin.stop(true); } catch (e) {} try { if (acts && acts.remove) acts.remove(); } catch (e) {} try { if (body && txt) body.appendChild(txt); } catch (e) {} /* מזיז את הודעת-הסיום לתחתית — אחרי כל הכרטיסים/הפתיח (בקשת דוד) */ };
     let _lastLine = null;
-    const _step = (t, dot) => { if (_lastLine) { const d = _lastLine.querySelector('.agent-step-dot'); if (d) d.outerHTML = '<span style="color:#22c55e">✓</span>'; } const line = document.createElement('div'); line.style.cssText = 'display:flex;align-items:center;gap:7px;padding:3px 0;font-size:12.5px;line-height:1.4;color:var(--muted)'; line.innerHTML = `${dot ? '<span class="agent-step-dot"></span>' : '<span style="color:#22c55e">✓</span>'}<b style="font-weight:500">${_esc(String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{2190}-\u{21FF}]/gu, '').replace(/\s{2,}/g, ' ').trim())}</b>`; _det.appendChild(line); _lastLine = dot ? line : null; while (_det.children.length > 30) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); };
+    const _step = (t, dot) => { if (_lastLine) { const d = _lastLine.querySelector('.agent-step-dot'); if (d) d.outerHTML = '<span style="color:var(--muted,#8b909a)">✓</span>'; } const line = document.createElement('div'); line.style.cssText = 'display:flex;align-items:center;gap:7px;padding:3px 0;font-size:12.5px;line-height:1.4;color:var(--muted)'; line.innerHTML = `${dot ? '<span class="agent-step-dot"></span>' : '<span style="color:var(--muted,#8b909a)">✓</span>'}<b style="font-weight:500">${_esc(String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{2190}-\u{21FF}]/gu, '').replace(/\s{2,}/g, ' ').trim())}</b>`; _det.appendChild(line); _lastLine = dot ? line : null; while (_det.children.length > 30) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); };
     const acts = document.createElement('div'); acts.className = 'ai-acts'; acts.innerHTML = '<button class="ai-act" onclick="_agentStop=true">⏹ עצור סוכן</button>'; body.appendChild(acts);
     const cw = document.getElementById('chat-window');
     let stepsLog = []; const _fc = {}; // _fc = קבצים ששונו לכרטיס הסיכום
@@ -11161,7 +11185,7 @@ async function runNativeAgent(goal, opts) {
                 quotaUse('token', _agTok);
             } catch (e) {}
             // 🧠 מציג את החשיבה הגולמית האמיתית של המוח בפאנל החשיבה (מה שהוא באמת חושב, לרוב אנגלית/סינית — לא טקסט מעובד)
-            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.innerHTML = String(decision.__thinking).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>'); _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
+            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:8px 0;padding:2px;text-align:start'; _tl.innerHTML = _agThinkHTML(decision.__thinking); _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
             // ✂️ שומר-חיתוך: אם ההחלטה הגיעה קטועה (נגמרו הטוקנים) ומדובר בכתיבת/הוספת קובץ — ה-content חתוך.
             //    אסור לכתוב קובץ פגום ולהעמיד פנים שהצלחנו (זה בדיוק ה-"טוקניזר נחתך"). מחזירים למוח לכתוב בחלקים.
             if (decision.__truncated && (decision.op === 'writefile' || decision.op === 'append')) {
@@ -11496,13 +11520,13 @@ async function _browserAgent(goal, opts) {
     let _open = false;
     _hdr.onclick = () => { _open = !_open; _det.style.display = _open ? 'block' : 'none'; const ch = _hdr.querySelector('#_bic_chev'); if (ch) ch.textContent = _open ? '▴' : '▾'; };
     const _spin = _agSpinner(_hdr); // לוגו מסתובב + טיימר
-    const _finishHdr = () => { try { const d = _hdr.querySelector('#_bic_dot'); if (d) d.outerHTML = '<span style="color:#22c55e">✓</span>'; } catch (e) {} try { _spin.stop(true); } catch (e) {} };
+    const _finishHdr = () => { try { const d = _hdr.querySelector('#_bic_dot'); if (d) d.outerHTML = '<span style="color:var(--muted,#8b909a)">✓</span>'; } catch (e) {} try { _spin.stop(true); } catch (e) {} };
     let _lastStepLine = null;
     const _step = (t, dot) => {
-        if (_lastStepLine) { const d = _lastStepLine.querySelector('.agent-step-dot'); if (d) d.outerHTML = '<span style="color:#22c55e">✓</span>'; }
+        if (_lastStepLine) { const d = _lastStepLine.querySelector('.agent-step-dot'); if (d) d.outerHTML = '<span style="color:var(--muted,#8b909a)">✓</span>'; }
         const line = document.createElement('div');
         line.style.cssText = 'display:flex;align-items:center;gap:7px;padding:3px 0;font-size:12.5px;line-height:1.4;color:var(--muted)';
-        line.innerHTML = `${dot ? '<span class="agent-step-dot"></span>' : '<span style="color:#22c55e">✓</span>'}<b style="font-weight:500">${_esc(t)}</b>`;
+        line.innerHTML = `${dot ? '<span class="agent-step-dot"></span>' : '<span style="color:var(--muted,#8b909a)">✓</span>'}<b style="font-weight:500">${_esc(t)}</b>`;
         _det.appendChild(line);
         _lastStepLine = dot ? line : null;
         while (_det.children.length > 25) _det.removeChild(_det.firstChild);
@@ -11654,7 +11678,7 @@ async function _browserAgent(goal, opts) {
             }
             _failStreak = 0; // הצלחה — מאפסים את מונה הכשלים
             // 🧠 מציג את החשיבה הגולמית האמיתית של המוח בפאנל החשיבה (מה שהוא באמת חושב — לא טקסט מעובד)
-            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.innerHTML = String(decision.__thinking).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>'); _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
+            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:8px 0;padding:2px;text-align:start'; _tl.innerHTML = _agThinkHTML(decision.__thinking); _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
             if (decision.done) {
                 _step('הושלם ✓', false); _finishHdr(); txt.innerHTML = '';
                 const _recap = (typeof stepsLog !== 'undefined' && Array.isArray(stepsLog)) ? stepsLog.slice(-10).join('\n').slice(0, 1800) : '';
