@@ -105,9 +105,9 @@ const ICE = [
   { urls: 'turn:openrelay.metered.ca:80',  username: 'openrelayproject', credential: 'openrelayproject' },
   { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
 ];
-// 🆔 מזהה קבוע למכשיר הזה = ה"חדר" שלו. כך כל מצלמה נפרדת ושורדת רענון.
-let CAMID = localStorage.getItem('psis_camid');
-if (!CAMID) { CAMID = 'cam_' + Math.random().toString(36).slice(2, 9); localStorage.setItem('psis_camid', CAMID); }
+// 🆔 מזהה נפרד לכל מצלמה = ה"חדר" שלה. sessionStorage = ייחודי לכל טאב/מכשיר (כך 2 טאבים = 2 מצלמות נפרדות, ולא דורסים זה את זה). שורד רענון של אותו טאב.
+let CAMID = sessionStorage.getItem('psis_camid');
+if (!CAMID) { CAMID = 'cam_' + Math.random().toString(36).slice(2, 9); sessionStorage.setItem('psis_camid', CAMID); }
 
 const $ = id => document.getElementById(id);
 let stream = null, pc = null, facing = 'environment', wakeLock = null, answerPoll = null, aliveT = null, beatT = null, micOn = true, CAMNAME = '';
@@ -154,8 +154,13 @@ async function startBroadcast(){
   const beat = () => sig('register', null, { name: CAMNAME }).catch(()=>{});
   beat(); clearInterval(beatT); beatT = setInterval(beat, 60000); // רישום כל 60ש' (TTL 150ש' בשרת) — חוסך מכסת-כתיבה
   await negotiate();
-  // 🔄 כל עוד לא התחבר צופה — שולח הצעה טרייה כל 10ש' (ICE עדכני), כדי שצופה יוכל להתחבר בכל רגע (מונע "מסך שחור" מהצעה ישנה). כשמחובר — עוצר.
-  aliveT = setInterval(() => { if (pc && pc.connectionState !== 'connected') restart(); }, 15000);
+  // 🔄 שומר-חיבור עדין: רענון הצעה (ICE טרי) רק אם *אף צופה עוד לא ענה* — כדי לא לקטוע חיבור פעיל. ואם החיבור נפל → מתחבר מחדש.
+  aliveT = setInterval(() => {
+    if (!pc) return;
+    const s = pc.connectionState;
+    if (s === 'failed' || s === 'disconnected') { restart(); return; }
+    if (s !== 'connected' && !pc.currentRemoteDescription) restart(); // ממתין לצופה → הצעה טרייה (מונע "מסך שחור" מהצעה ישנה)
+  }, 20000);
 }
 
 async function negotiate(){
