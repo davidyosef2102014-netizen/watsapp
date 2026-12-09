@@ -151,7 +151,7 @@ async function startBroadcast(){
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
   // heartbeat רישום — כל 15ש' (TTL 45ש' בשרת → נעלם מהרשימה כשסוגרים)
   const beat = () => sig('register', null, { name: CAMNAME }).catch(()=>{});
-  beat(); clearInterval(beatT); beatT = setInterval(beat, 15000);
+  beat(); clearInterval(beatT); beatT = setInterval(beat, 60000); // רישום כל 60ש' (TTL 150ש' בשרת) — חוסך מכסת-כתיבה
   await negotiate();
   aliveT = setInterval(() => { if (pc && (pc.connectionState==='failed' || pc.connectionState==='disconnected')) restart(); }, 6000);
 }
