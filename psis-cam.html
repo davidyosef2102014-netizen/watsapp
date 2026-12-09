@@ -85,7 +85,7 @@
 <div id="live" class="hide">
   <video id="vid" autoplay playsinline muted></video>
   <div class="topbar">
-    <div class="statuschip"><span class="dot on" id="stDot"></span><span id="stText">משדר…</span></div>
+    <div class="statuschip" id="statusChip" style="cursor:pointer" title="לחץ לשינוי שם"><span class="dot on" id="stDot"></span><span id="stText">משדר…</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
     <div class="statuschip" id="viewerChip"><span class="dot" id="vDot"></span><span id="vText">ממתין לצופה</span></div>
   </div>
   <div class="controls">
@@ -150,6 +150,7 @@ async function startBroadcast(){
   $('vid').srcObject = stream;
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
   // heartbeat רישום — כל 15ש' (TTL 45ש' בשרת → נעלם מהרשימה כשסוגרים)
+  $('stText').textContent = 'משדר · ' + CAMNAME;
   const beat = () => sig('register', null, { name: CAMNAME }).catch(()=>{});
   beat(); clearInterval(beatT); beatT = setInterval(beat, 60000); // רישום כל 60ש' (TTL 150ש' בשרת) — חוסך מכסת-כתיבה
   await negotiate();
@@ -194,6 +195,11 @@ $('flipBtn').onclick  = async () => {
   try { const ns = await navigator.mediaDevices.getUserMedia({ video:{ facingMode: facing, width:{ideal:1280}, height:{ideal:720} }, audio:true }); stream = ns; $('vid').srcObject = ns; await negotiate(); } catch(e){}
 };
 $('muteBtn').onclick = () => { micOn = !micOn; try { stream.getAudioTracks().forEach(t=> t.enabled = micOn); } catch(e){} $('muteBtn').style.opacity = micOn ? '1' : '.45'; };
+// ✏️ שינוי שם המצלמה תוך כדי שידור
+$('statusChip').onclick = () => {
+  const n = prompt('שם המצלמה (יופיע אצל הצופה):', CAMNAME);
+  if (n && n.trim()){ CAMNAME = n.trim().slice(0,40); localStorage.setItem('psis_camname', CAMNAME); $('stText').textContent = 'משדר · ' + CAMNAME; sig('register', null, { name: CAMNAME }).catch(()=>{}); }
+};
 
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'visible' && stream && !wakeLock){ try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){} }
