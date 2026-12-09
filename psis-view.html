@@ -112,7 +112,9 @@ const ICE = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'turn:openrelay.metered.ca:80',  username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turns:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
 ];
 const $ = id => document.getElementById(id);
 const cams = {};              // id -> { name, pc, video, tile, lastOffer, pollT }
@@ -138,7 +140,7 @@ async function sig(action, room, sdp){
   if (!r.ok) throw new Error('sig '+r.status);
   return r.json().catch(()=>({}));
 }
-function iceDone(pc){ return new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t=setTimeout(res,3000); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){clearTimeout(t);res();} }); }); }
+function iceDone(pc){ return new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t=setTimeout(res,6000); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){clearTimeout(t);res();} }); }); }
 
 // 🔆 מסך לא נכבה (כמו יוטיוב) כל עוד הגריד פתוח
 async function keepAwake(){ try { if ('wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', ()=>{ wakeLock=null; }); } } catch(e){} }
