@@ -200,7 +200,7 @@ async function answer(id, offer){
   const o = cams[id]; if (!o) return;
   if (o.pc){ try{ o.pc.close(); }catch(e){} }
   const pc = new RTCPeerConnection({ iceServers: ICE }); o.pc = pc;
-  pc.ontrack = e => { o.video.srcObject = e.streams[0]; o.video.muted = (maxId !== id); if (o.ph) o.ph.style.display='none'; };
+  pc.ontrack = e => { o.video.srcObject = e.streams[0]; o.video.muted = (maxId !== id); if (o.ph) o.ph.style.display='none'; try { o.video.play(); } catch(e){} };
   pc.onconnectionstatechange = () => { const s=pc.connectionState; if (s==='failed'||s==='disconnected'){ o.lastOffer=''; if(o.ph){o.ph.style.display='flex';} } };
   await pc.setRemoteDescription(offer);
   const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
