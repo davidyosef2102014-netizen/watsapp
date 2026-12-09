@@ -154,7 +154,8 @@ async function startBroadcast(){
   const beat = () => sig('register', null, { name: CAMNAME }).catch(()=>{});
   beat(); clearInterval(beatT); beatT = setInterval(beat, 60000); // רישום כל 60ש' (TTL 150ש' בשרת) — חוסך מכסת-כתיבה
   await negotiate();
-  aliveT = setInterval(() => { if (pc && (pc.connectionState==='failed' || pc.connectionState==='disconnected')) restart(); }, 6000);
+  // 🔄 כל עוד לא התחבר צופה — שולח הצעה טרייה כל 10ש' (ICE עדכני), כדי שצופה יוכל להתחבר בכל רגע (מונע "מסך שחור" מהצעה ישנה). כשמחובר — עוצר.
+  aliveT = setInterval(() => { if (pc && pc.connectionState !== 'connected') restart(); }, 15000);
 }
 
 async function negotiate(){
