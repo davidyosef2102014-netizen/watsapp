@@ -28,23 +28,32 @@
   .btn.ghost{background:#0c1220;border:1px solid var(--line);color:var(--txt)}
   .err{color:var(--red2);font-size:13px;margin-top:10px;min-height:18px;text-align:center}
   .hide{display:none!important}
-  /* viewer screen */
-  #live{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
-  #vid{flex:1;width:100%;height:100%;object-fit:contain;background:#000}
-  .topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:linear-gradient(#000a,transparent);z-index:5}
-  .statuschip{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;background:#000a;padding:7px 13px;border-radius:30px;backdrop-filter:blur(6px)}
-  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-  .dot.on{background:#f59e0b;animation:blink 1s infinite}
-  .dot.conn{background:var(--ok)}
-  @keyframes blink{50%{opacity:.3}}
-  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);text-align:center;padding:24px;z-index:3}
-  .spinner{width:46px;height:46px;border:3px solid rgba(255,255,255,.15);border-top-color:var(--red);border-radius:50%;animation:spin 1s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .controls{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:16px;padding:22px;background:linear-gradient(transparent,#000a);z-index:5}
-  .cbtn{width:58px;height:58px;border-radius:50%;border:1px solid var(--line);background:#121823cc;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(6px)}
-  .cbtn svg{width:24px;height:24px}
-  .cbtn.exit{background:linear-gradient(135deg,var(--red),var(--red2));border:none}
   .foot{font-size:11px;color:var(--muted);text-align:center;padding:10px}
+  /* ===== GRID ===== */
+  #gridScreen{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+  .gbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0a0e14;border-bottom:1px solid var(--line);z-index:30}
+  .gbar .l{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:1px}
+  .gbar .l svg{height:22px}
+  .gbar .cnt{font-size:12px;color:var(--muted);font-weight:500}
+  .gbar .acts{display:flex;gap:8px}
+  .sbtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#121823;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .sbtn svg{width:19px;height:19px}
+  #grid{flex:1;display:grid;gap:4px;padding:4px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));grid-auto-rows:minmax(150px,1fr);overflow:auto}
+  .tile{position:relative;background:#0c1220;border-radius:10px;overflow:hidden;cursor:pointer;border:1px solid var(--line)}
+  .tile video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+  .tile .nm{position:absolute;top:7px;right:9px;font-size:12px;font-weight:600;background:#000b;padding:3px 10px;border-radius:20px;backdrop-filter:blur(4px);z-index:2}
+  .tile .ph{position:absolute;inset:0;display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+  .tile .zi{position:absolute;bottom:8px;left:9px;width:30px;height:30px;border-radius:8px;background:#000a;display:flex;align-items:center;justify-content:center;z-index:2}
+  .tile .zi svg{width:16px;height:16px;color:#fff;opacity:.85}
+  .spinner{width:34px;height:34px;border:3px solid rgba(255,255,255,.14);border-top-color:var(--red);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* maximized one tile */
+  #grid.has-max{grid-template-columns:1fr!important;padding:0;gap:0}
+  #grid.has-max .tile{display:none}
+  #grid.has-max .tile.max{display:block;position:fixed;inset:0;z-index:40;border-radius:0;border:none}
+  #grid.has-max .tile.max video{object-fit:contain}
+  #grid.has-max .tile.max .nm{top:14px;right:14px;font-size:14px}
+  .emptyMsg{grid-column:1/-1;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:40px}
 </style>
 </head>
 <body>
@@ -57,7 +66,7 @@
   </div>
   <div class="card">
     <h1>כניסת מנהל</h1>
-    <div style="font-size:12px;color:var(--muted)">הזן מייל וסיסמה כדי לצפות במצלמה</div>
+    <div style="font-size:12px;color:var(--muted)">הזן מייל וסיסמה כדי לצפות במצלמות</div>
     <label>מייל</label>
     <input id="liEmail" type="email" inputmode="email" autocomplete="username" placeholder="your@email.com" value="davidyosef2102014@gmail.com">
     <label>סיסמה</label>
@@ -75,45 +84,42 @@
     <div><div class="txt">PSIS</div><div class="sub">VISION · VIEWER</div></div>
   </div>
   <div class="card" style="text-align:center">
-    <h1>צפייה במצלמה</h1>
-    <div style="font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0 4px">ודא שאפליקציית המצלמה משדרת, ואז לחץ "התחבר למצלמה".</div>
-    <button class="btn" id="connectBtn">▶ התחבר למצלמה</button>
+    <h1>צפייה במצלמות</h1>
+    <div style="font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0 4px">הפעל את אפליקציות המצלמה, ואז לחץ "התחבר". כל המצלמות הפעילות יופיעו ברשת — לחיצה על מצלמה מגדילה אותה.</div>
+    <button class="btn" id="connectBtn">▶ התחבר למצלמות</button>
     <button class="btn ghost" id="logoutBtn">התנתק</button>
   </div>
   <div class="foot">PONINIO SECRET INTELLIGENCE SERVICE</div>
 </div>
 
-<!-- ===== LIVE VIEW ===== -->
-<div id="live" class="hide">
-  <video id="vid" autoplay playsinline></video>
-  <div class="overlay" id="overlay"><div class="spinner"></div><div id="ovText">מחפש שידור מהמצלמה…</div></div>
-  <div class="topbar">
-    <div class="statuschip"><span class="dot on" id="stDot"></span><span id="stText">מתחבר…</span></div>
+<!-- ===== GRID ===== -->
+<div id="gridScreen" class="hide">
+  <div class="gbar">
+    <div class="l"><svg viewBox="0 0 120 120"><path d="M8 20 L84 20 L112 60 L84 100 L8 100 Z" fill="#e8102f"/><circle cx="46" cy="52" r="13" fill="#fff"/><path d="M40 60 L52 60 L49 82 L43 82 Z" fill="#fff"/></svg><span>PSIS</span><span class="cnt" id="camCnt"></span></div>
+    <div class="acts">
+      <button class="sbtn" id="refreshBtn" title="רענן"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+      <button class="sbtn" id="exitBtn" title="צא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
   </div>
-  <div class="controls">
-    <button class="cbtn" id="soundBtn" title="קול"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
-    <button class="cbtn exit" id="exitBtn" title="צא"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-    <button class="cbtn" id="reconnBtn" title="התחבר מחדש"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
-  </div>
+  <div id="grid"></div>
 </div>
 
 <script>
-// ═══════════ PSIS Vision — Viewer ═══════════
+// ═══════════ PSIS Vision — Viewer (multi-camera) ═══════════
 const PASSWORD = 'usto2014';
-const WORKER   = 'https://psis-signaling.davidyosef2102014.workers.dev'; // Worker נפרד ל-PSIS (לא BIRGSOL)
-const ROOM     = 'main';
+const WORKER   = 'https://psis-signaling.davidyosef2102014.workers.dev';
 const ICE = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'turn:openrelay.metered.ca:80',  username: 'openrelayproject', credential: 'openrelayproject' },
   { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
 ];
-
 const $ = id => document.getElementById(id);
-let pc = null, offerPoll = null, lastOffer = '', soundOn = false;
+const cams = {};              // id -> { name, pc, video, tile, lastOffer, pollT }
+let listT = null, wakeLock = null, gridOpen = false, maxId = null;
 
-function showLogin(){ $('loginScreen').classList.remove('hide'); $('homeScreen').classList.add('hide'); }
-function showHome(){ $('loginScreen').classList.add('hide'); $('homeScreen').classList.remove('hide'); $('live').classList.add('hide'); }
+function showLogin(){ $('loginScreen').classList.remove('hide'); $('homeScreen').classList.add('hide'); $('gridScreen').classList.add('hide'); }
+function showHome(){ $('loginScreen').classList.add('hide'); $('homeScreen').classList.remove('hide'); $('gridScreen').classList.add('hide'); }
 if (sessionStorage.getItem('psis_ok') === '1') showHome();
 
 $('loginBtn').onclick = () => {
@@ -123,72 +129,108 @@ $('loginBtn').onclick = () => {
   sessionStorage.setItem('psis_ok','1'); $('loginErr').textContent=''; showHome();
 };
 $('liPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
-$('logoutBtn').onclick = () => { sessionStorage.removeItem('psis_ok'); stopView(); showLogin(); };
+$('logoutBtn').onclick = () => { sessionStorage.removeItem('psis_ok'); stopAll(); showLogin(); };
 
-async function sig(action, sdp){
-  const body = { op:'psis', action, room:ROOM, pw:PASSWORD };
+async function sig(action, room, sdp){
+  const body = { op:'psis', action, room: room || 'main', pw:PASSWORD };
   if (sdp) body.sdp = JSON.stringify(sdp);
   const r = await fetch(WORKER, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   if (!r.ok) throw new Error('sig '+r.status);
   return r.json().catch(()=>({}));
 }
-function iceDone(pc){
-  return new Promise(res => {
-    if (pc.iceGatheringState === 'complete') return res();
-    const t = setTimeout(res, 3000);
-    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete'){ clearTimeout(t); res(); } });
-  });
+function iceDone(pc){ return new Promise(res => { if (pc.iceGatheringState === 'complete') return res(); const t=setTimeout(res,3000); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){clearTimeout(t);res();} }); }); }
+
+// 🔆 מסך לא נכבה (כמו יוטיוב) כל עוד הגריד פתוח
+async function keepAwake(){ try { if ('wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', ()=>{ wakeLock=null; }); } } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gridOpen) keepAwake(); });
+
+// ---------- connect / grid ----------
+function startView(){
+  gridOpen = true;
+  $('homeScreen').classList.add('hide'); $('gridScreen').classList.remove('hide');
+  keepAwake();
+  refreshList();
+  clearInterval(listT); listT = setInterval(refreshList, 8000);
+  renderEmpty();
+}
+async function refreshList(){
+  let list = [];
+  try { const r = await sig('list', 'main'); list = (r && r.cams) || []; } catch(e){ return; }
+  const ids = list.map(c => c.id);
+  // הוסף מצלמות חדשות
+  for (const c of list){ if (!cams[c.id]) addCam(c); else if (cams[c.id].name !== c.name){ cams[c.id].name = c.name; const nm=cams[c.id].tile.querySelector('.nm'); if(nm) nm.textContent=c.name; } }
+  // הסר מצלמות שנעלמו
+  for (const id in cams){ if (!ids.includes(id)) removeCam(id); }
+  $('camCnt').textContent = ids.length ? ('· ' + ids.length + ' מצלמות') : '';
+  renderEmpty();
+}
+function renderEmpty(){
+  const has = Object.keys(cams).length > 0;
+  let e = $('grid').querySelector('.emptyMsg');
+  if (!has){ if (!e){ e=document.createElement('div'); e.className='emptyMsg'; e.innerHTML='<div class="spinner"></div><div>מחפש מצלמות פעילות…<br><span style="font-size:11px">ודא שאפליקציית המצלמה פתוחה ומשדרת</span></div>'; $('grid').appendChild(e);} }
+  else if (e){ e.remove(); }
+}
+function addCam(c){
+  const tile = document.createElement('div'); tile.className='tile'; tile.dataset.id=c.id;
+  const vid = document.createElement('video'); vid.autoplay=true; vid.playsInline=true; vid.muted=true;
+  const nm = document.createElement('div'); nm.className='nm'; nm.textContent=c.name;
+  const ph = document.createElement('div'); ph.className='ph'; ph.innerHTML='<div class="spinner"></div><div>מתחבר…</div>';
+  const zi = document.createElement('div'); zi.className='zi'; zi.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  tile.appendChild(vid); tile.appendChild(nm); tile.appendChild(ph); tile.appendChild(zi);
+  tile.onclick = () => toggleMax(c.id);
+  $('grid').appendChild(tile);
+  cams[c.id] = { name:c.name, pc:null, video:vid, tile, ph, lastOffer:'', pollT:null };
+  connectCam(c.id);
+}
+function removeCam(id){
+  const o = cams[id]; if (!o) return;
+  clearInterval(o.pollT); try{ if(o.pc) o.pc.close(); }catch(e){}
+  try{ o.tile.remove(); }catch(e){}
+  if (maxId === id){ maxId=null; $('grid').classList.remove('has-max'); }
+  delete cams[id];
+}
+function connectCam(id){
+  const o = cams[id]; if (!o) return;
+  clearInterval(o.pollT);
+  o.pollT = setInterval(async () => {
+    try { const { sdp } = await sig('getoffer', id); if (sdp && sdp !== o.lastOffer){ o.lastOffer = sdp; await answer(id, JSON.parse(sdp)); } } catch(e){}
+  }, 2500);
+}
+async function answer(id, offer){
+  const o = cams[id]; if (!o) return;
+  if (o.pc){ try{ o.pc.close(); }catch(e){} }
+  const pc = new RTCPeerConnection({ iceServers: ICE }); o.pc = pc;
+  pc.ontrack = e => { o.video.srcObject = e.streams[0]; o.video.muted = (maxId !== id); if (o.ph) o.ph.style.display='none'; };
+  pc.onconnectionstatechange = () => { const s=pc.connectionState; if (s==='failed'||s==='disconnected'){ o.lastOffer=''; if(o.ph){o.ph.style.display='flex';} } };
+  await pc.setRemoteDescription(offer);
+  const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+  await iceDone(pc);
+  await sig('answer', id, pc.localDescription);
+}
+// הגדל / הקטן מצלמה (לראות כל אחת בבירור) + קול רק למוגדלת
+function toggleMax(id){
+  const o = cams[id]; if (!o) return;
+  if (maxId === id){ // הקטן חזרה לרשת
+    o.tile.classList.remove('max'); $('grid').classList.remove('has-max'); maxId=null;
+    for (const k in cams) cams[k].video.muted = true;
+  } else {
+    if (maxId && cams[maxId]) cams[maxId].tile.classList.remove('max');
+    o.tile.classList.add('max'); $('grid').classList.add('has-max'); maxId=id;
+    for (const k in cams) cams[k].video.muted = (k !== id); // 🔊 קול רק מהמצלמה המוגדלת
+    try { o.video.play(); } catch(e){}
+  }
 }
 
-function startView(){
-  $('homeScreen').classList.add('hide'); $('live').classList.remove('hide');
-  $('overlay').style.display='flex'; $('ovText').textContent='מחפש שידור מהמצלמה…';
-  $('stText').textContent='מתחבר…'; $('stDot').className='dot on';
-  lastOffer=''; connectLoop();
-}
-function connectLoop(){
-  clearInterval(offerPoll);
-  offerPoll = setInterval(async () => {
-    try {
-      const { sdp } = await sig('getoffer');
-      if (sdp && sdp !== lastOffer){
-        lastOffer = sdp;
-        await answerOffer(JSON.parse(sdp));
-      }
-    } catch(e){}
-  }, 2000);
-}
-async function answerOffer(offer){
-  if (pc) { try{ pc.close(); }catch(e){} }
-  pc = new RTCPeerConnection({ iceServers: ICE });
-  pc.ontrack = e => {
-    $('vid').srcObject = e.streams[0];
-    $('vid').muted = !soundOn;
-    $('overlay').style.display='none';
-    $('stText').textContent='חי'; $('stDot').className='dot conn';
-  };
-  pc.onconnectionstatechange = () => {
-    const s = pc.connectionState;
-    if (s === 'connected'){ $('overlay').style.display='none'; $('stText').textContent='חי'; $('stDot').className='dot conn'; }
-    else if (s === 'failed' || s === 'disconnected'){ $('stText').textContent='התנתק — מנסה שוב'; $('stDot').className='dot on'; $('overlay').style.display='flex'; $('ovText').textContent='החיבור נותק — מתחבר מחדש…'; lastOffer=''; }
-  };
-  await pc.setRemoteDescription(offer);
-  const answer = await pc.createAnswer();
-  await pc.setLocalDescription(answer);
-  await iceDone(pc);
-  await sig('answer', pc.localDescription);
-}
-function stopView(){
-  clearInterval(offerPoll);
-  try { if (pc) pc.close(); } catch(e){} pc=null;
-  try { $('vid').srcObject = null; } catch(e){}
+function stopAll(){
+  gridOpen=false; clearInterval(listT);
+  for (const id in cams) removeCam(id);
+  maxId=null; $('grid').classList.remove('has-max');
+  try { if (wakeLock) wakeLock.release(); } catch(e){} wakeLock=null;
 }
 
 $('connectBtn').onclick = startView;
-$('exitBtn').onclick = () => { stopView(); showHome(); };
-$('reconnBtn').onclick = () => { lastOffer=''; $('overlay').style.display='flex'; $('ovText').textContent='מתחבר מחדש…'; connectLoop(); };
-$('soundBtn').onclick = () => { soundOn = !soundOn; try { $('vid').muted = !soundOn; } catch(e){} $('soundBtn').style.opacity = soundOn ? '1' : '.45'; };
-$('soundBtn').style.opacity = '.45';
+$('exitBtn').onclick = () => { stopAll(); showHome(); };
+$('refreshBtn').onclick = () => { for (const id in cams){ cams[id].lastOffer=''; } refreshList(); };
 
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('psis-sw.js'); } catch(e){} }
 </script>
