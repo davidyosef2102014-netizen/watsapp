@@ -1,5 +1,5 @@
 /* PSIS Vision service worker — network-first for the app shell (live stream always needs the network) */
-const CACHE = 'psis-vision-v1';
+const CACHE = 'psis-vision-v2';
 const ASSETS = ['./psis-cam.html', './psis-view.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS).catch(()=>{})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
