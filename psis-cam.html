@@ -103,7 +103,9 @@ const ICE = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'turn:openrelay.metered.ca:80',  username: 'openrelayproject', credential: 'openrelayproject' },
-  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+  { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+  { urls: 'turns:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
 ];
 // 🆔 מזהה נפרד לכל מצלמה = ה"חדר" שלה. sessionStorage = ייחודי לכל טאב/מכשיר (כך 2 טאבים = 2 מצלמות נפרדות, ולא דורסים זה את זה). שורד רענון של אותו טאב.
 let CAMID = sessionStorage.getItem('psis_camid');
@@ -135,7 +137,7 @@ async function sig(action, sdp, extra){
 function iceDone(pc){
   return new Promise(res => {
     if (pc.iceGatheringState === 'complete') return res();
-    const t = setTimeout(res, 3000);
+    const t = setTimeout(res, 6000); // זמן לאיסוף נתיבי TURN (חיבור בין רשתות שונות)
     pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete'){ clearTimeout(t); res(); } });
   });
 }
