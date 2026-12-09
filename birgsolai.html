@@ -10857,7 +10857,10 @@ async function _agDecideClaude(model, sysText, userText, imageB64) {
         try { _claudeTrack(model || 'claude-sonnet-5-5', j && j.usage); } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
         if (!txt) return null;
-        return _agParseDecision(txt);
+        const d = _agParseDecision(txt);
+        // 🧠 תופס את החשיבה האמיתית של Claude (בלוקי thinking) ומצרף אותה — מוצגת בפאנל-החשיבה של הסוכן (בקשת דוד: להציג את חשיבת המודל).
+        try { const _th = j.content.filter(b => b && b.type === 'thinking').map(b => String(b.thinking || '')).join('\n').trim(); if (d && _th) d.__thinking = _th.slice(0, 2000); } catch (e) {}
+        return d;
     } catch (e) { return null; }
 }
 
@@ -11158,7 +11161,7 @@ async function runNativeAgent(goal, opts) {
                 quotaUse('token', _agTok);
             } catch (e) {}
             // 🧠 מציג את החשיבה הגולמית האמיתית של המוח בפאנל החשיבה (מה שהוא באמת חושב, לרוב אנגלית/סינית — לא טקסט מעובד)
-            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.textContent = '🧠 ' + decision.__thinking; _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
+            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.innerHTML = '🧠 ' + String(decision.__thinking).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>'); _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
             // ✂️ שומר-חיתוך: אם ההחלטה הגיעה קטועה (נגמרו הטוקנים) ומדובר בכתיבת/הוספת קובץ — ה-content חתוך.
             //    אסור לכתוב קובץ פגום ולהעמיד פנים שהצלחנו (זה בדיוק ה-"טוקניזר נחתך"). מחזירים למוח לכתוב בחלקים.
             if (decision.__truncated && (decision.op === 'writefile' || decision.op === 'append')) {
@@ -11651,7 +11654,7 @@ async function _browserAgent(goal, opts) {
             }
             _failStreak = 0; // הצלחה — מאפסים את מונה הכשלים
             // 🧠 מציג את החשיבה הגולמית האמיתית של המוח בפאנל החשיבה (מה שהוא באמת חושב — לא טקסט מעובד)
-            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.textContent = '🧠 ' + decision.__thinking; _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
+            if (decision.__thinking) { try { const _tl = document.createElement('div'); _tl.style.cssText = 'margin:6px 0;padding:6px 9px;font-size:11px;line-height:1.55;color:var(--muted,#8b909a);white-space:pre-wrap;opacity:.82;font-style:italic;border-inline-start:2px solid var(--border,#e2e4ea);border-radius:4px;direction:ltr;text-align:start'; _tl.innerHTML = '🧠 ' + String(decision.__thinking).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm, '<b>$1</b>'); _det.appendChild(_tl); while (_det.children.length > 40) _det.removeChild(_det.firstChild); if (_open && cw) cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' }); } catch (e) {} }
             if (decision.done) {
                 _step('הושלם ✓', false); _finishHdr(); txt.innerHTML = '';
                 const _recap = (typeof stepsLog !== 'undefined' && Array.isArray(stepsLog)) ? stepsLog.slice(-10).join('\n').slice(0, 1800) : '';
