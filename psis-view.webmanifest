@@ -1,0 +1,14 @@
+{
+  "name": "PSIS Vision — Viewer",
+  "short_name": "PSIS View",
+  "description": "Watch your PSIS Vision security camera live.",
+  "start_url": "psis-view.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "icons": [
+    { "src": "psis-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
