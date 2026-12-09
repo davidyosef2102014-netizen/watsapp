@@ -1,0 +1,14 @@
+{
+  "name": "PSIS Vision — Camera",
+  "short_name": "PSIS Cam",
+  "description": "Turn this device into a PSIS Vision security camera.",
+  "start_url": "psis-cam.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "icons": [
+    { "src": "psis-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
