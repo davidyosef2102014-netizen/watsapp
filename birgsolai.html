@@ -9465,8 +9465,8 @@ async function callAI(messages, onChunk, signal=null) {
         const res = await _ghFetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:streamGenerateContent?alt=sse', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-goog-api-key': GEMINI_KEY },
-            body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: _codeNow ? 32768 : 2048, temperature: _isGroundedTurn ? 0.1 : (_codeNow ? 0.2 : 0.7), thinkingConfig: { thinkingLevel: _thinkLevel } } }),
-            signal: AbortSignal.timeout(_codeNow ? 120000 : 9000) // קוד: 120ש' + 32K טוקן — אפליקציה שלמה לא נחתכת באמצע
+            body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: _codeNow ? 32768 : (_isGroundedTurn ? 4000 : 2048), temperature: _isGroundedTurn ? 0.1 : (_codeNow ? 0.2 : 0.7), thinkingConfig: { thinkingLevel: _thinkLevel } } }),
+            signal: AbortSignal.timeout(_codeNow ? 120000 : (_isGroundedTurn ? 16000 : 9000)) // קוד: 120ש'+32K; חיפוש/חדשות: 4000 טוקן + 16ש' (תשובה ארוכה לא נחתכת)
         });
         if (!res.ok) throw new Error('gemini ' + res.status);
         const reader = res.body.getReader();
@@ -9554,7 +9554,7 @@ async function callAI(messages, onChunk, signal=null) {
         const res = await fetch(GH_WORKER, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ op: 'cfai', model: '@cf/meta/llama-4-scout-17b-16e-instruct', messages: cfMsgs, temperature: _isGroundedTurn ? 0.1 : 0.6, max_tokens: 1024 }),
+            body: JSON.stringify({ op: 'cfai', model: '@cf/meta/llama-4-scout-17b-16e-instruct', messages: cfMsgs, temperature: _isGroundedTurn ? 0.1 : 0.6, max_tokens: _isGroundedTurn ? 4000 : 1024 }),
             signal: AbortSignal.timeout(22000)
         });
         if (!res.ok) throw new Error('cfai ' + res.status);
@@ -9604,7 +9604,7 @@ async function callAI(messages, onChunk, signal=null) {
     const isCode = (typeof currentMode !== 'undefined' && currentMode === 'code');
     const _codeCfg = { temperature: 0.2, max_tokens: 6000, reasoning_effort: 'low' }; // 6000<8000 = תקרת ה-TPM של gpt-oss-120b ב-Groq; reasoning נמוך = פחות over-thinking והזיות
     // מבוסס-חיפוש → טמפ' 0.1 (דטרמיניסטי, נצמד לתוצאות = כמעט בלי הזיות). רגיל → 0.45.
-    const _chatCfg = { temperature: _isGroundedTurn ? 0.1 : 0.6, max_tokens: 2048, reasoning_effort: 'low' }; // 0.6 = יותר טבעי/אנושי בשיחה; גראונדד 0.1 = דטרמיניסטי נגד הזיות
+    const _chatCfg = { temperature: _isGroundedTurn ? 0.1 : 0.6, max_tokens: _isGroundedTurn ? 4000 : 2048, reasoning_effort: 'low' }; // 0.6 = יותר טבעי/אנושי בשיחה; גראונדד 0.1 = דטרמיניסטי + 4000 טוקנים (חדשות/חיפוש ארוך לא נקטע)
     const _groqGuard = (payload) => Date.now() < _groqCooldownUntil ? Promise.reject(new Error('groq cooling down')) : _stream('groq', payload);
     // שרשרת נקייה — רק מנועים שנבדקו ועובדים (2026-08-01). הוסרו: GitHub (נסגר), OpenRouter (:free עבר
     // לתשלום, 404), Pollinations+GET (מתים, 402). עדיף הודעת שגיאה מנומסת מאשר גיבוי מת שמבזבז זמן.
