@@ -9133,8 +9133,10 @@ async function _axionPipeline(messages, onChunk, signal) {
         let _freshSearch = false;
         // 💎 AXION: במסלול Haiku (שאלה שאינה קוד) החיפוש נעשה דרך כלי web_search המובנה של Claude (בקשת דוד) — אז מדלגים כאן על Exa.
         //    במסלול Sonnet (קוד) נשאר החיפוש הקיים (Exa) אם המחליט קובע שצריך.
-        const _axWebTool = !_isCodeH; // Haiku → built-in web_search של Anthropic
-        if (!_axWebTool && await _needSearchDecide(question).catch(() => false)) {
+        // 🔎 מחליט פעם אחת אם באמת צריך מידע-חי (gpt-oss-20b מהיר). "הי"/שיחה/ידע כללי → לא מחפש כלל (לא מצרפים את כלי החיפוש ל-Claude → אין חיפוש-יתר).
+        const _needLive = await _needSearchDecide(question).catch(() => false);
+        const _axWebTool = !_isCodeH && _needLive; // Haiku: כלי web_search מצורף רק כשצריך מידע-חי
+        if (!_axWebTool && _needLive) { // מסלול קוד (Sonnet) שצריך מידע-חי → חיפוש Exa מראש
             sayThink();
             try { const sr = await webSearch(question); if (sr && !/^❌/.test(sr)) { grounding = sr; _freshSearch = true; _lastSearchCtx = String(sr).slice(0, 4500); _lastSearchTs = Date.now(); } } catch (e) {}
         }
