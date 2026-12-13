@@ -4728,6 +4728,13 @@ Tool calls, each on its own line:
 [BROWSE: https://full-url]
 [MAPS: business or brand, city]
 [REMEMBER: a real fact about the user | family|friends|life|prefs|work|health|other]
+=== ACTIONS (you decide when — from the MEANING of the request, never from keywords; emit the tag on its own line, then confirm to the user in natural words) ===
+[NOTE: the note text] — ONLY when the user asks to save / write down a note.
+[REMIND: what to remind | HH:MM] — ONLY when the user asks to be reminded of something (time optional).
+[CONTACT: name | phone or email] — ONLY when the user asks to save a contact, or gives someone's number/email to keep.
+[READMAIL] — ONLY when the user asks to read / check / summarize their Gmail.
+[READCAL] — ONLY when the user asks what's on their calendar / schedule.
+Do NOT emit these for a general question, explanation, or anything that only *mentions* notes/mail/calendar — only when the user actually wants the action done. These run the real action; for NOTE/REMIND/CONTACT the save happens silently, so also tell the user in one short sentence what you saved.
 [MAPS] ONLY for a physical "where is X"/"near me" question — never for "does X exist / what is X / prices / availability" (those are [SEARCH]); at most ONE [MAPS] per answer. Up to 4 tool calls per answer.
 After [SEARCH]: if results have URLs but not enough detail, [BROWSE] the best one. Extract concrete facts (names, numbers, prices) and give a concrete answer — never "check the site" as your only answer. Results tagged "[תוצאות חיפוש אמיתיות]" or "[תשובה מסונתזת...]" are trustworthy primary sources — use them directly. NEVER output search-engine names/URLs/garbage fragments as an answer; if results don't clearly answer, say "לא מצאתי מידע אמין על זה". [REMEMBER] only real facts the user actually revealed (kosher/allergy/preference/family/event) — never invent; runs silently.
 
@@ -8069,6 +8076,23 @@ async function _execNativeTool(m, kind) {
     return '[' + kind + ' לא בוצע]';
 }
 const RE_REMEMBER = /\[REMEMBER:\s*(.+?)\]/gi;  // כלי סוכן: הסוכן מחליט לבד לשמור עובדה אמיתית על המשתמש
+// 🧰 פעולות שהמודל מחליט לבצע לבד (בלי מילות-מפתח) — פתק/תזכורת/איש-קשר/קריאת Gmail/קריאת יומן. המודל פולט סימן, האפליקציה מבצעת.
+const RE_NOTE = /\[NOTE:\s*([\s\S]+?)\]/gi;
+const RE_REMIND = /\[REMIND:\s*([\s\S]+?)\]/gi;
+const RE_CONTACT = /\[CONTACT:\s*([\s\S]+?)\]/gi;
+const RE_READMAIL = /\[READMAIL\]/gi;
+const RE_READCAL = /\[READCAL\]/gi;
+async function _execAction(type, raw) {
+    try {
+        const s = String(raw || '').trim();
+        if (type === 'note')    return _personalClient('note',    { text: s }, s);
+        if (type === 'remind')  { const p = s.split('|'); return _personalClient('remind',  { text: (p[0] || '').trim(), when: (p[1] || '').trim() }, s); }
+        if (type === 'contact') { const p = s.split('|'); return _personalClient('contact', { name: (p[0] || '').trim(), detail: (p[1] || '').trim() }, s); }
+        if (type === 'readmail') return (typeof _googleReady === 'function' && _googleReady()) ? await _gmailRead(8) : 'כדי לקרוא מיילים צריך לחבר Google — כתוב "חבר google".';
+        if (type === 'readcal')  return (typeof _googleReady === 'function' && _googleReady()) ? await _calendarRead(8) : 'כדי לקרוא יומן צריך לחבר Google — כתוב "חבר google".';
+    } catch (e) { return 'לא הצלחתי לבצע את הפעולה.'; }
+    return '';
+}
 
 // ── 📲 וואטסאפ: BIRGSOL מנסח הודעה ופותח את הצ'אט עם ההודעה מוכנה (wa.me) — המשתמש לוחץ שלח. + פנקס אנשי קשר. ──
 function _waContacts() { try { return JSON.parse(localStorage.getItem('birgsol_contacts') || '{}'); } catch (e) { return {}; } }
@@ -8432,11 +8456,13 @@ function renderEmailCard(cw, mail, autoSend) {
 function _isAssistantReq(q) {
     if (!q || q.length > 220) return false;
     if (_isWhatsAppReq(q) || _isCalendarReq(q) || _isEmailReq(q)) return false;
-    // 🧰 רק פעולות אמיתיות נתפסות כאן (פתק/תזכורת/איש-קשר). מידע (מזג-אוויר/מטבע/קריפטו/תרגום/מרחק/ויקי) → למודל-הצ'אט (בקשת דוד).
-    return /תוסיף (לי )?פתק|רשום (לי )?פתק|פתק חדש|תזכיר לי|תזכורת|שמור (לי )?(איש קשר|מספר של|טלפון של)/i.test(q);
+    // 🚫 שער מילות-המפתח כבוי לגמרי (בקשת דוד): גם הפעולות (פתק/תזכורת/איש-קשר/מייל/יומן) עוברות עכשיו דרך *החלטת-המודל* — הוא יודע שיש לו אותן ופולט סימן [NOTE]/[REMIND]/[CONTACT]/[READMAIL]/[READCAL] מתי שהוא מחליט. אין יותר תפיסה לפי מילים.
+    return false;
 }
 async function _handleAssistant(q) {
-    // סיווג קודם — בלי לגעת ב-UI; רק אם זוהה כלי, משתלטים.
+    // 🚫 כבוי לגמרי (בקשת דוד): אין יותר מסווג-כלים שמיירט לפני המודל. הכל עובר למודל-הצ'אט — מידע (מזג/מטבע/חדשות/תרגום) נענה ישירות, ופעולות (פתק/תזכורת/איש-קשר/מייל/יומן) דרך סימנים שהמודל פולט לפי החלטתו ([NOTE]/[REMIND]/[CONTACT]/[READMAIL]/[READCAL]). חוסך גם קריאת-מסווג מיותרת על כל הודעה.
+    return false;
+    // eslint-disable-next-line no-unreachable
     let o = { tool: "none" };
     try {
         const sys = 'Classify the user request into ONE assistant tool and extract parameters. Reply ONLY JSON: {"tool":"weather|currency|crypto|news|translate|note|remind|contact|wiki|directions|geo|readmail|readcalendar|none","city":"","from":"","to":"","amount":"","coins":"","query":"","text":"","when":"","name":"","detail":""}. The DEFAULT is "none". Choose a specific tool ONLY when the user clearly needs LIVE / CURRENT data or a concrete ACTION the tool performs. If the request can be answered from general knowledge (facts, definitions, "what is X", "what is the website or address of X", explanations, advice, math, code, opinions, small talk, writing) then the tool MUST be "none". readmail=read or summarize the user Gmail; readcalendar=check the user calendar. weather->city (only for current or forecast weather); currency->from,to(ISO codes),amount(default 1); crypto->coins(ids like bitcoin,ethereum); news->query (ONLY if the user explicitly asks for latest news or headlines); translate->text(the content to translate),to(target language name); note->text (only if the user asks to save a note); remind->text,when(HH:MM); contact->name,detail(phone or email, only if the user asks to save a contact); wiki->query (ONLY if the user explicitly asks to look something up on Wikipedia); directions->from,to(places, for travel distance or route); geo->query (where a place is or its coordinates). Examples that are "none": "what is the website of Ynet", "who invented the telephone", "explain photosynthesis", "write me a poem", "how much is 5+5". When unsure, answer "none".';
@@ -8790,6 +8816,12 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
         const browseMatches = [...fullText.matchAll(RE_BROWSE)];
         const mapsMatches   = [...fullText.matchAll(RE_MAPS)];
         const rememberMatches = [...fullText.matchAll(RE_REMEMBER)];
+        // 🧰 פעולות שהמודל החליט לבצע (בלי מילות-מפתח)
+        const noteMatches = [...fullText.matchAll(RE_NOTE)];
+        const remindMatches = [...fullText.matchAll(RE_REMIND)];
+        const contactMatches = [...fullText.matchAll(RE_CONTACT)];
+        const readmailHit = RE_READMAIL.test(fullText); const readcalHit = RE_READCAL.test(fullText);
+        RE_NOTE.lastIndex = 0; RE_REMIND.lastIndex = 0; RE_CONTACT.lastIndex = 0; RE_READMAIL.lastIndex = 0; RE_READCAL.lastIndex = 0;
         // 🖥️ כלי-על native (רק בדסקטופ): טרמינל + קבצים
         const runMatches   = _isDesktop() ? [...fullText.matchAll(RE_RUN)] : [];
         const readMatches  = _isDesktop() ? [...fullText.matchAll(RE_READFILE)] : [];
@@ -8797,7 +8829,7 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
         RE_SEARCH.lastIndex = 0; RE_BROWSE.lastIndex = 0; RE_MAPS.lastIndex = 0; RE_IMAGE.lastIndex = 0; RE_REMEMBER.lastIndex = 0; RE_RUN.lastIndex = 0; RE_READFILE.lastIndex = 0; RE_WRITEFILE.lastIndex = 0;
         // [IMAGE] הוסר מהסוכן בכוונה — הסוכן לא יוצר תמונות (יצירת תמונה רק דרך "צור תמונה של…"). תגית [IMAGE] אם תיפלט — רק תנוקה, לא תבוצע.
 
-        if (!searchMatches.length && !browseMatches.length && !mapsMatches.length && !rememberMatches.length && !runMatches.length && !readMatches.length && !writeMatches.length) break; // no tools → done
+        if (!searchMatches.length && !browseMatches.length && !mapsMatches.length && !rememberMatches.length && !runMatches.length && !readMatches.length && !writeMatches.length && !noteMatches.length && !remindMatches.length && !contactMatches.length && !readmailHit && !readcalHit) break; // no tools → done
 
         // Show agent status area
         if (!statusEl.innerHTML) {
@@ -8813,6 +8845,11 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
             ...browseMatches.map(m => executeTool(m, 'browse',  statusEl, cw)),
             ...mapsMatches.map(m => executeTool(m, 'maps',  statusEl, cw)),
             ...rememberMatches.map(m => executeTool(m, 'remember', statusEl, cw)),
+            ...noteMatches.map(m => _execAction('note', m[1])),
+            ...remindMatches.map(m => _execAction('remind', m[1])),
+            ...contactMatches.map(m => _execAction('contact', m[1])),
+            ...(readmailHit ? [_execAction('readmail', '')] : []),
+            ...(readcalHit ? [_execAction('readcal', '')] : []),
             ...runMatches.map(m => _execNativeTool(m, 'run')),
             ...readMatches.map(m => _execNativeTool(m, 'readfile')),
             ...writeMatches.map(m => _execNativeTool(m, 'writefile'))
@@ -8821,7 +8858,7 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
         cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
 
         // Add to conversation: AI said X, here are tool results
-        const cleanResponse = fullText.replace(RE_SEARCH,'').replace(RE_BROWSE,'').replace(RE_MAPS,'').replace(RE_IMAGE,'').replace(RE_REMEMBER,'').replace(RE_RUN,'').replace(RE_READFILE,'').replace(RE_WRITEFILE,'').trim();
+        const cleanResponse = fullText.replace(RE_SEARCH,'').replace(RE_BROWSE,'').replace(RE_MAPS,'').replace(RE_IMAGE,'').replace(RE_REMEMBER,'').replace(RE_RUN,'').replace(RE_READFILE,'').replace(RE_WRITEFILE,'').replace(RE_NOTE,'').replace(RE_REMIND,'').replace(RE_CONTACT,'').replace(RE_READMAIL,'').replace(RE_READCAL,'').trim();
         RE_SEARCH.lastIndex = 0; RE_BROWSE.lastIndex = 0; RE_MAPS.lastIndex = 0; RE_IMAGE.lastIndex = 0; RE_REMEMBER.lastIndex = 0;
         messages.push({ role: 'assistant', content: cleanResponse || fullText });
         messages.push({ role: 'user',      content: toolResults.join('\n') + '\n\nעכשיו ענה על בסיס המידע שקיבלת.' });
@@ -13021,7 +13058,7 @@ async function send() {
         // אם המודל פלט תגית טרמינל/קובץ בדפדפן רגיל (בלי אפליקציית דסקטופ) — לא מציגים אותה גולמית; רומזים שצריך את אפליקציית הדסקטופ
         const _hadNativeTag = !_isDesktop() && (RE_RUN.test(fullText) || RE_READFILE.test(fullText) || RE_WRITEFILE.test(fullText));
         RE_RUN.lastIndex = 0; RE_READFILE.lastIndex = 0; RE_WRITEFILE.lastIndex = 0;
-        let cleanText = fullText.replace(RE_SEARCH,'').replace(RE_BROWSE,'').replace(RE_MAPS,'').replace(RE_IMAGE,'').replace(RE_REMEMBER,'').replace(RE_RUN,'').replace(RE_READFILE,'').replace(RE_WRITEFILE,'').trim();
+        let cleanText = fullText.replace(RE_SEARCH,'').replace(RE_BROWSE,'').replace(RE_MAPS,'').replace(RE_IMAGE,'').replace(RE_REMEMBER,'').replace(RE_RUN,'').replace(RE_READFILE,'').replace(RE_WRITEFILE,'').replace(RE_NOTE,'').replace(RE_REMIND,'').replace(RE_CONTACT,'').replace(RE_READMAIL,'').replace(RE_READCAL,'').trim();
         if (_hadNativeTag && !cleanText) cleanText = '⚙️ הפעולה הזו (טרמינל/קבצים) עובדת רק ב**אפליקציית הדסקטופ** של BIRGSOL — פתח אותה משם. בדפדפן הרגיל אני יכול לענות, לחפש, ליצור ולערוך תמונות.';
         // רשת ביטחון: אם התשובה בעברית ומודל-גיבוי הדליף שפה זרה/ניקוד — מנקים ניקוד, ערבית ו-CJK (סינית/יפנית)
         if (!['zh','ja','ko'].includes((typeof _resolveLang === 'function') ? _resolveLang() : 'he')) {
