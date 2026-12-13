@@ -8432,7 +8432,7 @@ function renderEmailCard(cw, mail, autoSend) {
 function _isAssistantReq(q) {
     if (!q || q.length > 220) return false;
     if (_isWhatsAppReq(q) || _isCalendarReq(q) || _isEmailReq(q)) return false;
-    return /מזג.{0,4}או[וי]|מה.{0,4}מזג|כמה מעלות|\bweather\b|המר(ה|י)?\s|כמה (זה |שווה )?(דולר|יורו|אירו|שקל)|שער ה?(דולר|יורו|אירו|שקל)|ביטקוין|\bbitcoin\b|את.?ריום|\bethereum\b|קריפטו|חדשות|כותרות|תתרגם|תרגם לי|איך אומרים|\btranslate\b|תוסיף (לי )?פתק|רשום (לי )?פתק|פתק חדש|תזכיר לי|תזכורת|שמור (לי )?(איש קשר|מספר של|טלפון של)|מרחק בין|כמה זמן נסיעה|איך מגיעים מ/i.test(q);
+    return /מזג.{0,4}או[וי]|מה.{0,4}מזג|כמה מעלות|\bweather\b|המר(ה|י)?\s|כמה (זה |שווה )?(דולר|יורו|אירו|שקל)|שער ה?(דולר|יורו|אירו|שקל)|ביטקוין|\bbitcoin\b|את.?ריום|\bethereum\b|קריפטו|תתרגם|תרגם לי|איך אומרים|\btranslate\b|תוסיף (לי )?פתק|רשום (לי )?פתק|פתק חדש|תזכיר לי|תזכורת|שמור (לי )?(איש קשר|מספר של|טלפון של)|מרחק בין|כמה זמן נסיעה|איך מגיעים מ/i.test(q);
 }
 async function _handleAssistant(q) {
     // סיווג קודם — בלי לגעת ב-UI; רק אם זוהה כלי, משתלטים.
@@ -8443,6 +8443,7 @@ async function _handleAssistant(q) {
         if (r.ok) { const j = await r.json(); o = JSON.parse(j?.choices?.[0]?.message?.content || '{}'); }
     } catch (e) {}
     const t = o && o.tool;
+    if (t === 'news') return false; // 📰 חדשות → עוברות למודל-הטקסט (הוא מחליט לחפש ומסכם עם תקציב מלא) ולא לפיצ'ר-החדשות הנפרד (שהציג טקסט גולמי/קטוע)
     if (!t || t === 'none') return false; // לא זוהה כלי — הצ'אט הרגיל ימשיך
     addMsg('user', q);
     busy = true; updateBtn();
