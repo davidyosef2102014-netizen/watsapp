@@ -3,153 +3,302 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LULI AI 🤖 | נוצר על ידי BIRGSOL AI</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<title>משחק אימון – מיקום נקודות, ערך מוחלט וזוויות</title>
 <style>
-:root{--bg:#0b0b1a;--panel:rgba(255,255,255,.06);--border:rgba(255,255,255,.12);--text:#ececf5;--muted:#9a9ab8;--accent1:#8b5cf6;--accent2:#ec4899;--accent3:#06b6d4}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{font-family:'Heebo','Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
-.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.45;z-index:0;animation:float 18s ease-in-out infinite}
-.b1{width:480px;height:480px;background:var(--accent1);top:-140px;right:-120px}
-.b2{width:420px;height:420px;background:var(--accent2);bottom:-160px;left:-100px;animation-delay:-6s}
-.b3{width:320px;height:320px;background:var(--accent3);top:40%;left:40%;animation-delay:-12s;opacity:.25}
-@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.08)}66%{transform:translate(-30px,25px) scale(.95)}}
-.app{position:relative;z-index:1;height:100vh;max-width:900px;margin:0 auto;display:flex;flex-direction:column;padding:16px}
-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--panel);border:1px solid var(--border);border-radius:20px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 8px 32px rgba(0,0,0,.35)}
-.brand{display:flex;align-items:center;gap:12px}
-.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:grid;place-items:center;font-size:24px;box-shadow:0 0 24px rgba(139,92,246,.6);position:relative}
-.logo::after{content:'';position:absolute;bottom:-2px;left:-2px;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid var(--bg)}
-.brand h1{font-size:1.35rem;font-weight:800;background:linear-gradient(90deg,#fff,#c4b5fd,#f9a8d4);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.5px}
-.brand small{color:var(--muted);font-size:.8rem;display:block}
-.actions{display:flex;gap:8px}
-.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--text);font-size:1.05rem;cursor:pointer;transition:.2s}
-.icon-btn:hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
-.settings{display:none;margin-top:10px;padding:14px 18px;background:var(--panel);border:1px solid var(--border);border-radius:18px;backdrop-filter:blur(20px);gap:10px;flex-wrap:wrap;align-items:center}
-.settings.show{display:flex;animation:pop .25s}
-.settings input{flex:1;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(0,0,0,.3);color:var(--text);direction:ltr;outline:none}
-.settings input:focus{border-color:var(--accent1)}
-.btn{padding:11px 18px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;font-weight:700;cursor:pointer;font-family:inherit}
-.settings small{width:100%;color:var(--muted)}
-#chat{flex:1;overflow-y:auto;padding:22px 6px;display:flex;flex-direction:column;gap:18px;scroll-behavior:smooth}
-#chat::-webkit-scrollbar{width:6px}
-#chat::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:6px}
-.welcome{margin:auto;text-align:center;max-width:620px;animation:pop .5s}
-.welcome .big{width:92px;height:92px;margin:0 auto 18px;border-radius:28px;background:linear-gradient(135deg,var(--accent1),var(--accent2),var(--accent3));display:grid;place-items:center;font-size:48px;box-shadow:0 0 60px rgba(236,72,153,.5);animation:glow 3s ease-in-out infinite}
-@keyframes glow{0%,100%{box-shadow:0 0 40px rgba(139,92,246,.5)}50%{box-shadow:0 0 70px rgba(236,72,153,.7)}}
-.welcome h2{font-size:2rem;font-weight:800;margin-bottom:8px}
-.welcome h2 span{background:linear-gradient(90deg,var(--accent1),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.welcome p{color:var(--muted);margin-bottom:26px}
-.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.chip{padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--border);color:var(--text);cursor:pointer;text-align:right;font-family:inherit;font-size:.95rem;transition:.25s;backdrop-filter:blur(10px)}
-.chip:hover{border-color:var(--accent1);transform:translateY(-3px);background:rgba(139,92,246,.15)}
-.chip b{display:block;font-size:1.3rem;margin-bottom:4px}
-.row{display:flex;gap:12px;align-items:flex-start;animation:pop .3s}
-.row.user{flex-direction:row-reverse}
-@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.av{flex:0 0 38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px}
-.row.bot .av{background:linear-gradient(135deg,var(--accent1),var(--accent2))}
-.row.user .av{background:linear-gradient(135deg,#0ea5e9,var(--accent3))}
-.bubble{max-width:78%;padding:13px 17px;border-radius:18px;line-height:1.7;word-wrap:break-word;position:relative;font-size:.98rem}
-.row.bot .bubble{background:var(--panel);border:1px solid var(--border);border-top-right-radius:6px;backdrop-filter:blur(14px)}
-.row.user .bubble{background:linear-gradient(135deg,var(--accent1),#6d28d9);border-top-left-radius:6px;box-shadow:0 6px 20px rgba(139,92,246,.35);white-space:pre-wrap}
-.row.err .bubble{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fecaca}
-.bubble pre{background:#05050f;border:1px solid var(--border);border-radius:12px;padding:12px;margin:8px 0;overflow-x:auto;direction:ltr;text-align:left}
-.bubble code{font-family:Consolas,monospace;font-size:.88rem;color:#a5f3fc}
-.bubble p code{background:rgba(255,255,255,.1);padding:1px 6px;border-radius:6px}
-.bubble strong{color:#f0abfc}
-.copy{position:absolute;bottom:-26px;left:4px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.78rem;opacity:0;transition:.2s;font-family:inherit}
-.row.bot:hover .copy{opacity:1}
-.dots{display:flex;gap:5px;padding:4px 2px}
-.dots i{width:8px;height:8px;border-radius:50%;background:#c4b5fd;animation:bounce 1.2s infinite}
-.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
-@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-7px);opacity:1}}
-.composer{display:flex;gap:10px;align-items:flex-end;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:22px;backdrop-filter:blur(20px);box-shadow:0 8px 32px rgba(0,0,0,.4);transition:.2s}
-.composer:focus-within{border-color:var(--accent1);box-shadow:0 0 0 3px rgba(139,92,246,.25),0 8px 32px rgba(0,0,0,.4)}
-textarea{flex:1;resize:none;max-height:160px;min-height:44px;padding:11px 12px;border:none;background:transparent;color:var(--text);font-family:inherit;font-size:1rem;outline:none;line-height:1.5}
-textarea::placeholder{color:var(--muted)}
-.send{width:46px;height:46px;border:none;border-radius:15px;background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;font-size:1.2rem;cursor:pointer;transition:.2s;flex:0 0 46px}
-.send:hover{transform:scale(1.07)}
-.send:disabled{opacity:.4;transform:none;cursor:default}
-footer{text-align:center;padding:10px 0 2px;font-size:.85rem;color:var(--muted)}
-footer b{background:linear-gradient(90deg,var(--accent1),var(--accent2),var(--accent3));-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
-.mic{width:46px;height:46px;border:1px solid var(--border);border-radius:15px;background:rgba(255,255,255,.06);color:var(--text);font-size:1.15rem;cursor:pointer;transition:.2s;flex:0 0 46px}
-.mic:hover{background:rgba(255,255,255,.14)}
-.mic.rec{background:linear-gradient(135deg,#ef4444,#f97316);border-color:transparent;animation:pulse 1.2s infinite}
-.mic.off{opacity:.45}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}70%{box-shadow:0 0 0 14px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
-.hist{display:none;margin-top:10px;padding:12px;background:var(--panel);border:1px solid var(--border);border-radius:18px;backdrop-filter:blur(20px);max-height:45vh;overflow-y:auto;flex-direction:column;gap:6px}
-.hist.show{display:flex;animation:pop .25s}
-.hist h3{font-size:.95rem;color:var(--muted);padding:2px 6px 6px;font-weight:500}
-.h-item{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:.2s}
-.h-item:hover{background:rgba(255,255,255,.08)}
-.h-item.active{border-color:var(--accent1);background:rgba(139,92,246,.15)}
-.h-txt{flex:1;min-width:0;display:flex;flex-direction:column}
-.h-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.h-txt small{color:var(--muted);font-size:.75rem}
-.h-del{background:none;border:none;cursor:pointer;opacity:.5;font-size:.95rem}.h-del:hover{opacity:1}
-.h-empty{color:var(--muted);text-align:center;padding:14px}
-@media(max-width:600px){.app{padding:8px}.chips{grid-template-columns:1fr}.bubble{max-width:86%}.welcome h2{font-size:1.5rem}.brand small{display:none}}
+body{font-family:'Segoe UI',Arial,sans-serif;background:linear-gradient(135deg,#1e3c72,#2a5298 50%,#6a3093);min-height:100vh;color:#222;display:flex;justify-content:center;padding:16px}
+.wrap{width:100%;max-width:760px}
+h1{color:#fff;text-align:center;font-size:1.9rem;margin-bottom:6px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.sub{color:#dfe7ff;text-align:center;margin-bottom:14px}
+.bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+.pill{background:rgba(255,255,255,.15);color:#fff;border-radius:30px;padding:8px 16px;font-weight:bold;font-size:1rem;backdrop-filter:blur(4px)}
+.card{background:#fff;border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mbtn{border:none;border-radius:16px;padding:22px 12px;font-size:1.15rem;font-weight:bold;color:#fff;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.mbtn:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.mbtn small{display:block;font-weight:normal;font-size:.85rem;margin-top:6px;opacity:.9}
+.m1{background:linear-gradient(135deg,#11998e,#38ef7d)}
+.m2{background:linear-gradient(135deg,#f7971e,#ffd200)}
+.m3{background:linear-gradient(135deg,#ee0979,#ff6a00)}
+.m4{background:linear-gradient(135deg,#8e2de2,#4a00e0)}
+.levels{display:flex;gap:8px;justify-content:center;margin:16px 0 4px;flex-wrap:wrap}
+.lv{border:2px solid #4a00e0;background:#fff;color:#4a00e0;border-radius:12px;padding:8px 16px;font-weight:bold;cursor:pointer}
+.lv.on{background:#4a00e0;color:#fff}
+.hidden{display:none!important}
+.topic{font-size:.9rem;color:#6a3093;font-weight:bold;margin-bottom:6px}
+.q{font-size:1.35rem;font-weight:bold;margin-bottom:14px;line-height:1.6}
+.ltr{direction:ltr;unicode-bidi:embed;display:inline-block}
+canvas{display:block;margin:0 auto 14px;background:#fbfcff;border:2px solid #dde3f0;border-radius:12px;max-width:100%;touch-action:none}
+canvas.clickable{cursor:crosshair}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.ans{border:2px solid #cfd8ea;background:#f5f8ff;border-radius:12px;padding:14px;font-size:1.2rem;font-weight:bold;cursor:pointer;transition:background .15s}
+.ans:hover{background:#e6edff}
+.ans.good{background:#c8f7d4;border-color:#27ae60}
+.ans.bad{background:#ffd3d3;border-color:#e74c3c}
+.inrow{display:flex;gap:10px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}
+.inrow input{font-size:1.3rem;padding:10px;width:150px;text-align:center;border:2px solid #cfd8ea;border-radius:12px;direction:ltr}
+.btn{border:none;border-radius:12px;padding:12px 22px;font-size:1.1rem;font-weight:bold;cursor:pointer;color:#fff;background:#4a00e0}
+.btn.alt{background:#7f8c8d}
+.btn.go{background:#27ae60}
+.fb{min-height:30px;font-size:1.15rem;font-weight:bold;text-align:center;margin:8px 0;line-height:1.6}
+.fb.good{color:#1e8449}
+.fb.bad{color:#c0392b}
+.explain{background:#fff8e1;border-right:5px solid #f39c12;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:1rem;line-height:1.7}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px;flex-wrap:wrap}
+.prog{height:10px;background:#e3e8f3;border-radius:10px;overflow:hidden;margin-bottom:14px}
+.prog div{height:100%;background:linear-gradient(90deg,#38ef7d,#11998e);width:0;transition:width .3s}
+.end{text-align:center}
+.end .big{font-size:3rem;margin:10px 0}
+.end p{font-size:1.2rem;margin:6px 0}
+.tips{margin-top:16px;background:#f3f0ff;border-radius:14px;padding:14px;line-height:1.8;font-size:.98rem}
+.tips h3{color:#4a00e0;margin-bottom:6px}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+.pop{animation:pop .35s}
+@media(max-width:520px){.menu,.answers{grid-template-columns:1fr}h1{font-size:1.5rem}}
 </style>
 </head>
 <body>
-<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
-<div class="app">
-<header>
-<div class="brand"><div class="logo">🤖</div><div><h1>LULI AI</h1><small>העוזר החכם שלך · מופעל ע״י BIRGSOL</small></div></div>
-<div class="actions"><button class="icon-btn" id="histBtn" title="שיחות שמורות">📂</button><button class="icon-btn" id="clearBtn" title="שיחה חדשה">🧹</button><button class="icon-btn" id="gearBtn" title="הגדרות">⚙️</button></div>
-</header>
-<div class="settings" id="settings"><input id="keyInput" type="password" placeholder="מפתח API (אופציונלי)"><button class="btn" id="saveKey">שמור</button><small>ריק = שימוש במפתח המובנה</small></div>
-<div class="hist" id="histPanel"><h3>💾 השיחות השמורות שלך</h3><div id="histList"></div></div>
-<div id="chat">
-<div class="welcome" id="welcome"><div class="big">✨</div><h2>שלום, אני <span>LULI AI</span></h2><p>שאל אותי כל דבר: כתיבה, קוד, רעיונות, תרגום ועוד</p>
-<div class="chips">
-<div class="chip" data-q="תן לי 5 רעיונות לעסק קטן מהבית"><b>💡 רעיונות</b>רעיונות לעסק קטן מהבית</div>
-<div class="chip" data-q="כתוב לי פונקציה בפייתון שבודקת אם מספר הוא ראשוני"><b>💻 קוד</b>פונקציה בפייתון למספר ראשוני</div>
-<div class="chip" data-q="כתוב לי ברכת יום הולדת מרגשת לחבר טוב"><b>✍️ כתיבה</b>ברכת יום הולדת מרגשת</div>
-<div class="chip" data-q="תרגם לאנגלית: אני אוהב ללמוד דברים חדשים כל יום"><b>🌍 תרגום</b>תרגום משפט לאנגלית</div>
-</div></div>
-</div>
-<div class="composer"><textarea id="input" rows="1" placeholder="כתוב הודעה ל-LULI AI..."></textarea><button class="mic" id="micBtn" title="הקלטה קולית">🎤</button><button class="send" id="sendBtn" title="שלח">➤</button></div>
-<footer>✨ נוצר על ידי <b>BIRGSOL AI</b> ✨</footer>
+<div class="wrap">
+  <h1>🎯 משחק אימון במתמטיקה</h1>
+  <div class="sub">מיקום נקודות במערכת צירים • ערך מוחלט • זוויות</div>
+  <div class="bar">
+    <div class="pill">⭐ ניקוד: <span id="score">0</span></div>
+    <div class="pill">🔥 רצף: <span id="streak">0</span></div>
+    <div class="pill">🏆 שיא: <span id="best">0</span></div>
+    <div class="pill">❓ <span id="qnum">0</span>/<span id="qtot">10</span></div>
+  </div>
+
+  <!-- תפריט -->
+  <div class="card" id="menu">
+    <div class="menu">
+      <button class="mbtn m1" onclick="startGame('coord')">📍 מיקום נקודות<small>מערכת צירים, רביעים, קריאת נקודות</small></button>
+      <button class="mbtn m2" onclick="startGame('abs')">| | ערך מוחלט<small>חישוב, השוואה, מרחק מאפס, משוואות</small></button>
+      <button class="mbtn m3" onclick="startGame('angle')">📐 זוויות<small>סוגים, צמודות, קודקודיות, משולש</small></button>
+      <button class="mbtn m4" onclick="startGame('mix')">🎲 מיקס הכל<small>שאלות מכל הנושאים יחד</small></button>
+    </div>
+    <div class="levels">
+      <button class="lv on" data-lv="1" onclick="setLevel(1)">🟢 קל</button>
+      <button class="lv" data-lv="2" onclick="setLevel(2)">🟡 בינוני</button>
+      <button class="lv" data-lv="3" onclick="setLevel(3)">🔴 קשה</button>
+    </div>
+    <div class="tips">
+      <h3>📚 תזכורת קצרה</h3>
+      <b>נקודה (x,y):</b> x = כמה ימינה/שמאלה, y = כמה למעלה/למטה. רביע I (+,+), II (−,+), III (−,−), IV (+,−).<br>
+      <b>ערך מוחלט |a|:</b> המרחק של המספר מאפס – תמיד חיובי או אפס. |−7| = 7, |7| = 7.<br>
+      <b>זוויות:</b> חדה &lt; 90°, ישרה = 90°, קהה בין 90° ל-180°, שטוחה = 180°. צמודות = 180°, קודקודיות שוות, משלימות ל-90° = 90°, סכום זוויות במשולש = 180°.
+    </div>
+  </div>
+
+  <!-- משחק -->
+  <div class="card hidden" id="game">
+    <div class="prog"><div id="progbar"></div></div>
+    <div class="topic" id="topic"></div>
+    <div class="q" id="question"></div>
+    <canvas id="cv" width="440" height="440"></canvas>
+    <div class="answers" id="answers"></div>
+    <div class="inrow hidden" id="inrow">
+      <input id="inp" type="text" inputmode="decimal" placeholder="תשובה">
+      <button class="btn go" id="checkBtn" onclick="checkInput()">בדוק ✔</button>
+    </div>
+    <div class="fb" id="fb"></div>
+    <div class="explain hidden" id="explain"></div>
+    <div class="foot">
+      <button class="btn alt" onclick="backMenu()">🏠 לתפריט</button>
+      <button class="btn hidden" id="nextBtn" onclick="nextQ()">לשאלה הבאה ⬅</button>
+    </div>
+  </div>
+
+  <!-- סיום -->
+  <div class="card hidden end" id="endc">
+    <div class="big" id="endEmoji">🏆</div>
+    <h2 id="endTitle">כל הכבוד!</h2>
+    <p id="endScore"></p>
+    <p id="endMsg"></p>
+    <div class="foot" style="justify-content:center">
+      <button class="btn go" onclick="startGame(mode)">🔁 שחק שוב</button>
+      <button class="btn alt" onclick="backMenu()">🏠 לתפריט</button>
+    </div>
+  </div>
 </div>
 <script>
-const API='https://birgsol-gh.davidyosef2102014.workers.dev/v1/chat/completions',MODEL='birgsol-3.5-pro',DEF='bgs_live_5e25074e621c081430ee2fcb8fd7b4f2f127e0f0fb77dccf';
+let mode='mix',level=1,score=0,streak=0,qi=0,TOTAL=10,cur=null,answered=false,correctCount=0;
+let best=+(localStorage.getItem('mtg_best')||0);
 const $=id=>document.getElementById(id);
-const chat=$('chat'),input=$('input'),sendBtn=$('sendBtn');
-let history=[{role:'system',content:'You are LULI AI, a helpful and friendly assistant created by BIRGSOL AI. Always reply in the same language the user writes in.'}];
-function getKey(){return localStorage.getItem('luli_key')||DEF}
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function md(t){return t.split('```').map((p,i)=>{if(i%2){p=p.replace(/^\w*\n/,'');return '<pre><code>'+esc(p)+'</code></pre>'}return esc(p).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')}).join('')}
-function add(role,html){const w=$('welcome');if(w)w.remove();const r=document.createElement('div');r.className='row '+role;r.innerHTML='<div class="av">'+(role==='user'?'🙂':'🤖')+'</div><div class="bubble">'+html+'</div>';if(role==='bot'){const c=document.createElement('button');c.className='copy';c.title='העתק';c.textContent='📋';c.onclick=()=>{navigator.clipboard.writeText(r.querySelector('.bubble').innerText);c.textContent='✅';setTimeout(()=>c.textContent='📋',1200)};r.appendChild(c)}chat.appendChild(r);chat.scrollTop=chat.scrollHeight;return r}
-function autoH(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,160)+'px'}
-async function send(q){if(recOn&&recog)recog.stop();q=(q||input.value).trim();if(!q||sendBtn.disabled)return;input.value='';autoH();add('user',esc(q).replace(/\n/g,'<br>'));history.push({role:'user',content:q});const t=add('bot','<div class="dots"><i></i><i></i><i></i></div>');sendBtn.disabled=true;try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+getKey()},body:JSON.stringify({model:MODEL,messages:history})});const d=await r.json();if(!r.ok)throw new Error((d.error&&(d.error.message||d.error))||('HTTP '+r.status));const a=d.choices[0].message.content;history.push({role:'assistant',content:a});saveConv();t.querySelector('.bubble').innerHTML=md(a)}catch(e){t.className='row err';t.querySelector('.bubble').textContent='⚠️ שגיאה: '+e.message;history.pop()}sendBtn.disabled=false;chat.scrollTop=chat.scrollHeight;input.focus()}
-input.addEventListener('input',autoH);
-input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-sendBtn.onclick=()=>send();
-chat.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)send(c.dataset.q)});
-$('gearBtn').onclick=()=>$('settings').classList.toggle('show');
-$('saveKey').onclick=()=>{const v=$('keyInput').value.trim();if(v)localStorage.setItem('luli_key',v);else localStorage.removeItem('luli_key');$('settings').classList.remove('show')};
-$('clearBtn').onclick=()=>newChat();
-$('histBtn').onclick=()=>{renderList();$('histPanel').classList.toggle('show')};
-const SYS=history[0];
-const welcomeHTML=chat.innerHTML;
-let curId=null;
-function loadConvs(){try{return JSON.parse(localStorage.getItem('luli_convs')||'[]')}catch(e){return[]}}
-function storeConvs(a){localStorage.setItem('luli_convs',JSON.stringify(a))}
-function saveConv(){const msgs=history.slice(1);if(!msgs.length)return;let a=loadConvs();if(!curId)curId=Date.now().toString(36);const first=msgs.find(m=>m.role==='user');const c={id:curId,title:(first?first.content:'שיחה').slice(0,40),ts:Date.now(),messages:msgs};a=a.filter(x=>x.id!==curId);a.unshift(c);storeConvs(a.slice(0,50));localStorage.setItem('luli_cur',curId);renderList()}
-function newChat(){if(recOn&&recog)recog.stop();history=[SYS];curId=null;localStorage.removeItem('luli_cur');chat.innerHTML=welcomeHTML;$('histPanel').classList.remove('show');renderList();input.focus()}
-function openConv(id){const c=loadConvs().find(x=>x.id===id);if(!c)return;history=[SYS,...c.messages];curId=id;localStorage.setItem('luli_cur',id);chat.innerHTML='';c.messages.forEach(m=>add(m.role==='user'?'user':'bot',m.role==='user'?esc(m.content).replace(/\n/g,'<br>'):md(m.content)));$('histPanel').classList.remove('show');renderList()}
-function delConv(id){storeConvs(loadConvs().filter(x=>x.id!==id));if(id===curId)newChat();else renderList()}
-function renderList(){const a=loadConvs(),L=$('histList');if(!a.length){L.innerHTML='<div class="h-empty">אין עדיין שיחות שמורות 💬</div>';return}L.innerHTML='';a.forEach(c=>{const d=document.createElement('div');d.className='h-item'+(c.id===curId?' active':'');const w=document.createElement('div');w.className='h-txt';const t=document.createElement('span');t.className='h-title';t.textContent=c.title;const s=document.createElement('small');s.textContent=new Date(c.ts).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});w.append(t,s);const x=document.createElement('button');x.className='h-del';x.title='מחק';x.textContent='🗑️';x.onclick=e=>{e.stopPropagation();if(confirm('למחוק את השיחה?'))delConv(c.id)};d.append(w,x);d.onclick=()=>openConv(c.id);L.appendChild(d)})}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const micBtn=$('micBtn');
-let recog=null,recOn=false,baseTxt='';
-if(SR){recog=new SR();recog.lang='he-IL';recog.interimResults=true;recog.continuous=true;recog.onresult=e=>{let txt='';for(let k=0;k<e.results.length;k++)txt+=e.results[k][0].transcript;input.value=(baseTxt?baseTxt+' ':'')+txt;autoH()};recog.onend=()=>{recOn=false;micBtn.classList.remove('rec');micBtn.title='הקלטה קולית'};recog.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')alert('צריך לאשר גישה למיקרופון כדי להקליט 🎤')}}else{micBtn.classList.add('off');micBtn.title='הקלטה קולית לא נתמכת בדפדפן הזה (נסה Chrome או Edge)'}
-micBtn.onclick=()=>{if(!recog){alert('הקלטה קולית לא נתמכת בדפדפן הזה — נסה Chrome או Edge 🎤');return}if(recOn){recog.stop();return}baseTxt=input.value.trim();try{recog.start();recOn=true;micBtn.classList.add('rec');micBtn.title='לחץ לעצירת ההקלטה'}catch(err){}};
-const lastId=localStorage.getItem('luli_cur');if(lastId)openConv(lastId);else renderList();
-input.focus();
+$('best').textContent=best;$('qtot').textContent=TOTAL;
+const cv=$('cv'),ctx=cv.getContext('2d');
+function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function rndNZ(a,b){let v;do{v=rnd(a,b)}while(v===0);return v}
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pt(x,y){return '<span class="ltr">('+x+', '+y+')</span>'}
+function L(s){return '<span class="ltr">'+s+'</span>'}
+function setLevel(l){level=l;document.querySelectorAll('.lv').forEach(b=>b.classList.toggle('on',+b.dataset.lv===l))}
+function range(){return level===1?5:level===2?8:10}
+// ---------- ציור מערכת צירים ----------
+let G={R:5,cx:220,cy:220,s:40};
+function drawGrid(R){
+  G.R=R;G.s=Math.floor(400/(2*R));G.cx=220;G.cy=220;
+  ctx.clearRect(0,0,440,440);ctx.fillStyle='#fbfcff';ctx.fillRect(0,0,440,440);
+  ctx.lineWidth=1;ctx.strokeStyle='#e3e8f3';
+  for(let i=-R;i<=R;i++){
+    ctx.beginPath();ctx.moveTo(G.cx+i*G.s,G.cy-R*G.s);ctx.lineTo(G.cx+i*G.s,G.cy+R*G.s);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(G.cx-R*G.s,G.cy+i*G.s);ctx.lineTo(G.cx+R*G.s,G.cy+i*G.s);ctx.stroke();
+  }
+  ctx.strokeStyle='#34495e';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(G.cx-R*G.s-8,G.cy);ctx.lineTo(G.cx+R*G.s+8,G.cy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(G.cx,G.cy+R*G.s+8);ctx.lineTo(G.cx,G.cy-R*G.s-8);ctx.stroke();
+  ctx.fillStyle='#34495e';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('x',G.cx+R*G.s+14,G.cy-10);ctx.fillText('y',G.cx+12,G.cy-R*G.s-12);
+  ctx.font='11px Arial';
+  for(let i=-R;i<=R;i++){if(i===0)continue;
+    ctx.fillText(i,G.cx+i*G.s,G.cy+12);ctx.fillText(i,G.cx-12,G.cy-i*G.s);}
+  ctx.fillText('0',G.cx-9,G.cy+11);
+}
+function toPx(x,y){return [G.cx+x*G.s,G.cy-y*G.s]}
+function dot(x,y,color,label){
+  const [px,py]=toPx(x,y);ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+  if(label){ctx.fillStyle=color;ctx.font='bold 15px Arial';ctx.fillText(label,px+13,py-13);}
+}
+// ---------- ציור ישר מספרים ----------
+function drawNumberLine(R,marks){
+  ctx.clearRect(0,0,440,440);ctx.fillStyle='#fbfcff';ctx.fillRect(0,0,440,440);
+  const s=400/(2*R),cy=220;ctx.strokeStyle='#34495e';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(10,cy);ctx.lineTo(430,cy);ctx.stroke();
+  ctx.font='12px Arial';ctx.textAlign='center';ctx.fillStyle='#34495e';
+  for(let i=-R;i<=R;i++){const x=220+i*s;ctx.beginPath();ctx.moveTo(x,cy-6);ctx.lineTo(x,cy+6);ctx.stroke();ctx.fillText(i,x,cy+22);}
+  (marks||[]).forEach(m=>{const x=220+m.v*s;ctx.beginPath();ctx.arc(x,cy,7,0,Math.PI*2);ctx.fillStyle=m.c;ctx.fill();
+    ctx.font='bold 14px Arial';ctx.fillText(m.t,x,cy-20);
+    if(m.arc){ctx.strokeStyle=m.c;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(220,cy-40);ctx.lineTo(x,cy-40);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillText('מרחק '+Math.abs(m.v),(220+x)/2,cy-52);ctx.strokeStyle='#34495e';}
+  });
+}
+// ---------- ציור זווית ----------
+function drawAngle(deg,opts){
+  opts=opts||{};ctx.clearRect(0,0,440,440);ctx.fillStyle='#fbfcff';ctx.fillRect(0,0,440,440);
+  const ox=220,oy=opts.line?220:300,len=170;
+  ctx.strokeStyle='#2c3e50';ctx.lineWidth=3;ctx.lineCap='round';
+  if(opts.line){ctx.beginPath();ctx.moveTo(ox-len,oy);ctx.lineTo(ox+len,oy);ctx.stroke();}
+  else{ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+len,oy);ctx.stroke();}
+  const r=deg*Math.PI/180;
+  ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+len*Math.cos(r),oy-len*Math.sin(r));ctx.stroke();
+  ctx.strokeStyle='#e74c3c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ox,oy,40,-r,0);ctx.stroke();
+  ctx.fillStyle='#e74c3c';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+  const lab=opts.label!==undefined?opts.label:deg+'°';
+  ctx.fillText(lab,ox+62*Math.cos(r/2),oy-62*Math.sin(r/2));
+  if(opts.line){ctx.strokeStyle='#2980b9';ctx.beginPath();ctx.arc(ox,oy,30,-Math.PI,-r);ctx.stroke();
+    ctx.fillStyle='#2980b9';const m=(Math.PI+r)/2;ctx.fillText(opts.label2||'?',ox+75*Math.cos(m),oy-75*Math.sin(m));}
+  if(deg===90&&!opts.line){ctx.strokeStyle='#e74c3c';ctx.strokeRect(ox,oy-18,18,18);}
+  ctx.fillStyle='#2c3e50';ctx.beginPath();ctx.arc(ox,oy,5,0,Math.PI*2);ctx.fill();
+}
+// ---------- מחוללי שאלות ----------
+const QUADS=['רביע I','רביע II','רביע III','רביע IV'];
+function quadOf(x,y){if(x===0||y===0)return 'על אחד הצירים';return x>0?(y>0?QUADS[0]:QUADS[3]):(y>0?QUADS[1]:QUADS[2])}
+function P(x,y){return '('+x+', '+y+')'}
+function mkMC(correct,wrongs){const c=String(correct);const w=[...new Set(wrongs.map(String))].filter(v=>v!==c).slice(0,3);return {type:'mc',options:shuffle([c,...w]),answer:c}}
+function mkIn(ans){return {type:'input',answer:ans}}
+function genCoord(){
+  const R=range(),t=rnd(1,5);
+  if(t===1){const x=rndNZ(-R,R),y=rndNZ(-R,R),c=quadOf(x,y);
+    return Object.assign(mkMC(c,QUADS.concat(['על אחד הצירים'])),{topic:'📍 מיקום נקודות',q:'באיזה רביע נמצאת הנקודה A '+pt(x,y)+'?',draw:()=>{drawGrid(R);dot(x,y,'#e74c3c','A')},
+      explain:'x='+x+' ('+(x>0?'חיובי – ימינה':'שלילי – שמאלה')+'), y='+y+' ('+(y>0?'חיובי – למעלה':'שלילי – למטה')+'), לכן הנקודה ב'+c+'.'});}
+  if(t===2){const x=rndNZ(-R,R),y=rndNZ(-R,R);
+    return Object.assign(mkMC(P(x,y),[P(y,x),P(-x,y),P(x,-y),P(-x,-y)]),{topic:'📍 מיקום נקודות',q:'מהם השיעורים של הנקודה A המסומנת בגרף?',draw:()=>{drawGrid(R);dot(x,y,'#8e44ad','A')},
+      explain:'קודם זזים לאורך ציר x ('+x+') ואז לאורך ציר y ('+y+'). לכן A = '+L(P(x,y))+'. זכור: קודם x ואחר כך y!'});}
+  if(t===3){const x=rndNZ(-R,R),y=rndNZ(-R,R),ax=pick(['x','y']),ans=ax==='x'?x:y;
+    return Object.assign(mkIn(ans),{topic:'📍 מיקום נקודות',q:'מהו שיעור ה-'+ax+' של הנקודה B המסומנת בגרף?',draw:()=>{drawGrid(R);dot(x,y,'#2980b9','B')},
+      explain:'B = '+L(P(x,y))+'. שיעור ה-'+ax+' הוא '+L(ans)+'.'});}
+  if(t===4){const x=rndNZ(-R,R),y=rndNZ(-R,R),ax=pick(['x','y']);const c=ax==='x'?P(x,-y):P(-x,y);
+    return Object.assign(mkMC(c,[P(-x,-y),ax==='x'?P(-x,y):P(x,-y),P(y,x),P(-y,-x)]),{topic:'📍 שיקוף נקודה',q:'משקפים את הנקודה A '+pt(x,y)+' בציר ה-'+ax+'. מהי הנקודה החדשה?',draw:()=>{drawGrid(R);dot(x,y,'#e74c3c','A')},
+      explain:'בשיקוף בציר ה-'+ax+' שיעור ה-'+ax+' נשאר, והשיעור השני מחליף סימן. לכן '+L(c)+'.'});}
+  const y=rnd(-R,R);let x1=rnd(-R,R),x2;do{x2=rnd(-R,R)}while(x2===x1);const d=Math.abs(x1-x2);
+  return Object.assign(mkIn(d),{topic:'📍 מרחק בין נקודות',q:'מה המרחק בין A '+pt(x1,y)+' לבין B '+pt(x2,y)+'?',draw:()=>{drawGrid(R);dot(x1,y,'#e74c3c','A');dot(x2,y,'#27ae60','B')},
+    explain:'לשתי הנקודות אותו y, לכן המרחק הוא '+L('|'+x1+' − ('+x2+')| = '+d)+'.'});
+}
+function genAbs(){
+  const R=range()*(level===3?3:level===2?2:1),t=rnd(1,5);
+  if(t===1){const a=rndNZ(-R,R);
+    return Object.assign(mkIn(Math.abs(a)),{topic:'| | ערך מוחלט',q:'חשב: '+L('|'+a+'| = ?'),draw:()=>drawNumberLine(Math.max(5,Math.abs(a)+1),[{v:a,c:'#e74c3c'}]),
+      explain:'ערך מוחלט הוא המרחק מאפס. '+L(a)+' נמצא במרחק '+Math.abs(a)+' מאפס, לכן '+L('|'+a+'| = '+Math.abs(a))+'.'});}
+  if(t===2){const a=rndNZ(-R,R),b=rndNZ(-R,R),op=pick(['+','−']);const ans=op==='+'?Math.abs(a)+Math.abs(b):Math.abs(a)-Math.abs(b);
+    return Object.assign(mkIn(ans),{topic:'| | ערך מוחלט',q:'חשב: '+L('|'+a+'| '+op+' |'+b+'| = ?'),draw:null,
+      explain:'קודם מחשבים כל ערך מוחלט: '+L('|'+a+'| = '+Math.abs(a))+', '+L('|'+b+'| = '+Math.abs(b))+'. ואז '+L(Math.abs(a)+' '+op+' '+Math.abs(b)+' = '+ans)+'.'});}
+  if(t===3){const a=rndNZ(-R,R);let b=pick([-a,rndNZ(-R,R)]);const A=Math.abs(a),B=Math.abs(b),c=A>B?'>':A<B?'<':'=';
+    return Object.assign(mkMC(c,['>','<','=']),{topic:'| | השוואה',q:'איזה סימן מתאים? '+L('|'+a+'|  ?  |'+b+'|'),draw:null,
+      explain:L('|'+a+'| = '+A)+' ו-'+L('|'+b+'| = '+B)+', לכן '+L('|'+a+'| '+c+' |'+b+'|')+'.'});}
+  if(t===4){const k=rnd(1,R),c='x = '+k+' או x = −'+k;
+    return Object.assign(mkMC(c,['x = '+k+' בלבד','x = −'+k+' בלבד','אין פתרון','x = '+(k*2)+' או x = −'+(k*2)]),{topic:'| | משוואה',q:'פתור: '+L('|x| = '+k),draw:()=>drawNumberLine(Math.max(5,k+1),[{v:k,c:'#27ae60'},{v:-k,c:'#27ae60'}]),
+      explain:'יש שני מספרים במרחק '+k+' מאפס: '+L(k)+' ו-'+L('−'+k)+'.'});}
+  const a=rnd(-R,R);let b;do{b=rnd(-R,R)}while(b===a);const d=Math.abs(a-b);
+  return Object.assign(mkIn(d),{topic:'| | מרחק על ישר המספרים',q:'מה המרחק בין '+L(a)+' לבין '+L(b)+' על ישר המספרים?',draw:()=>drawNumberLine(Math.max(5,Math.abs(a)+1,Math.abs(b)+1),[{v:a,c:'#e74c3c'},{v:b,c:'#2980b9'}]),
+    explain:'המרחק הוא '+L('|'+a+' − ('+b+')| = '+d)+'.'});
+}
+function angType(d){return d<90?'זווית חדה':d===90?'זווית ישרה':d<180?'זווית קהה':'זווית שטוחה'}
+function genAngle(){
+  const t=rnd(1,5),step=level===1?10:5;
+  if(t===1){const d=pick([rnd(2,8)*step,90,rnd(10,17)*10,rnd(19,34)*5].map(v=>Math.min(v,175)));const c=angType(d);
+    return Object.assign(mkMC(c,['זווית חדה','זווית ישרה','זווית קהה','זווית שטוחה']),{topic:'📐 סוגי זוויות',q:'מה סוג הזווית בשרטוט?',draw:()=>drawAngle(d),
+      explain:'הזווית היא '+d+'°. חדה < 90°, ישרה = 90°, קהה בין 90° ל-180°. לכן זו '+c+'.'});}
+  if(t===2){const d=rnd(3,15)*step;
+    return Object.assign(mkIn(180-d),{topic:'📐 זוויות צמודות',q:'שתי הזוויות בשרטוט צמודות. אחת היא '+d+'°. כמה מעלות הזווית השנייה (?)',draw:()=>drawAngle(d,{line:true,label2:'?'}),
+      explain:'סכום זוויות צמודות הוא 180°. '+L('180 − '+d+' = '+(180-d))+'°.'});}
+  if(t===3){const d=rnd(3,15)*step;
+    return Object.assign(mkIn(d),{topic:'📐 זוויות קודקודיות',q:'שני ישרים נחתכים. אחת הזוויות היא '+d+'°. כמה מעלות הזווית הקודקודית שלה?',draw:null,
+      explain:'זוויות קודקודיות שוות זו לזו, לכן גם היא '+d+'°.'});}
+  if(t===4){const d=rnd(1,8)*step;
+    return Object.assign(mkIn(90-d),{topic:'📐 זוויות משלימות ל-90°',q:'זווית ישרה מחולקת לשתי זוויות. אחת היא '+d+'°. כמה מעלות השנייה?',draw:null,
+      explain:'יחד הן 90°, לכן '+L('90 − '+d+' = '+(90-d))+'°.'});}
+  const a=rnd(3,10)*step,b=rnd(3,Math.floor((170-a)/step))*step;
+  return Object.assign(mkIn(180-a-b),{topic:'📐 זוויות במשולש',q:'במשולש שתי זוויות הן '+a+'° ו-'+b+'°. כמה מעלות הזווית השלישית?',draw:null,
+    explain:'סכום הזוויות במשולש הוא 180°. '+L('180 − '+a+' − '+b+' = '+(180-a-b))+'°.'});
+}
+// ---------- מנוע המשחק ----------
+function genQ(){const m=mode==='mix'?pick(['coord','abs','angle']):mode;return m==='coord'?genCoord():m==='abs'?genAbs():genAngle()}
+function show(id){['menu','game','endc'].forEach(k=>$(k).classList.toggle('hidden',k!==id))}
+function startGame(m){mode=m;score=0;streak=0;qi=0;correctCount=0;$('score').textContent=0;$('streak').textContent=0;show('game');nextQ()}
+function backMenu(){show('menu')}
+function norm(s){return String(s).replace(/\u2212/g,'-').replace(/\s+/g,'').replace(/°/g,'')}
+function nextQ(){
+  if(qi>=TOTAL){return endGame()}
+  qi++;answered=false;cur=genQ();
+  $('qnum').textContent=qi;$('progbar').style.width=((qi-1)/TOTAL*100)+'%';
+  $('topic').textContent=cur.topic;$('question').innerHTML=cur.q;
+  $('fb').textContent='';$('fb').style.color='';$('explain').classList.add('hidden');$('nextBtn').classList.add('hidden');
+  if(cur.draw){cv.style.display='block';cur.draw()}else{cv.style.display='none'}
+  const A=$('answers');A.innerHTML='';
+  if(cur.type==='mc'){$('inrow').classList.add('hidden');
+    cur.options.forEach(o=>{const b=document.createElement('button');b.className='ab';b.innerHTML='<span class="ltr">'+o+'</span>';b.onclick=()=>answer(o,b);A.appendChild(b)});
+  }else{$('inrow').classList.remove('hidden');const i=$('inp');i.value='';i.disabled=false;$('checkBtn').disabled=false;setTimeout(()=>i.focus(),50)}
+}
+function answer(v,btn){
+  if(answered)return;answered=true;
+  const ok=norm(v)===norm(cur.answer);
+  if(cur.type==='mc'){document.querySelectorAll('#answers .ab').forEach(b=>{b.disabled=true;if(norm(b.textContent)===norm(cur.answer))b.classList.add('ab-ok')});if(!ok&&btn)btn.classList.add('ab-bad')}
+  else{$('inp').disabled=true;$('checkBtn').disabled=true}
+  if(ok){streak++;correctCount++;const pts=10*level+(streak>=3?5:0);score+=pts;
+    $('fb').textContent=pick(['מעולה! 🎉','נכון מאוד! ✅','אלוף! 🌟','בדיוק! 💪'])+' +'+pts+(streak>=3?' (בונוס רצף 🔥)':'');$('fb').style.color='#27ae60';}
+  else{streak=0;$('fb').innerHTML='לא נכון 😕 התשובה הנכונה: <span class="ltr">'+cur.answer+'</span>';$('fb').style.color='#e74c3c';}
+  $('score').textContent=score;$('streak').textContent=streak;
+  if(score>best){best=score;localStorage.setItem('mtg_best',best);$('best').textContent=best}
+  $('explain').innerHTML='💡 '+cur.explain;$('explain').classList.remove('hidden');
+  $('progbar').style.width=(qi/TOTAL*100)+'%';
+  const nb=$('nextBtn');nb.textContent=qi>=TOTAL?'לתוצאות 🏁':'לשאלה הבאה ⬅';nb.classList.remove('hidden');
+}
+function checkInput(){const v=$('inp').value.trim();if(!v||answered)return;answer(v,null)}
+$('inp').addEventListener('keydown',e=>{if(e.key==='Enter'){if(!answered)checkInput();else nextQ()}});
+function endGame(){
+  show('endc');const pct=Math.round(correctCount/TOTAL*100);
+  $('endEmoji').textContent=pct>=90?'🏆':pct>=70?'🥈':pct>=50?'👍':'📚';
+  $('endTitle').textContent=pct>=90?'מושלם! אתה אלוף!':pct>=70?'כל הכבוד!':pct>=50?'יפה מאוד!':'ממשיכים להתאמן!';
+  $('endScore').textContent='ענית נכון על '+correctCount+' מתוך '+TOTAL+' ('+pct+'%) • ניקוד: '+score;
+  $('endMsg').textContent=pct>=70?'נסה רמה קשה יותר כדי לשבור את השיא 🚀':'קרא שוב את ההסברים ונסה שוב – כל תרגול משפר 💪';
+}
 </script>
+<style>
+.ab{padding:14px 10px;font-size:18px;border:2px solid #dfe6f3;border-radius:12px;background:#fff;cursor:pointer;font-family:inherit;transition:.15s}
+.ab:hover:not(:disabled){border-color:#3498db;background:#f2f8ff}
+.ab-ok{background:#d4f5e0!important;border-color:#27ae60!important}
+.ab-bad{background:#fde0dd!important;border-color:#e74c3c!important}
+</style>
 </body>
 </html>
