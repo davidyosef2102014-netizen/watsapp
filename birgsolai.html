@@ -10906,17 +10906,19 @@ function _agThinkHTML(raw) {
     out += '<div style="display:flex;gap:6px;align-items:center;margin-top:9px;color:var(--muted,#8b909a);font-size:12px;opacity:.85"><span>' + _bulb + '</span><b style="font-weight:600">Thinking completed</b></div>';
     return out;
 }
-async function _agDecideClaude(model, sysText, userText, imageB64) {
+async function _agDecideClaude(model, sysText, userText, imageB64, effort) {
     try {
         // 👁️ אם יש צילום-מסך (סוכן-דפדפן) — שולחים אותו כתמונה כדי שהמוח יראה את הדף.
         const _content = imageB64
             ? [{ type: 'text', text: String(userText || '') }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageB64 } }]
             : String(userText || '');
+        // 💰 רמת-חשיבה: אם הועברה במפורש — לפיה (הסוכן שולח LOW לרוב, MEDIUM ל-2 מכל 5 צעדים/כשנתקע). אחרת ברירת-מחדל: Opus→medium, שאר→low.
+        const _eff = effort || ((model === 'claude-opus-5-5') ? 'medium' : 'low');
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: model || 'claude-sonnet-5-5',
-            max_tokens: 8000,   // מקום לחשיבה (medium ל-Opus) + פלט writefile/קוד בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
-            // ⚠️ בלי temperature (מודלי 5.5 דוחים אותו). קוד (Opus) → effort:medium לחשיבה עמוקה יותר ואיכות-קוד; שאר (Sonnet) → low (זול+מהיר).
-            thinking: { type: 'adaptive' }, output_config: { effort: (model === 'claude-opus-5-5') ? 'medium' : 'low' },
+            max_tokens: 8000,   // מקום לחשיבה + פלט writefile/קוד בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
+            // ⚠️ בלי temperature (מודלי 5.5 דוחים אותו). רמת-החשיבה נקבעת ב-_eff (קיצוץ-עלות: רוב הצעדים LOW).
+            thinking: { type: 'adaptive' }, output_config: { effort: _eff },
             system: [{ type: 'text', text: String(sysText || ''), cache_control: { type: 'ephemeral' } }],
             messages: [{ role: 'user', content: _content }]
         }, { signal: AbortSignal.timeout(60000) });
@@ -11204,10 +11206,12 @@ async function runNativeAgent(goal, opts) {
             //    Sonnet מחליף את Opus בצעדים הרגילים (חצי מחיר), ו-Opus שמור רק כשהסוכן באמת נתקע/לולאה. נפילה ל-GLM חינם אם Anthropic נכשל.
             let decision = null;
             if (_opusTaskOn) {
-                // 💰 חיסכון-עלות (בקשת דוד — Opus על כל צעד = ~$2.5 למשימה פשוטה!): צעדים רגילים → **Sonnet** (חזק ומספיק לרוב הקוד, ~רבע ממחיר Opus). Opus שמור **רק כשהסוכן באמת נתקע/בלולאה** — מימוש הסולם שתואר בהערה למעלה אך לא יושם.
-                let _m = (_agTaskModel === 'claude-opus-5-5' && _consecErr < 2 && _loopBreaks < 1) ? 'claude-sonnet-5-5' : _agTaskModel;
-                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-5'; else if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} } // 'auto' = הסולם לעיל; המנהל יכול לכפות
-                decision = await _agDecideClaude(_m, _sysF, user).catch(() => null);
+                // 💎 Opus נשאר המוח בסוכן (בקשת דוד). המנהל יכול לכפות סוננט בבורר.
+                let _m = _agTaskModel; // קוד → Opus · אחר → Sonnet (מהמסווג)
+                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-5'; else if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} }
+                // 💰 קיצוץ-עלות דרך *רמת-חשיבה* (לא החלפת מודל): ברירת-מחדל LOW; רק 2 מכל 5 צעדים → MEDIUM, וגם כשנתקע/בלולאה (קיצוני). חוסך את רוב עלות החשיבה של Opus בלי להוריד אותו.
+                const _agEffort = (_consecErr >= 2 || _loopBreaks >= 1 || (stepN % 5 === 1 || stepN % 5 === 2)) ? 'medium' : 'low';
+                decision = await _agDecideClaude(_m, _sysF, user, null, _agEffort).catch(() => null);
             }
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
             if (!decision || !decision.op) {
