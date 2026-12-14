@@ -9175,9 +9175,9 @@ async function _axionPipeline(messages, onChunk, signal) {
         let _freshSearch = false;
         // 💎 AXION: במסלול Haiku (שאלה שאינה קוד) החיפוש נעשה דרך כלי web_search המובנה של Claude (בקשת דוד) — אז מדלגים כאן על Exa.
         //    במסלול Sonnet (קוד) נשאר החיפוש הקיים (Exa) אם המחליט קובע שצריך.
-        // 🔎 מחליט פעם אחת אם באמת צריך מידע-חי (gpt-oss-20b מהיר). "הי"/שיחה/ידע כללי → לא מחפש כלל (לא מצרפים את כלי החיפוש ל-Claude → אין חיפוש-יתר).
-        const _needLive = await _needSearchDecide(question).catch(() => false);
         const _axWebTool = !_isCodeH; // Haiku: כלי web_search מצורף *תמיד* — Claude מחליט לבד מתי לחפש (הפרומפט מונע חיפוש-יתר; נבדק: היי/שיחה/ידע → לא מחפש, חדשות → מחפש). ככה הוא אף פעם לא נופל לסימן-טקסט [SEARCH] או להתנצלויות-יתר בהמשך-שיחה.
+        // 🔎 מחליט אם צריך מידע-חי — **רק במסלול-קוד (Sonnet)** שצריך Exa מראש. ל-Haiku הכלי המובנה תמיד מצורף, אז מיותר לקרוא למחליט (חוסך ~1ש' + מכסה על כל הודעה).
+        const _needLive = _isCodeH ? await _needSearchDecide(question).catch(() => false) : false;
         if (!_axWebTool && _needLive) { // מסלול קוד (Sonnet) שצריך מידע-חי → חיפוש Exa מראש
             sayThink();
             try { const sr = await webSearch(question); if (sr && !/^❌/.test(sr)) { grounding = sr; _freshSearch = true; _lastSearchCtx = String(sr).slice(0, 4500); _lastSearchTs = Date.now(); } } catch (e) {}
