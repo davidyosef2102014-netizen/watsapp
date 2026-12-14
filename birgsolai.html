@@ -10908,10 +10908,12 @@ function _agThinkHTML(raw) {
 }
 async function _agDecideClaude(model, sysText, userText, imageB64, effort) {
     try {
-        // 👁️ אם יש צילום-מסך (סוכן-דפדפן) — שולחים אותו כתמונה כדי שהמוח יראה את הדף.
-        const _content = imageB64
-            ? [{ type: 'text', text: String(userText || '') }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageB64 } }]
-            : String(userText || '');
+        // 👁️ צילום-מסך (סוכן-דפדפן) → תמונה. 📦 מערך-בלוקים (מהסוכן) → משתמשים בו כמו-שהוא (כולל cache_control על החלק הקבוע = חיסכון). אחרת מחרוזת.
+        const _content = Array.isArray(userText)
+            ? userText
+            : (imageB64
+                ? [{ type: 'text', text: String(userText || '') }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageB64 } }]
+                : String(userText || ''));
         // 💰 רמת-חשיבה: אם הועברה במפורש — לפיה (הסוכן שולח LOW לרוב, MEDIUM ל-2 מכל 5 צעדים/כשנתקע). אחרת ברירת-מחדל: Opus→medium, שאר→low.
         const _eff = effort || ((model === 'claude-opus-5-5') ? 'medium' : 'low');
         const r = await _ghProxy('anthropic', '/v1/messages', {
@@ -11198,7 +11200,10 @@ async function runNativeAgent(goal, opts) {
             const _oldCap = _lean ? 300 : 1800, _lastCap = _lean ? 1000 : 8000, _nBack = _lean ? 6 : 16;
             const _histLines = stepsLog.slice(-_nBack);
             const _ctxStr = _histLines.map((l, i) => { const s = String(l); return (i === _histLines.length - 1) ? s.slice(0, _lastCap) : (s.length > _oldCap ? s.slice(0, _oldCap) + ' …' : s); }).join('\n');
-            const user = (_caps ? 'AVAILABLE TOOLS RIGHT NOW (pick accordingly, do not try an unavailable one):\n' + _caps + '\n\n' : '') + (_lean ? '' : _convCtx) + 'GOAL: ' + goal + (_plan ? '\n\nPLAN (follow it in order — do the next step that is not done yet; adapt it if reality differs):\n' + _plan : '') + (stepsLog.length ? '\n\nACTIONS & OUTPUT SO FAR (recent):\n' + _ctxStr : '') + '\n\nReturn the next action as JSON.';
+            // 📦 פיצול: חלק *קבוע* (כלים/מטרה/תוכנית — זהה בכל צעד → ממומטמן ב-cache_control) + חלק *גדל* (ההקשר האחרון — משתנה). חיסכון בלי לגעת ב-Opus.
+            const _userStable = (_caps ? 'AVAILABLE TOOLS RIGHT NOW (pick accordingly, do not try an unavailable one):\n' + _caps + '\n\n' : '') + (_lean ? '' : _convCtx) + 'GOAL: ' + goal + (_plan ? '\n\nPLAN (follow it in order — do the next step that is not done yet; adapt it if reality differs):\n' + _plan : '');
+            const _userGrowing = (stepsLog.length ? '\n\nACTIONS & OUTPUT SO FAR (recent):\n' + _ctxStr : '') + '\n\nReturn the next action as JSON.';
+            const user = _userStable + _userGrowing; // מחרוזת מלאה — לשרשרת החינמית (_agDecide)
             _step('חושב על הצעד הבא… (' + stepN + '/' + MAX + ')', true);
             // 🧠 ההחלטה על הצעד הבא רצה דרך שרשרת GLM→NVIDIA (כמו מוח Axion) — כל ה-GLM לפי הסדר ואז Nemotron של NVIDIA
             // 🧠 GLM-5.3-flash מהיר כברירת-מחדל; ה-GLM המלא נבדק במקביל ונכנס אם ענה (בתוך _agDecide).
@@ -11211,7 +11216,9 @@ async function runNativeAgent(goal, opts) {
                 if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-5'; else if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} }
                 // 💰 קיצוץ-עלות דרך *רמת-חשיבה* (לא החלפת מודל): ברירת-מחדל LOW; רק 2 מכל 5 צעדים → MEDIUM, וגם כשנתקע/בלולאה (קיצוני). חוסך את רוב עלות החשיבה של Opus בלי להוריד אותו.
                 const _agEffort = (_consecErr >= 2 || _loopBreaks >= 1 || (stepN % 5 === 1 || stepN % 5 === 2)) ? 'medium' : 'low';
-                decision = await _agDecideClaude(_m, _sysF, user, null, _agEffort).catch(() => null);
+                // 📦 שולח את ההקשר כבלוקים: החלק הקבוע ממומטמן (cache_control) → בצעדים 2..N נקרא ב-10% מהמחיר.
+                const _userBlocks = [{ type: 'text', text: _userStable, cache_control: { type: 'ephemeral' } }, { type: 'text', text: _userGrowing }];
+                decision = await _agDecideClaude(_m, _sysF, _userBlocks, null, _agEffort).catch(() => null);
             }
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
             if (!decision || !decision.op) {
