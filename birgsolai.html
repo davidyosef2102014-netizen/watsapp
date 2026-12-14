@@ -11204,9 +11204,9 @@ async function runNativeAgent(goal, opts) {
             //    Sonnet מחליף את Opus בצעדים הרגילים (חצי מחיר), ו-Opus שמור רק כשהסוכן באמת נתקע/לולאה. נפילה ל-GLM חינם אם Anthropic נכשל.
             let decision = null;
             if (_opusTaskOn) {
-                // 💎 מודל לפי סיווג-Haiku: קוד → Opus · אחר → Sonnet (נקבע פעם אחת למשימה). המנהל יכול לכפות בבורר ההגדרות.
-                let _m = _agTaskModel;
-                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-5'; else if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} } // 'auto' = לפי המסווג
+                // 💰 חיסכון-עלות (בקשת דוד — Opus על כל צעד = ~$2.5 למשימה פשוטה!): צעדים רגילים → **Sonnet** (חזק ומספיק לרוב הקוד, ~רבע ממחיר Opus). Opus שמור **רק כשהסוכן באמת נתקע/בלולאה** — מימוש הסולם שתואר בהערה למעלה אך לא יושם.
+                let _m = (_agTaskModel === 'claude-opus-5-5' && _consecErr < 2 && _loopBreaks < 1) ? 'claude-sonnet-5-5' : _agTaskModel;
+                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-5'; else if (_bm === 'opus') _m = 'claude-opus-5-5'; } catch (e) {} } // 'auto' = הסולם לעיל; המנהל יכול לכפות
                 decision = await _agDecideClaude(_m, _sysF, user).catch(() => null);
             }
             if (!decision || !decision.op) decision = await _agDecide(_sysF, user);
