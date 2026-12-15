@@ -6977,16 +6977,16 @@ async function _kieEditWorker(imgDataUrl, instruction) {
         let url = imgDataUrl;
         if (typeof imgDataUrl === 'string' && imgDataUrl.startsWith('data:')) url = await _hostImage(imgDataUrl);
         if (!url) return null;
-        const r = await fetch(GH_WORKER, {
+        // דרך ה-Worker של התמונות (birgsol-image, op לפי שדה kie) — מחזיר base64 של התמונה הערוכה
+        const r = await fetch('https://birgsol-image.davidyosef2102014.workers.dev/', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ op: 'kieEdit', prompt: instruction, imageUrl: url }),
+            body: JSON.stringify({ kie: true, prompt: instruction, image_url: url }),
             signal: AbortSignal.timeout(75000)
         });
         if (!r.ok) return null;
         const j = await r.json().catch(() => null);
-        if (!j || !j.ok || !j.url) return null;
-        const hosted = await _hostRemoteImage(j.url).catch(() => null);
-        return hosted || j.url;
+        if (!j || !j.image) return null;
+        return 'data:image/' + (j.type || 'png') + ';base64,' + j.image;
     } catch (e) { return null; }
 }
 async function editImage(imgDataUrl, instruction) {
