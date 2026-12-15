@@ -6530,21 +6530,25 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
     const _expUser = 'STYLE: ' + _styleHint + '\nUSER REQUEST: ' + prompt;
     const _okExp = (t) => { t = (t || '').trim().replace(/^["']+|["']+$/g, '').trim(); return (t && !_looksLikeError(t) && t.length > 8 && t.length < 700) ? t : null; };
 
-    // 1️⃣ Gemini (thinkingLevel:minimal) — מהיר ונקי, המנוע העדיף להרחבה.
+    // 1️⃣ Gemini (thinkingLevel:minimal) — מהיר ונקי, המנוע העדיף להרחבה. ⚠️ דרך ה-Worker (op:proxy) ולא ישירות ל-googleapis —
+    //    ברשתות מסוננות (למשל neto.net.il) הקריאה הישירה חסומה ונכשלת → ההרחבה נופלת → העברית מנוקה → FLUX מצייר פרצוף אקראי.
     try {
-        const gr = await _ghFetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
-            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-goog-api-key': GEMINI_KEY },
-            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: _expSys + '\n\n' + _expUser }] }], generationConfig: { maxOutputTokens: 400, temperature: 0.75, thinkingConfig: { thinkingLevel: 'minimal' } } }),
-            signal: AbortSignal.timeout(9000)
-        });
+        const gr = await _ghProxy('gemini', '/v1beta/models/gemini-3.6-flash:generateContent', { contents: [{ role: 'user', parts: [{ text: _expSys + '\n\n' + _expUser }] }], generationConfig: { maxOutputTokens: 400, temperature: 0.75, thinkingConfig: { thinkingLevel: 'minimal' } } }, { signal: AbortSignal.timeout(9000) });
         if (gr.ok) { const gj = await gr.json(); const t = _okExp(gj?.candidates?.[0]?.content?.parts?.[0]?.text); if (t) engPrompt = t; }
     } catch { /* fall through */ }
 
-    // 2️⃣ גיבוי: Groq gpt-oss-120b (חזק, מרחיב טוב).
+    // 2️⃣ גיבוי: Groq gpt-oss-120b (חזק, מרחיב טוב). gpt-oss הוא מודל-חשיבה — לפעמים התשובה ב-reasoning_content ו-content ריק → קוראים משניהם.
     if (engPrompt === prompt) {
         try {
             const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: _expSys }, { role: 'user', content: _expUser }], temperature: 0.75, max_tokens: 320 }, { signal: AbortSignal.timeout(12000) });
-            if (r.ok) { const j = await r.json(); const t = _okExp(j?.choices?.[0]?.message?.content); if (t) engPrompt = t; }
+            if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; const t = _okExp(_m.content || _m.reasoning_content); if (t) engPrompt = t; }
+        } catch { /* fall through */ }
+    }
+    // 2.5️⃣ גיבוי נוסף דרך ה-Worker: Gemini-4 (hydrogen) — עוד מנוע-הרחבה אמין דרך הפרוקסי, לפני שנופלים לתרגום-בלבד.
+    if (engPrompt === prompt) {
+        try {
+            const r = await _ghProxy('gemini', '/v1beta/models/gemini-4-hydrogen:generateContent', { contents: [{ role: 'user', parts: [{ text: _expSys + '\n\n' + _expUser }] }], generationConfig: { maxOutputTokens: 400, temperature: 0.7 } }, { signal: AbortSignal.timeout(10000) });
+            if (r.ok) { const gj = await r.json(); const t = _okExp((((gj?.candidates?.[0]?.content?.parts) || []).filter(p => p && !p.thought).map(p => (p && p.text) || '').join('')).trim()); if (t) engPrompt = t; }
         } catch { /* fall through */ }
     }
 
