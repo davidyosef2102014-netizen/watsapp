@@ -2908,11 +2908,33 @@ const TIERS = {
     free:  { name:'Birgsol Free',  badge:'Free',    price:0,   imgLimit:20, searchLimit:40, tokenLimit:50000,  agentLimit:3   },
     basic: { name:'Birgsol Basic', badge:'Basic',   price:50,  imgLimit:10, searchLimit:55, tokenLimit:80000,  agentLimit:15  },
     pro:   { name:'Birgsol Pro',   badge:'Pro',     price:200, imgLimit:25, searchLimit:80, tokenLimit:300000, agentLimit:50  },
-    ultra: { name:'Birgsol Ultra', badge:'Ultra', price:450, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  }
+    ultra: { name:'Birgsol Ultra', badge:'Ultra', price:450, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  },
+    team:  { name:'Birgsol Team',  badge:'Team',  price:900, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  }
 };
 
 /* ── בורר מודלים: שמות מותג לפי המודל האמיתי + זמינות לפי גרסה ── */
-const TIER_RANK = { free:0, basic:1, pro:2, ultra:3 };
+const TIER_RANK = { free:0, basic:1, pro:2, ultra:3, team:4 };
+
+/* ═══ שער-השקה (Series 4.1) — בשנייה שהטיימר נגמר (חמישי 17.12 00:00) האפליקציה עוברת ללינאפ החדש ═══
+   לפני ההשקה: המודלים החדשים (4.1/AXION) נעולים למנהל בלבד (בדיקות). אחרי: נפתחים לפי התוכנית.
+   מיפוי תוכניות אחרי ההשקה: FREE→FREE · Base+Pro→PRO (עד 4.1 PRO + תמונות + חיפוש) · Ultra→MAX (הכל כולל AXION) · TEAM חדש (הכל).
+   מנהל יכול לראות-מראש את מצב-אחרי-ההשקה עם localStorage bs_force_launch=1. */
+const LAUNCH_TS = Date.parse('2026-12-17T00:00:00+02:00');
+function _launched() { try { if (localStorage.getItem('bs_force_launch') === '1' && typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) return true; } catch (e) {} return Date.now() >= LAUNCH_TS; }
+function _isAdminUser() { return typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser); }
+// PRO ומעלה (משלם) — מקבל עד 4.1 PRO + תמונות + חיפוש. (Base+Pro+Ultra+Team כולם ≥ PRO.)
+function _proUser() { if (_isAdminUser()) return true; return _launched() && (currentTier === 'basic' || currentTier === 'pro' || currentTier === 'ultra' || currentTier === 'team'); }
+// MAX/TEAM — מקבל את הכל כולל AXION. (Ultra→MAX, Team.)
+function _maxUser() { if (_isAdminUser()) return true; return _launched() && (currentTier === 'ultra' || currentTier === 'team'); }
+function _axionAllowed() { return _maxUser(); }
+// שם-התוכנית להצגה אחרי ההשקה (FREE/PRO/MAX/TEAM). לפני ההשקה — השמות הישנים.
+function _displayTierName() {
+    if (!_launched()) return (TIERS[currentTier] && TIERS[currentTier].badge) || 'Free';
+    if (currentTier === 'free') return 'FREE';
+    if (currentTier === 'ultra') return 'MAX';
+    if (currentTier === 'team') return 'TEAM';
+    return 'PRO'; // basic/pro → PRO
+}
 // סולם דירוג (נמוך→גבוה): כל שם = מנוע שעונה ראשון. כולם נופלים דרך כל המנועים לגיבוי (אחזקה מקסימלית).
 const MODELS = [
     { id:'2.0',    brand:'BIRGSOL AI 2.0 FLASH', kind:'basic',      minTier:'free', desc:'בסיסי ומהיר' },
@@ -2926,7 +2948,13 @@ const MODELS = [
     { id:'axion',  brand:'BIRGSOL Axion 4.1',    kind:'axion',      minTier:'free', desc:'דגל — צוות מודלים (מוח+שופט+קול)', admin:true },
 ];
 // admin:true → גלוי רק למנהל (בדיקות לפני השקה). שאר המשתמשים לא רואים/בוחרים אותו.
-function _modelAllowed(m) { if (m.admin && !ADMIN_USERS.includes(currentUser)) return false; return (TIER_RANK[currentTier] || 0) >= (TIER_RANK[m.minTier] || 0); }
+function _modelAllowed(m) {
+    if (m.admin) { // מודלי-הלינאפ-החדש (4.1/AXION): לפני ההשקה רק מנהל; אחרי ההשקה — לפי התוכנית
+        if (m.id === 'axion') return _axionAllowed();   // AXION → MAX/TEAM בלבד
+        return _proUser();                               // 4.1 PRO / 4.1 FLASH → PRO ומעלה
+    }
+    return (TIER_RANK[currentTier] || 0) >= (TIER_RANK[m.minTier] || 0);
+}
 function _bestModelForTier() { for (let i = MODELS.length - 1; i >= 0; i--) if (_modelAllowed(MODELS[i])) return MODELS[i].id; return '2.0pro'; }
 function currentModelId() {
     let id = localStorage.getItem('birgsol_model_' + currentUser) || '';
@@ -2959,7 +2987,7 @@ function _buildModelMenu() {
     const mn = document.getElementById('model-menu'); if (!mn) return;
     const cur = currentModelId(); mn.innerHTML = '';
     MODELS.forEach(m => {
-        if (m.admin && !(typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser))) return; // מודל-מנהל (Axion) — מוסתר ממשתמשים שאינם מנהלים
+        if (m.admin && !_launched() && !_isAdminUser()) return; // לפני ההשקה המודלים החדשים מוסתרים ממשתמשים רגילים; אחרי ההשקה — מוצגים (נעולים אם התוכנית לא מספיקה, לשדרוג)
         const allowed = _modelAllowed(m), active = m.id === cur;
         const it = document.createElement('div');
         it.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;cursor:pointer;' + (active ? 'background:linear-gradient(135deg,rgba(66,133,244,.14),rgba(56,189,248,.14));' : '');
@@ -3444,7 +3472,7 @@ function updateUserChip() {
     dot.textContent = disp[0];
     const t = TIERS[currentTier] || TIERS.free;
     label.innerHTML = isPremium
-        ? disp + ' <span class="prem-badge">' + t.badge + '</span>'
+        ? disp + ' <span class="prem-badge">' + _displayTierName() + '</span>'
         : disp;
     chip.onclick = openPricingModal;
     chip.style.cursor = 'pointer';
@@ -3471,7 +3499,7 @@ function openPricingModal() {
         const _adminGrid = document.getElementById('pricing-grid-admin');
         const _oldGrid = document.querySelector('#pricing-modal .pricing-grid:not([id])');
         const _isAdm = (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser));
-        if (_isAdm && _adminGrid) { _renderAdminTiers(); _adminGrid.style.display = ''; if (_oldGrid) _oldGrid.style.display = 'none'; }
+        if ((_isAdm || _launched()) && _adminGrid) { _renderAdminTiers(); _adminGrid.style.display = ''; if (_oldGrid) _oldGrid.style.display = 'none'; }
         else { if (_adminGrid) _adminGrid.style.display = 'none'; if (_oldGrid) _oldGrid.style.display = ''; }
     } catch (e) {}
     document.getElementById('pricing-modal').classList.add('on');
@@ -4643,9 +4671,27 @@ if (window.visualViewport) {
     window.visualViewport.addEventListener('scroll', _liftInput);
 }
 
+// 🎬 סרטון-השקה למבקר-ראשון אחרי ההשקה (פעם אחת בלבד) — overlay מלא עם birgsol-intro.html + כפתור כניסה
+function _maybeShowLaunchVideo() {
+    try {
+        if (!_launched()) return;
+        if (localStorage.getItem('bs_seen_launch_video') === '1') return;
+        if (document.getElementById('bsLaunchVid')) return;
+        var ov = document.createElement('div'); ov.id = 'bsLaunchVid';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#05060b;display:block';
+        var frame = document.createElement('iframe'); frame.src = 'birgsol-intro.html';
+        frame.style.cssText = 'width:100%;height:100%;border:0;display:block';
+        frame.setAttribute('allow', 'autoplay; fullscreen; encrypted-media');
+        var skip = document.createElement('button'); skip.textContent = 'Enter BIRGSOL →';
+        skip.style.cssText = 'position:fixed;bottom:22px;inset-inline-end:22px;z-index:100001;background:linear-gradient(100deg,#f4cf94,#7fe3df);color:#06121a;border:none;border-radius:30px;padding:11px 22px;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+        skip.onclick = function () { try { localStorage.setItem('bs_seen_launch_video', '1'); } catch (e) {} ov.remove(); };
+        ov.appendChild(frame); ov.appendChild(skip); document.body.appendChild(ov);
+    } catch (e) {}
+}
 window.addEventListener('DOMContentLoaded', async () => {
     applyTheme(currentTheme);
     initSettings();
+    setTimeout(_maybeShowLaunchVideo, 1500);
     // 🖥️ מצב "קוד" זמין בכל מקום (ווב + דסקטופ — בקשת דוד). בדסקטופ הוא מריץ את הסוכן המלא; בווב = צ'אט-קוד.
     // shared conversation view (?share=xxx) — read-only, no login needed
     const _shareId = new URLSearchParams(location.search).get('share');
@@ -6597,6 +6643,10 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
     //    (Pollinations gptimage, חינם, מקבל את התמונה עצמה). אם נכשל — ממשיך לשרשרת FLUX למטה
     //    שמייצרת מחדש לפי התיאור (הגיבוי הישן). ──
     if (editSrcUrl && !imgSrc) {
+        // ⭐⭐ kie.ai nano-banana-edit ראשון (העורך הנאמן) — editSrcUrl כבר URL ציבורי. נופל ל-gptimage אם נכשל.
+        try { const _kr = await _kieEditWorker(editSrcUrl, (editInstruction && editInstruction.trim()) ? editInstruction.trim() : safePrompt); if (_kr) imgSrc = _kr; } catch (e) {}
+    }
+    if (editSrcUrl && !imgSrc) {
         // עריכה אמיתית מותנית-פיקסלים דרך gptimage (חינם, בלי מפתח, רואה את הפיקסלים). שולחים הוראת-עריכה
         // ברורה + "שמור את השאר זהה" — כדי שיֵערוך במקום לצייר מחדש. 3 ניסיונות (gptimage לפעמים מחזיר ריק/
         // קטן) עם seed שונה, לפני נפילה ל-FLUX שמייצר מחדש (לא עריכה אמיתית — הגיבוי האחרון בלבד).
@@ -6920,6 +6970,25 @@ async function _qwenImageEditDS(imgDataUrl, engInstruction) {
     } catch (e) { if (e && e.name === 'AbortError') throw e; return null; }
 }
 
+// ⭐ עריכת-תמונה נאמנה דרך kie.ai (google/nano-banana-edit) — דרך ה-Worker (op:kieEdit, רב-מפתחות).
+//    מארח את תמונת-המקור → URL ציבורי → עריכה → מארח את התוצאה (tempfile פג תוקף). מחזיר null בכישלון → נופל לשרשרת.
+async function _kieEditWorker(imgDataUrl, instruction) {
+    try {
+        let url = imgDataUrl;
+        if (typeof imgDataUrl === 'string' && imgDataUrl.startsWith('data:')) url = await _hostImage(imgDataUrl);
+        if (!url) return null;
+        const r = await fetch(GH_WORKER, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ op: 'kieEdit', prompt: instruction, imageUrl: url }),
+            signal: AbortSignal.timeout(75000)
+        });
+        if (!r.ok) return null;
+        const j = await r.json().catch(() => null);
+        if (!j || !j.ok || !j.url) return null;
+        const hosted = await _hostRemoteImage(j.url).catch(() => null);
+        return hosted || j.url;
+    } catch (e) { return null; }
+}
 async function editImage(imgDataUrl, instruction) {
     showChat();
     const cw = document.getElementById('chat-window');
@@ -6962,8 +7031,12 @@ async function editImage(imgDataUrl, instruction) {
                 if (tr.ok) { const tj = await tr.json(); const m = tj?.choices?.[0]?.message; let tt = (m?.content || '').trim(); if ((!tt || tt.length < 2) && m?.reasoning) { const rm = m.reasoning.match(/["“]([^"”]{2,200})["”]/); if (rm) tt = rm[1].trim(); } if (tt) eng = tt; }
             } catch (e) {}
         }
+        // 0. ⭐⭐ kie.ai nano-banana-edit — העורך הנאמן הראשי (Gemini image edit, דרך ה-Worker, רב-מפתחות). לכולם.
+        skelTxt.textContent = 'עורך את התמונה…';
+        const kie = await _kieEditWorker(imgDataUrl, eng);
+        if (kie) { await generateImage(instruction, row, { model: 'flux', suffix: '' }, null, null, kie); return; }
         // 1. ⭐ Qwen-Image-Edit דרך HuggingFace ZeroGPU (העורך הנאמן — דרך ה-Worker, סבב-חשבונות, חינם).
-        //    שומר את התמונה ומשנה רק מה שביקשו. זה העורך הראשי.
+        //    שומר את התמונה ומשנה רק מה שביקשו. זה גיבוי אם kie נכשל/נגמרו קרדיטים.
         skelTxt.textContent = 'עורך את התמונה…';
         const qHF = await _qwenImageEditHF(imgDataUrl, eng);
         if (qHF) { await generateImage(instruction, row, { model: 'flux', suffix: '' }, null, null, qHF); return; }
@@ -8987,7 +9060,7 @@ function _openQuotaMenu(e) {
         pos = 'left:' + Math.round(left) + 'px;bottom:' + Math.round(window.innerHeight - rect.top + 8) + 'px';
     }
     m.style.cssText = 'position:fixed;' + pos + ';z-index:9500;background:var(--surf,#fff);border:1px solid var(--border,#e3e3e3);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.24);padding:11px 13px;width:256px;max-width:88vw;font-family:inherit;direction:' + (en ? 'ltr' : 'rtl');
-    let html = '<div style="font-weight:800;font-size:13px;margin-bottom:9px;color:var(--text,#111)">' + (en ? 'Usage · ' : 'שימוש · ') + t.badge + '</div>';
+    let html = '<div style="font-weight:800;font-size:13px;margin-bottom:9px;color:var(--text,#111)">' + (en ? 'Usage · ' : 'שימוש · ') + _displayTierName() + '</div>';
     rows.forEach(r => {
         html += '<div style="display:flex;align-items:center;gap:10px;padding:7px 2px;font-size:12.5px;border-top:1px solid var(--border,#eee)">' +
             '<span style="flex:1;color:var(--text,#111);font-weight:600">' + r[0] + '</span>' +
@@ -9304,7 +9377,7 @@ async function callAI(messages, onChunk, signal=null) {
     // ── Axion 4.1 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
     // 🔎 אחרי חיפוש (grounded — הוזרקו תוצאות): דלג על החשיבה הכבדה של Axion (מוח→מנסח→שופט) — ענה מהר ונאמן מהתוצאות דרך השרשרת הרגילה.
     const _groundedNow = (() => { try { const lu = [...messages].reverse().find(m => m.role === 'user' && typeof m.content === 'string'); return !!lu && /\[מידע עדכני מהאינטרנט|\[תוצאות מחקר מעמיק|\[תוצאות חיפוש|\[מבזק חדשות|\[תשובה מסונתזת/i.test(lu.content); } catch (e) { return false; } })();
-    if (!hasImage && typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser)) {
+    if (!hasImage && typeof currentModelId === 'function' && currentModelId() === 'axion' && _axionAllowed()) {
         if (_groundedNow) {
             // 🔎 תוצאות חיפוש כבר מוזרקות בהודעה → Claude (Haiku) עונה מהן ישירות: מהיר ונאמן, בלי חיפוש כפול ובלי ליפול לשרשרת החינמית (שם היה openrouter 401). נופל לחינמי רק אם Claude נכשל.
             try { const t = await _axClaudeChat('claude-haiku-5-5', messages, '', onChunk, signal, false); if (t) return t; } catch (e) {}
@@ -9316,7 +9389,7 @@ async function callAI(messages, onChunk, signal=null) {
     // ── Vision path ──
     if (hasImage) {
         // 💎👁️ AXION: Claude רואה את התמונה בעצמו (native vision של Anthropic, Haiku 5.5) — מהיר ומדויק, בדיוק כמו החיפוש המובנה. נופל לשרשרת-הראייה החינמית רק אם נכשל.
-        if (typeof currentModelId === 'function' && currentModelId() === 'axion' && ADMIN_USERS.includes(currentUser)) {
+        if (typeof currentModelId === 'function' && currentModelId() === 'axion' && _axionAllowed()) {
             try { const _cv = await _axClaudeChat('claude-haiku-5-5', messages, '', onChunk, signal, false); if (_cv) return _cv; } catch (e) {}
         }
         const _ghVision = (model) => _ghAI({ model, messages, temperature: 0.8, max_tokens: 1024 }, AbortSignal.timeout(18000))
@@ -12831,7 +12904,7 @@ async function send() {
         //    שאר המודלים (4.1 PRO=Exa · 3.5 ומטה=Tavily): _needSearchDecide מחליט אם לחפש — גם על חדשות/מבזק (לא כפייה; המודל מחליט).
         void _mustSearch;
         const _mdNow = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
-        const _inModelSearch = (_mdNow === 'axion' && ADMIN_USERS.includes(currentUser)) || _mdNow === '4.1flash';
+        const _inModelSearch = (_mdNow === 'axion' && _axionAllowed()) || _mdNow === '4.1flash';
         if (!_isTranslate) {
             // כפייה רק: מצב-חיפוש מפורש + פסיקה משפטית. AXION/4.1 FLASH (חיפוש מובנה) מחפשים לבד גם חדשות — עם הוראות-אמינות חזקות בפרומפט (לא מעקפים ל-Exa).
             if (_searchMode || _isLegalRuling) _doSearch = true;
