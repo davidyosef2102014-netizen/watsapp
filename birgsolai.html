@@ -14122,5 +14122,64 @@ async function _speakWithBrowserTTS(text) {
 }
 
 </script>
+
+<!-- ═══ BIRGSOL 4.1 Launch Countdown — floating, dismissible (all users) ═══ -->
+<style>
+  #bsCountdown{position:fixed;inset-inline-start:22px;top:74px;z-index:1400;width:268px;padding:18px 18px 16px;border-radius:22px;
+    background:linear-gradient(160deg, rgba(27,42,78,.94) 0%, rgba(42,30,58,.94) 46%, rgba(72,38,30,.94) 100%);
+    box-shadow:0 18px 54px rgba(0,0,0,.45), 0 0 0 1px rgba(244,207,148,.22) inset, 0 0 36px rgba(244,207,148,.09);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#eef2fb;font-family:'Nunito',system-ui,sans-serif;
+    animation:bsFloat 6s ease-in-out infinite;overflow:hidden}
+  #bsCountdown::before{content:"";position:absolute;inset:0;border-radius:22px;pointer-events:none;
+    background:radial-gradient(120px 60px at 78% 0%, rgba(232,106,42,.33), transparent 70%),radial-gradient(120px 70px at 12% 8%, rgba(56,189,208,.17), transparent 70%)}
+  #bsCountdown::after{content:"";position:absolute;top:0;left:-60%;width:60%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent);animation:bsShine 5.5s ease-in-out infinite;pointer-events:none}
+  @keyframes bsFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes bsShine{0%{left:-60%}55%,100%{left:120%}}
+  #bsCountdown .bs-close{position:absolute;top:10px;inset-inline-end:11px;width:25px;height:25px;border-radius:50%;border:none;background:rgba(255,255,255,.08);color:#cdd6ea;font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;z-index:3}
+  #bsCountdown .bs-close:hover{background:rgba(255,255,255,.2);color:#fff;transform:rotate(90deg)}
+  #bsCountdown .bs-kick{font-weight:800;font-size:10px;letter-spacing:.28em;color:#f4cf94;opacity:.9;position:relative;z-index:2}
+  #bsCountdown .bs-title{font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:20px;line-height:1.12;margin-top:4px;background:linear-gradient(95deg,#f4cf94 10%,#ffe9c7 45%,#7fe3df 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;position:relative;z-index:2}
+  #bsCountdown .bs-title b{font-weight:700}
+  #bsCountdown .bs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;position:relative;z-index:2}
+  #bsCountdown .bs-cell{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 2px 6px;text-align:center}
+  #bsCountdown .bs-num{font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:23px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+  #bsCountdown .bs-lab{font-weight:700;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0cc;margin-top:4px}
+  #bsCountdown .bs-cell.pulse .bs-num{animation:bsPulse .9s ease}
+  @keyframes bsPulse{0%{transform:scale(1);color:#fff}30%{transform:scale(1.16);color:#f4cf94}100%{transform:scale(1);color:#fff}}
+  #bsCountdown .bs-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:12px;font-weight:700;font-size:11px;color:#f0dcc2;position:relative;z-index:2}
+  #bsCountdown .bs-dot{width:7px;height:7px;border-radius:50%;background:#f4cf94;box-shadow:0 0 10px #f4cf94;animation:bsBlink 1.6s ease-in-out infinite}
+  @keyframes bsBlink{0%,100%{opacity:1}50%{opacity:.35}}
+  #bsCountdown.live .bs-grid{display:none}
+  #bsCountdown .bs-livebig{display:none;margin-top:12px;font-family:'Fredoka','Nunito',sans-serif;font-weight:700;font-size:20px;text-align:center;color:#fff;position:relative;z-index:2}
+  #bsCountdown.live .bs-livebig{display:block;animation:bsPulse 1s ease infinite}
+  #bsReopen{position:fixed;top:74px;inset-inline-start:22px;z-index:1399;display:none;background:linear-gradient(100deg,#f4cf94,#7fe3df);color:#06121a;border:none;border-radius:30px;padding:9px 16px;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:12.5px;cursor:pointer;box-shadow:0 10px 28px rgba(244,207,148,.3)}
+  @media(max-width:560px){#bsCountdown{width:218px;inset-inline-start:12px;top:66px;padding:14px 14px 13px}#bsReopen{inset-inline-start:12px;top:66px}}
+</style>
+<div id="bsCountdown" dir="ltr" aria-live="polite">
+  <button class="bs-close" title="Close" aria-label="Close" onclick="bsCloseCountdown()">✕</button>
+  <div class="bs-kick">BIRGSOL · LAUNCH</div>
+  <div class="bs-title"><b>Series 4.1</b> releases in</div>
+  <div class="bs-grid">
+    <div class="bs-cell" id="bsC-d"><div class="bs-num">--</div><div class="bs-lab">Days</div></div>
+    <div class="bs-cell" id="bsC-h"><div class="bs-num">--</div><div class="bs-lab">Hours</div></div>
+    <div class="bs-cell" id="bsC-m"><div class="bs-num">--</div><div class="bs-lab">Mins</div></div>
+    <div class="bs-cell" id="bsC-s"><div class="bs-num">--</div><div class="bs-lab">Secs</div></div>
+  </div>
+  <div class="bs-livebig">It's live now!</div>
+  <div class="bs-foot"><span class="bs-dot"></span><span>Thursday · 00:00</span></div>
+</div>
+<button id="bsReopen" onclick="bsOpenCountdown()">Launch timer</button>
+<script>
+(function(){
+  var BS_TARGET = new Date('2026-12-17T00:00:00+02:00').getTime();
+  var bsPrev = {d:null,h:null,m:null,s:null};
+  function bsSet(id,key,val){var cell=document.getElementById(id);if(!cell)return;var n=cell.querySelector('.bs-num');var s=String(val).padStart(2,'0');if(n.textContent!==s){n.textContent=s;if(bsPrev[key]!==null){cell.classList.remove('pulse');void cell.offsetWidth;cell.classList.add('pulse');}bsPrev[key]=val;}}
+  function bsTick(){var el=document.getElementById('bsCountdown');if(!el)return;var diff=BS_TARGET-Date.now();if(diff<=0){el.classList.add('live');return;}bsSet('bsC-d','d',Math.floor(diff/86400000));bsSet('bsC-h','h',Math.floor(diff%86400000/3600000));bsSet('bsC-m','m',Math.floor(diff%3600000/60000));bsSet('bsC-s','s',Math.floor(diff%60000/1000));}
+  window.bsCloseCountdown=function(){var c=document.getElementById('bsCountdown'),r=document.getElementById('bsReopen');if(c)c.style.display='none';if(r)r.style.display='block';try{localStorage.setItem('bs_countdown_closed','1');}catch(e){}};
+  window.bsOpenCountdown=function(){var c=document.getElementById('bsCountdown'),r=document.getElementById('bsReopen');if(c)c.style.display='block';if(r)r.style.display='none';try{localStorage.removeItem('bs_countdown_closed');}catch(e){}};
+  try{if(localStorage.getItem('bs_countdown_closed')==='1'){var c=document.getElementById('bsCountdown'),r=document.getElementById('bsReopen');if(c)c.style.display='none';if(r)r.style.display='block';}}catch(e){}
+  bsTick();setInterval(bsTick,1000);
+})();
+</script>
 </body>
 </html>
