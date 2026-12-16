@@ -1709,6 +1709,11 @@
                 <span class="sp-label" data-i18n="your_plan">הגרסה שלך</span>
                 <span class="sp-label" id="sp-tier" style="font-weight:700;color:#38bdf8">Birgsol Free</span>
             </div>
+            <div class="sp-row" style="flex-wrap:wrap;gap:8px">
+                <span class="sp-label" style="display:flex;align-items:center;gap:6px;width:100%"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg> <span data-i18n="beta_join">הצטרף לבטא — קבל עדכוני השקה למייל</span></span>
+                <input id="sp-beta-email" type="email" autocomplete="email" placeholder="המייל שלך…" data-i18n-ph="beta_email_ph" style="flex:1;min-width:150px;padding:8px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surf);color:var(--text);font-size:13px;font-family:inherit">
+                <button id="sp-beta-btn" onclick="_betaSignup()" style="background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px" data-i18n="beta_join_btn">הרשם</button>
+            </div>
             <div class="sp-row">
                 <span class="sp-label" style="display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> <span data-i18n="dark_mode">מצב כהה</span></span>
                 <button class="sp-toggle" id="sp-theme" onclick="toggleTheme()"></button>
@@ -3401,6 +3406,20 @@ try { setTimeout(function () { try { if (_googleReady()) _gLoadGis().catch(funct
 /* ── 📧 מערכת מיילים (Brevo דרך ה-Worker) — OTP, התראת-כניסה, ברוך-הבא, פרסומות ── */
 async function _mailSend(to, subject, html, addContact) {
     try { const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'sendmail', to: to, subject: subject, html: html, addContact: addContact !== false }) }); return r.ok; } catch (e) { return false; }
+}
+// 📩 בקשת-הצטרפות-לבטא (מהגדרות): המשתמש מכניס מייל → התראה למנהל (דוד) שמישהו רוצה + נשמר ברשימת-בקשות (גיבוי). דוד מוסיף ידנית.
+async function _betaSignup() {
+    const inp = document.getElementById('sp-beta-email'), btn = document.getElementById('sp-beta-btn');
+    if (!inp) return;
+    const email = (inp.value || '').trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { inp.style.borderColor = '#ef4444'; inp.focus(); return; }
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+    // (1) התראה למנהל — "מישהו רוצה להצטרף לבטא, הנה המייל שלו"
+    try { await _mailSend('davidyosef2102014@gmail.com', 'בקשה חדשה להצטרף לבטא BIRGSOL', '<div dir="rtl" style="font-family:sans-serif">משתמש רוצה להצטרף לבטא.<br><br><b>מייל:</b> ' + email + (currentUser ? ('<br><b>משתמש:</b> ' + currentUser) : '') + '<br><br>הוסף אותו לבטא ✅</div>', false); } catch (e) {}
+    // (2) שמירה ברשימה (גיבוי — תמיד נגיש גם אם המייל נכשל)
+    try { await ghUpdate('db/beta_signups.json', (d) => { const arr = Array.isArray(d) ? d : []; if (!arr.some(x => x && x.email === email)) arr.push({ email: email, user: currentUser || '', at: new Date().toISOString() }); return arr; }); } catch (e) {}
+    if (inp) { inp.value = ''; inp.style.borderColor = ''; }
+    if (btn) { btn.disabled = false; btn.textContent = '✓ בקשתך נשלחה!'; setTimeout(() => { try { if (btn) btn.textContent = 'הרשם'; } catch (e) {} }, 3000); }
 }
 async function _otpSend(to) {
     try { const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'otp-send', to: to }) }); const j = await r.json().catch(() => ({})); return !!(j && j.ok); } catch (e) { return false; }
