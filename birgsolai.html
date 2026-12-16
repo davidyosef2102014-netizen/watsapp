@@ -10965,7 +10965,8 @@ async function _agDecide(sys, user) {
         : _isPro
         ? _glm.concat([_nemotron550, _deepseekV41, _qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _geminiDecide, _gptOss, _cohereDecide])                 // 💠 4.1 PRO — GLM 5.3 ראשון
         : _glm.concat([_deepseekV41, _qwenCoder, _nemoSuper, _nemoLight, _llamaDecide, _geminiDecide, _gptOss, _cohereDecide]);                              // חינמי — GLM ראשון
-    const _capRun = (fn) => Promise.race([Promise.resolve().then(fn).catch(() => null), new Promise(r => setTimeout(() => r(null), 8000))]);
+    // ⏱️ קאפ 15ש' (היה 8ש') — ה-8ש' הרגו מוחות אמינים-אך-איטיים תחת עומס (GLM בתור/429 עונה ב-10-20ש'), וגרמו ל"ממתין שהעומס ירד" ולזחילה. 15ש' נותן למוח לענות תחת עומס; במקרה הרגיל (~3ש') לא מאט כלום כי ה-race נפתר ברגע שהמוח עונה.
+    const _capRun = (fn) => Promise.race([Promise.resolve().then(fn).catch(() => null), new Promise(r => setTimeout(() => r(null), 15000))]);
     for (const fn of _chain) { try { const d = await _capRun(fn); if (d && d.op) return d; } catch (e) {} }
     return null;
 }
