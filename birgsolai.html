@@ -6974,6 +6974,7 @@ async function _qwenImageEditDS(imgDataUrl, engInstruction) {
 //    מארח את תמונת-המקור → URL ציבורי → עריכה → מארח את התוצאה (tempfile פג תוקף). מחזיר null בכישלון → נופל לשרשרת.
 async function _kieEditWorker(imgDataUrl, instruction) {
     try {
+        if (typeof _launched === 'function' && !_launched()) return null; // 🎬 BIRGSOL EDIT IMAGE 2 נפתח רק בהשקה (לפני כן — העורך הישן). מנהל רואה-מראש עם bs_force_launch.
         let url = imgDataUrl;
         if (typeof imgDataUrl === 'string' && imgDataUrl.startsWith('data:')) url = await _hostImage(imgDataUrl);
         if (!url) return null;
@@ -7031,8 +7032,8 @@ async function editImage(imgDataUrl, instruction) {
                 if (tr.ok) { const tj = await tr.json(); const m = tj?.choices?.[0]?.message; let tt = (m?.content || '').trim(); if ((!tt || tt.length < 2) && m?.reasoning) { const rm = m.reasoning.match(/["“]([^"”]{2,200})["”]/); if (rm) tt = rm[1].trim(); } if (tt) eng = tt; }
             } catch (e) {}
         }
-        // 0. ⭐⭐ kie.ai nano-banana-edit — העורך הנאמן הראשי (Gemini image edit, דרך ה-Worker, רב-מפתחות). לכולם.
-        skelTxt.textContent = 'עורך את התמונה…';
+        // 0. ⭐⭐ BIRGSOL EDIT IMAGE 2 (kie.ai nano-banana-edit) — העורך הנאמן הראשי, נפתח בהשקה. לפני ההשקה מדלג (gate ב-_kieEditWorker).
+        if (typeof _launched === 'function' && _launched()) skelTxt.textContent = (typeof _tLang === 'function') ? _tLang('Editing with BIRGSOL EDIT IMAGE 2…', 'עורך עם BIRGSOL EDIT IMAGE 2…') : 'עורך עם BIRGSOL EDIT IMAGE 2…';
         const kie = await _kieEditWorker(imgDataUrl, eng);
         if (kie) { await generateImage(instruction, row, { model: 'flux', suffix: '' }, null, null, kie); return; }
         // 1. ⭐ Qwen-Image-Edit דרך HuggingFace ZeroGPU (העורך הנאמן — דרך ה-Worker, סבב-חשבונות, חינם).
