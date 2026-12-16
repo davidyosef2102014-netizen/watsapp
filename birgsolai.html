@@ -6598,6 +6598,19 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
         } catch { /* fall through */ }
     }
 
+    // 2.6️⃣ גיבויים ממאגרים *נפרדים לגמרי* (Mistral/Nemotron/Cohere) — כשGemini+Groq נחנקים יחד (429), אלה עדיין עונים. זה מה שמונע את ה"פרצוף האקראי" כש*כל* ה-AI עמוס.
+    if (engPrompt === prompt) { try {
+        const r = await _ghProxy('mistral', '/v1/chat/completions', { model: 'mistral-small-latest', messages: [{ role: 'system', content: _expSys }, { role: 'user', content: _expUser }], temperature: 0.7, max_tokens: 300 }, { signal: AbortSignal.timeout(12000) });
+        if (r.ok) { const j = await r.json(); const t = _okExp(j?.choices?.[0]?.message?.content); if (t) engPrompt = t; }
+    } catch (e) {} }
+    if (engPrompt === prompt) { try {
+        const r = await _ghProxy('nvidia', '/v1/chat/completions', { model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', messages: [{ role: 'system', content: _expSys }, { role: 'user', content: _expUser }], temperature: 0.7, max_tokens: 300 }, { signal: AbortSignal.timeout(12000) });
+        if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; const t = _okExp(_m.content || _m.reasoning_content); if (t) engPrompt = t; }
+    } catch (e) {} }
+    if (engPrompt === prompt) { try {
+        const r = await _ghProxy('cohere', '/v2/chat', { model: 'command-a-03-2025', messages: [{ role: 'system', content: _expSys }, { role: 'user', content: _expUser }], temperature: 0.7, max_tokens: 300 }, { signal: AbortSignal.timeout(12000) });
+        if (r.ok) { const j = await r.json(); const t = _okExp(j?.message && Array.isArray(j.message.content) ? j.message.content.filter(c => c.type === 'text').map(c => c.text).join('') : ''); if (t) engPrompt = t; }
+    } catch (e) {} }
     // 3️⃣ גיבוי אחרון — Pollinations: לפחות תרגום מילולי, שעברית לא תגיע ל-FLUX (מונעת ג'יבריש/תמונה אקראית).
     if (engPrompt === prompt && !alreadyEng) {
         try {
@@ -6620,7 +6633,7 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
 
     // רשת ביטחון: FLUX מאיית רק אנגלית — מסירים תמיד ערבית ועברית מהפרומפט (מונע ג'יבריש/כיתוב זר בתמונה)
     if (/[؀-ۿݐ-ݿ֐-׿]/.test(engPrompt)) engPrompt = engPrompt.replace(/[؀-ۿݐ-ݿ֐-׿]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-    if (engPrompt.length < 3) engPrompt = 'a highly detailed, high quality illustration';
+    if (engPrompt.length < 3) engPrompt = 'a simple colorful object on a plain studio background, centered, no people, no human faces, no text'; // 🛡️ אם *כל* ההרחבה/תרגום נכשלו (אין נושא) — לעולם לא פרצוף אקראי! אובייקט ניטרלי בלי אנשים (עדיף על "ה-AI השתגע").
 
     // ── 3. Cloudflare FLUX → HuggingFace → Pollinations ──
     const safePrompt = engPrompt.slice(0, 600); // תקרה גבוהה יותר — הפרומפט המורחב (סגנון ChatGPT) עשיר ולא נחתך
