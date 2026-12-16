@@ -8388,6 +8388,9 @@ function renderCalendarCard(cw, ev) {
     // "הוסף ליומן" — הורדת .ics דרך Blob + לחיצה תכנותית (אמין בדפדפן/דסקטופ/אנדרואיד-כרום); אם נכשל → פותח Google Calendar.
     const _icsBtn = wrap.querySelector('#' + uid + '_ics');
     if (_icsBtn) _icsBtn.onclick = () => {
+        // 📱 מובייל/APK (WebView): הורדת Blob של .ics לא עובדת (נכשלת בשקט) — פותחים ישר את Google Calendar עם האירוע מוכן (אמין בכל מכשיר).
+        const _mob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || ('ontouchstart' in window && (!window.BIRGSOL_NATIVE));
+        if (_mob) { try { window.open(gUrl, '_blank', 'noopener'); return; } catch (x) { try { window.location.href = gUrl; return; } catch (y) {} } }
         try {
             const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
             const u = URL.createObjectURL(blob);
@@ -8395,7 +8398,7 @@ function renderCalendarCard(cw, ev) {
             document.body.appendChild(a); a.click();
             setTimeout(() => { try { a.remove(); URL.revokeObjectURL(u); } catch (e) {} }, 1500);
         } catch (e) {
-            try { window.open(gUrl, '_blank', 'noopener'); } catch (x) {}
+            try { window.open(gUrl, '_blank', 'noopener'); } catch (x) { try { window.location.href = gUrl; } catch (y) {} }
         }
     };
     cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
@@ -8458,10 +8461,21 @@ async function _handleCalendar(q) {
         const today = new Date().toLocaleDateString('he-IL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
         const sys = 'Extract a calendar event from the user request. Today is ' + today + '. Reply ONLY compact JSON: {"title":"...","start":"YYYY-MM-DDTHH:MM","end":"","location":"","notes":""}. Compute relative dates ("מחר","יום ראשון הבא") from today. If no time is given use a sensible default like 09:00. If you truly cannot determine a date, set start to "".';
         let ev = null;
+        const _exJson = (txt) => { try { const m = String(txt || '').match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch (e) { return null; } };
+        // 🎯 חילוץ-אירוע דרך *המודל הפעיל באפליקציה* (בקשת דוד) — עקבי עם מה שהמשתמש בחר (AXION=Claude וכו'). callAI מנתב למודל הנבחר; no-op ל-onChunk כדי שלא יצייר למסך.
         try {
-            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0, max_tokens: 300, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(15000) });
-            if (r.ok) { const j = await r.json(); ev = JSON.parse(j?.choices?.[0]?.message?.content || '{}'); }
+            const _resp = await callAI([{ role: 'system', content: sys + '\nOutput ONLY the JSON object and nothing else.' }, { role: 'user', content: q }], function () {}, AbortSignal.timeout(22000));
+            ev = _exJson(_resp);
         } catch (e) {}
+        // 🛟 גיבוי מהיר ואמין אם המודל-הפעיל נכשל/החזיר לא-JSON: llama-3.3-70b (JSON יציב, לא מודל-חשיבה).
+        if ((!ev || !ev.start)) try {
+            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'llama-3.3-70b-versatile', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0, max_tokens: 300, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(14000) });
+            if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; ev = _exJson(_m.content || _m.reasoning_content); }
+        } catch (e) {}
+        if (!ev || !ev.start) { try {
+            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0, max_tokens: 400 }, { signal: AbortSignal.timeout(15000) });
+            if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; const _e2 = _exJson(_m.content || _m.reasoning_content); if (_e2 && _e2.start) ev = _e2; }
+        } catch (e) {} }
         if (!ev || !ev.start) { addMsg('ai', 'לא הצלחתי להבין את התאריך/שעה. תגיד לי מתי (למשל "מחר ב-3 אחה״צ") ומה האירוע.'); try { saveConversation(); } catch (e) {} return; }
         addMsg('ai', 'הכנתי את האירוע — לחץ "הוסף ליומן" (עובד בסמסונג/גוגל):');
         renderCalendarCard(cw, ev);
@@ -8489,10 +8503,14 @@ async function _handleEmail(q) {
         if (q && isFirstMsg) { try { addToHistory(q); } catch (e) {} isFirstMsg = false; }
         let to = '', subject = '', body = '';
         const sys = 'Extract an email from the user request. Reply ONLY compact JSON: {"to":"...","subject":"...","body":"..."}. "to" = the recipient email address if the user gave one, else empty string. "subject" = a short fitting subject line in the user language. "body" = the full email text in the user language, natural and complete (if the user gave only a topic, write a suitable short email). Do NOT add signature placeholders or brackets.';
-        try {
-            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0.3, max_tokens: 700, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(20000) });
-            if (r.ok) { const j = await r.json(); const o = JSON.parse(j?.choices?.[0]?.message?.content || '{}'); to = String(o.to || '').trim(); subject = String(o.subject || '').trim(); body = String(o.body || '').trim(); }
-        } catch (e) {}
+        const _exJson = (txt) => { try { const m = String(txt || '').match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch (e) { return null; } };
+        let o = null;
+        // 🎯 ניסוח-מייל דרך *המודל הפעיל באפליקציה* (בקשת דוד) — עקבי עם מה שהמשתמש בחר.
+        try { const _resp = await callAI([{ role: 'system', content: sys + '\nOutput ONLY the JSON object and nothing else.' }, { role: 'user', content: q }], function () {}, AbortSignal.timeout(24000)); o = _exJson(_resp); } catch (e) {}
+        // 🛟 גיבוי: llama-3.3-70b (JSON יציב), ואז gpt-oss-120b (קוראים גם reasoning_content כי content לעיתים ריק = הבאג).
+        if (!o || (!o.body && !o.subject)) { try { const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'llama-3.3-70b-versatile', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0.3, max_tokens: 700, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(18000) }); if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; const _o2 = _exJson(_m.content || _m.reasoning_content); if (_o2) o = _o2; } } catch (e) {} }
+        if (!o || (!o.body && !o.subject)) { try { const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0.3, max_tokens: 700 }, { signal: AbortSignal.timeout(20000) }); if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; const _o3 = _exJson(_m.content || _m.reasoning_content); if (_o3) o = _o3; } } catch (e) {} }
+        if (o) { to = String(o.to || '').trim(); subject = String(o.subject || '').trim(); body = String(o.body || '').trim(); }
         if (!to) { const m = q.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/); if (m) to = m[0]; }
         if (!body && !subject) { addMsg('ai', _tr('על מה לכתוב את המייל? תגיד לי למי ומה התוכן ואכין טיוטה.')); try { saveConversation(); } catch (e) {} return; }
         const _explicitSend = /שלח|תשלח|תשלחי|שלחי|שגר|\bsend\b/i.test(q);
