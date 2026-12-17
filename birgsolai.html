@@ -2910,11 +2910,13 @@ let freeLeft    = FREE_LIMIT;
 
 /* ── מסלולי פרמיום — מכסות יומיות (תמונות / חיפושים) ── */
 const TIERS = {
-    free: { name:'Birgsol Free', badge:'Free', price:0,  imgLimit:20, searchLimit:40, tokenLimit:50000,  agentLimit:3   },
-    pro:  { name:'Birgsol Pro',  badge:'Pro',  price:3,  imgLimit:25, searchLimit:80, tokenLimit:300000, agentLimit:50  },
-    max:  { name:'Birgsol Max',  badge:'Max',  price:7,  imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  },
-    team: { name:'Birgsol Team', badge:'Team', price:17, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  }
+    free: { name:'Birgsol Free', badge:'Free', price:0,  tokDay:100000,  tokMonth:500000,  tokenLimit:100000,  imgLimit:-1, searchLimit:-1, agentLimit:-1, noCode:true },
+    pro:  { name:'Birgsol Pro',  badge:'Pro',  price:3,  tokDay:500000,  tokWeek:5000000,  tokenLimit:500000,  imgLimit:-1, searchLimit:-1, agentLimit:-1 },
+    max:  { name:'Birgsol Max',  badge:'Max',  price:7,  tokDay:1000000, tokWeek:10000000, tokenLimit:1000000, imgLimit:-1, searchLimit:-1, agentLimit:-1 },
+    team: { name:'Birgsol Team', badge:'Team', price:17, tokDay:-1,      tokWeek:-1,       tokenLimit:-1,      imgLimit:-1, searchLimit:-1, agentLimit:-1 }
 };
+// 💰 עלויות-טוקנים לפעולות — הכל יורד מהמכסה המאוחדת (צ'אט/לייב=טוקנים אמיתיים; אלו לפעולות שאין להן usage ישיר)
+const TOK_COST = { imgGen:10000, imgEdit:25000, searchTavily:2500, searchExa:4000, searchGemini:5000, searchClaude:14000 };
 // 🔁 מיגרציה מהגרסאות הישנות לחדשות (לא לשבור משתמשים קיימים): Base→PRO · Ultra→MAX
 const _TIER_MIGRATE = { basic:'pro', ultra:'max' };
 function _normTier(t){ return (t && _TIER_MIGRATE[t]) || t; }
@@ -2949,7 +2951,7 @@ const MODELS = [
     { id:'3.0',    brand:'BIRGSOL AI 3.0 FLASH', kind:'mistral',    minTier:'free', desc:'עברית סבירה' },
     { id:'3.0pro', brand:'BIRGSOL AI 3.0 PRO',   kind:'cloudflare', minTier:'free', desc:'גיבוי יציב' },
     { id:'flash',  brand:'BIRGSOL AI 3.5 FLASH', kind:'gemini',     minTier:'free', desc:'חכם ומהיר' },
-    { id:'pro',    brand:'BIRGSOL AI 3.5 PRO',   kind:'gptoss',     minTier:'pro',  desc:'הכי חזק, מעולה לקוד' },
+    { id:'pro',    brand:'BIRGSOL AI 3.5 PRO',   kind:'gptoss',     minTier:'free', desc:'הכי חזק, מעולה לקוד' },
     { id:'4.1pro', brand:'BIRGSOL AI 4.1 PRO',   kind:'agentpro',   minTier:'free', desc:'סוכן-קוד מומחה — מוח Nemotron-550B', admin:true },
     { id:'4.1flash', brand:'BIRGSOL AI 4.1 FLASH', kind:'nemotron',  minTier:'free', desc:'מהיר וחזק — מוח Gemini 4', admin:true },
     { id:'axion',  brand:'BIRGSOL Axion 4.1',    kind:'axion',      minTier:'free', desc:'דגל — צוות מודלים (מוח+שופט+קול)', admin:true },
@@ -3021,6 +3023,13 @@ function _quotaLimit(kind) {
     return t.searchLimit; // legacy 'search' — נשמר לתאימות
 }
 function _quotaCount(kind) { return parseInt(localStorage.getItem(_quotaKey(kind)) || '0'); }
+/* ── מכסת-טוקנים תקופתית (בנוסף ליומית) — PRO/MAX=שבועי, FREE=חודשי. מתאפסת בתחילת השבוע/חודש. ── */
+function _weekKey() { const d = new Date(); const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const day = (t.getDay() + 6) % 7; t.setDate(t.getDate() - day + 3); const firstThu = new Date(t.getFullYear(), 0, 4); const wk = 1 + Math.round(((t - firstThu) / 86400000 - 3 + ((firstThu.getDay() + 6) % 7)) / 7); return t.getFullYear() + 'W' + wk; }
+function _monthKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function _periodKind() { const t = TIERS[currentTier] || TIERS.free; if (t.tokWeek != null) return { span: 'w', key: _weekKey(), lim: t.tokWeek, label: 'שבוע' }; if (t.tokMonth != null) return { span: 'm', key: _monthKey(), lim: t.tokMonth, label: 'חודש' }; return null; }
+function _periodQuotaKey(span, key) { return 'birgsol_qp_' + span + '_' + currentUser + '_' + key; }
+function _periodCount() { const p = _periodKind(); if (!p) return 0; return parseInt(localStorage.getItem(_periodQuotaKey(p.span, p.key)) || '0'); }
+function _periodLeft() { const p = _periodKind(); if (!p || p.lim === -1) return Infinity; return p.lim - _periodCount(); }
 function quotaLeft(kind) { // kind: 'img' | 'token' | 'search'
     const lim = _quotaLimit(kind);
     if (lim === -1) return Infinity;
@@ -3035,6 +3044,8 @@ function quotaUse(kind, amount = 1) {
         if (ADMIN_USERS.includes(currentUser)) return; // דוד/מנהלים פטורים
     }
     localStorage.setItem(_quotaKey(kind), _quotaCount(kind) + n);
+    // 📅 טוקנים — צוברים גם במונה התקופתי (שבועי/חודשי)
+    if (kind === 'token') { const p = _periodKind(); if (p) { try { localStorage.setItem(_periodQuotaKey(p.span, p.key), _periodCount() + n); } catch (e) {} } }
     // סנכרון לענן (בין מכשירים) — צוברים דלתא ומזרימים אטומית. מסונכרן לכולם (גם מנהלים — לתצוגה עקבית).
     if (kind === 'token' || kind === 'img') {
         _pendingQuota[kind] = (_pendingQuota[kind] || 0) + n;
@@ -3050,7 +3061,7 @@ function _fmtTokens(n) { return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 
 /* האם מותר לשלוח הודעה? (מכסת טוקנים כללית לכל המודלים) — דוד/מנהלים ו-Ultra ללא הגבלה */
 function _quotaOK() {
     if (ADMIN_USERS.includes(currentUser)) return true;
-    return quotaLeft('token') > 0;
+    return quotaLeft('token') > 0 && _periodLeft() > 0;
 }
 
 /* ── סנכרון מכסה בין מכשירים (ענן) — המכסה נשמרת ב-db/ai_quota_<user>.json, לא רק מקומית ── */
@@ -3577,16 +3588,16 @@ function _renderAdminTiers() {
         + priceRow(L('Free', 'חינם'), '&nbsp;')
         + '<div class="tier-divider"></div><ul class="tier-feats">'
         + feat(L('Models up to BIRGSOL 3.5 PRO', 'מודלים עד BIRGSOL 3.5 PRO'))
-        + feat(L('20 images / day', '20 תמונות ביום'))
-        + feat(L('Daily usage quota', 'מכסת שימוש יומית'))
+        + feat(L('100K tokens / day · 500K / month', '100K טוקנים ליום · 500K לחודש'))
+        + feat(L('Chat, images &amp; search', 'צ׳אט · תמונות · חיפוש'))
         + '</ul><div class="tier-buy" style="background:var(--surf2);color:var(--muted);cursor:default;text-align:center">' + L('Base plan', 'גרסת הבסיס') + '</div></div></div>');
     cards.push('<div class="tier-card"><span class="tier-top-bar" style="background:linear-gradient(to left,#4285F4,#5fa8ff)"></span><div class="tier-body">'
         + '<div class="tier-name">PRO</div><div class="tier-tagline">' + L('For enthusiasts', 'למשתמשים נלהבים') + '</div>'
         + priceRow('$3', perMo)
         + '<div class="tier-divider"></div><ul class="tier-feats">'
         + feat(L('Everything in Free', 'כל מה שב-FREE'))
-        + feat(L('+ Models up to BIRGSOL 4.1 PRO', '+ מודלים עד BIRGSOL 4.1 PRO'))
-        + feat(L('More images & higher quota', 'יותר תמונות ומכסה גבוהה'))
+        + feat(L('+ 4.1 PRO · Code mode &amp; agent', '+ 4.1 PRO · מצב קוד וסוכן'))
+        + feat(L('500K tokens / day · 5M / week', '500K טוקנים ליום · 5M לשבוע'))
         + feat(L('PRO badge', 'תג PRO'))
         + '</ul>' + blackBtn('pro') + '</div></div>');
     cards.push('<div class="tier-card recommended"><span class="tier-rec-badge">' + L('Popular', 'מומלץ') + '</span><span class="tier-top-bar" style="background:linear-gradient(to left,#38bdf8,#38bdf8)"></span><div class="tier-body">'
@@ -3595,7 +3606,7 @@ function _renderAdminTiers() {
         + '<div class="tier-divider"></div><ul class="tier-feats">'
         + feat(L('Everything in PRO', 'כל מה שב-PRO'))
         + feat(L('+ AXION — the elite agent', '+ AXION — סוכן העל'))
-        + feat(L('Huge quota — virtually unlimited', 'מכסה ענקית — כמעט בלתי מוגבלת'))
+        + feat(L('1M tokens / day · 10M / week', '1M טוקנים ליום · 10M לשבוע'))
         + feat(L('MAX badge', 'תג MAX'))
         + '</ul>' + blackBtn('max') + '</div></div>');
     cards.push('<div class="tier-card"><span class="tier-top-bar" style="background:linear-gradient(to left,#38bdf8,#4285F4,#EA4335)"></span><div class="tier-body">'
@@ -4985,6 +4996,12 @@ function getPersona(queryText) {
 }
 
 function setMode(mode) {
+    // 🔒 מצב קוד סגור בתוכנית החינמית (FREE) — הצעת שדרוג
+    if (mode === 'code' && !ADMIN_USERS.includes(currentUser) && TIERS[currentTier] && TIERS[currentTier].noCode) {
+        try { _tierToast('מצב קוד זמין ב-PRO ומעלה — שדרג כדי לפתוח אותו 🚀'); } catch (e) {}
+        try { openPricingModal(); } catch (e) {}
+        return;
+    }
     currentMode = mode;
     localStorage.setItem('birgsol_mode', mode);
     ['normal','code','image','search'].forEach(m => {
@@ -6845,7 +6862,7 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
     }
 
     if (loaded && img.naturalWidth > 0) {
-        quotaUse('img');
+        quotaUse('token', editSrcUrl ? TOK_COST.imgEdit : TOK_COST.imgGen); // 🖼️ תמונה יורדת מהמכסה המאוחדת: עריכה 25K / יצירה 10K
         // מארח את התמונה כקובץ קבוע במאגר שלנו — גם data: וגם קישורים חיצוניים זמניים (fal.media פג בהמשך).
         // כך הקישור עובד תמיד ובכל מכשיר. אם כבר מאורח אצלנו — משאירים.
         let storedSrc = imgSrc;
@@ -9155,8 +9172,12 @@ function _openQuotaMenu(e) {
         const pct = Math.min(100, Math.round(usedTok / t.tokenLimit * 100));
         rows.push([en ? 'Daily tokens' : 'טוקנים ליום', (en ? 'used ' : 'נוצל ') + pct + '%', (en ? 'Resets ' : 'מתחדש ') + _quotaResetStr()]);
     }
-    if (t.imgLimit === -1) rows.push([en ? 'Images' : 'תמונות', en ? 'Unlimited' : 'ללא הגבלה', '']);
-    else rows.push([en ? 'Images' : 'תמונות', _quotaCount('img') + '/' + t.imgLimit, (en ? 'Resets ' : 'מתחדש ') + _quotaResetStr()]);
+    // 📅 טוקנים תקופתיים (שבועי ל-PRO/MAX · חודשי ל-FREE) — תמונות/חיפוש/לייב כבר כלולים במכסת-הטוקנים
+    const _pk = _periodKind();
+    if (!unlimited && _pk && _pk.lim !== -1) {
+        const ppct = Math.min(100, Math.round(_periodCount() / _pk.lim * 100));
+        rows.push([en ? ('This ' + (_pk.span === 'w' ? 'week' : 'month')) : ('ל' + _pk.label), (en ? 'used ' : 'נוצל ') + ppct + '%', _fmtTokens(_pk.lim) + (en ? ' cap' : ' מקס')]);
+    }
 
     const m = document.createElement('div');
     m.id = 'quota-menu';
@@ -13104,7 +13125,13 @@ async function send() {
             // שאילתה: נושא עצמאי → מילולי; מעקב-הקשר → נושא-קודם + מילות-המעקב הנוכחיות (מחיר/צבע/וכו')
             const _followQ = _ctxSubject ? (_ctxSubject + (_subjectWords.length ? ' ' + _subjectWords.join(' ') : '')).trim() : q;
             const _qForSearch = _legalQuery || newsQuery || (_hasSubject ? q : _followQ);
-            if (_searchMode) quotaUse('search'); // סופרים חיפוש מהמכסה היומית
+            if (_searchMode) { // 🔍 חיפוש יורד מהמכסה המאוחדת לפי המנוע: Tavily 2.5K · Gemini 5K · Exa 4K · Claude(AXION) ~14K
+                try {
+                    const _mid = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
+                    const _sc = /axion/i.test(_mid) ? TOK_COST.searchClaude : (/4\.1pro/i.test(_mid) ? TOK_COST.searchExa : (/4\.1flash/i.test(_mid) ? TOK_COST.searchGemini : TOK_COST.searchTavily));
+                    quotaUse('token', _sc);
+                } catch (e) {}
+            }
             const preview = (_qForSearch).length > 38 ? (_qForSearch).slice(0,38)+'…' : (_qForSearch);
             status.innerHTML = `<span class="agent-step"><span class="agent-step-dot"></span><b>${esc2(preview)}</b></span>`;
             status.style.display = 'flex';
