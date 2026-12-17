@@ -3379,6 +3379,43 @@ async function _calendarRead(n) {
     const ev = (d.items || []).map(e => { const s = (e.start && (e.start.dateTime || e.start.date)) || ''; let w = s; try { w = new Date(s).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (x) {} return '• ' + (e.summary || '(ללא כותרת)') + ' — ' + w + (e.location ? ' · ' + e.location : ''); });
     return ev.length ? ('📅 ' + ev.length + ' אירועים קרובים:\n\n' + ev.join('\n')) : 'אין אירועים קרובים ביומן';
 }
+// 📅 הוספה-אוטומטית ליומן Google — הרשאת-יומן נפרדת (calendar.events בלבד = הרשאה "רגישה" ולא "מוגבלת" כמו Gmail → עובדת לכל המשתמשים עם אזהרה חד-פעמית, לא רק test-users). טוקן נפרד מ-Gmail.
+const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+let _gcalTokenClient = null, _gcalToken = null, _gcalExp = 0;
+async function _gcalConnect(interactive) {
+    if (!GOOGLE_API_CLIENT_ID) throw new Error('Google עדיין לא מוגדר (חסר Client ID)');
+    try { const st = JSON.parse(localStorage.getItem('birgsol_gcal_token') || '{}'); if (st.token && st.exp > Date.now() + 60000) { _gcalToken = st.token; _gcalExp = st.exp; } } catch (e) {}
+    if (_gcalToken && _gcalExp > Date.now() + 60000) return _gcalToken;
+    await _gLoadGis();
+    return new Promise((res, rej) => {
+        try {
+            _gcalTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: GOOGLE_API_CLIENT_ID, scope: GCAL_SCOPE,
+                callback: (resp) => { if (resp && resp.access_token) { _gcalToken = resp.access_token; _gcalExp = Date.now() + (resp.expires_in ? resp.expires_in * 1000 : 3300000); try { localStorage.setItem('birgsol_gcal_token', JSON.stringify({ token: _gcalToken, exp: _gcalExp })); } catch (e) {} res(_gcalToken); } else rej(new Error('לא התקבל אישור מ-Google')); },
+                error_callback: (err) => rej(new Error((err && (err.type || err.message)) || 'google oauth')),
+            });
+            _gcalTokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+        } catch (e) { rej(e); }
+    });
+}
+// מוסיף אירוע ליומן הראשי של המשתמש (POST calendar.events). שומר על שעת-הקיר הנכונה ע"י שליחת זמן נאיבי + timeZone. מחזיר את האירוע שנוצר (כולל htmlLink).
+async function _gcalInsert(ev) {
+    const t = await _gcalConnect(true);
+    const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Asia/Jerusalem';
+    const _p2 = n => String(n).padStart(2, '0');
+    const _naive = (d) => d.getFullYear() + '-' + _p2(d.getMonth() + 1) + '-' + _p2(d.getDate()) + 'T' + _p2(d.getHours()) + ':' + _p2(d.getMinutes()) + ':00';
+    const sd = new Date(ev.start); if (isNaN(sd)) throw new Error('תאריך לא תקין');
+    const ed = (ev.end && !isNaN(new Date(ev.end))) ? new Date(ev.end) : new Date(sd.getTime() + 60 * 60000);
+    const body = { summary: ev.title || 'אירוע', start: { dateTime: _naive(sd), timeZone: tz }, end: { dateTime: _naive(ed), timeZone: tz } };
+    if (ev.location) body.location = ev.location;
+    if (ev.notes) body.description = ev.notes;
+    const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (r.status === 401 || r.status === 403) { _gcalToken = null; try { localStorage.removeItem('birgsol_gcal_token'); } catch (e) {} throw new Error('calendar-auth'); }
+    if (!r.ok) { let em = ''; try { em = (await r.json()).error.message; } catch (x) {} throw new Error('Calendar ' + r.status + (em ? ': ' + em : '')); }
+    return r.json();
+}
 // ✉️ שליחת מייל דרך ה-Gmail של המשתמש (Gmail API, הרשאת gmail.send) — RFC822 מקודד base64url, תומך עברית/UTF-8.
 async function _gmailSend(to, subject, body) {
     const t = await _googleConnect(false);
@@ -8408,8 +8445,8 @@ function renderCalendarCard(cw, ev) {
     cw.appendChild(wrap);
     // "הוסף ליומן" — הורדת .ics דרך Blob + לחיצה תכנותית (אמין בדפדפן/דסקטופ/אנדרואיד-כרום); אם נכשל → פותח Google Calendar.
     const _icsBtn = wrap.querySelector('#' + uid + '_ics');
-    if (_icsBtn) _icsBtn.onclick = () => {
-        // 📱 מובייל/APK (WebView): הורדת Blob של .ics לא עובדת (נכשלת בשקט) — פותחים ישר את Google Calendar עם האירוע מוכן (אמין בכל מכשיר).
+    // נפילה-חזרה: פתיחת Google Calendar מוכן (מובייל) / הורדת .ics (דסקטופ) — השיטה הידנית.
+    const _calFallback = () => {
         const _mob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || ('ontouchstart' in window && (!window.BIRGSOL_NATIVE));
         if (_mob) { try { window.open(gUrl, '_blank', 'noopener'); return; } catch (x) { try { window.location.href = gUrl; return; } catch (y) {} } }
         try {
@@ -8420,6 +8457,26 @@ function renderCalendarCard(cw, ev) {
             setTimeout(() => { try { a.remove(); URL.revokeObjectURL(u); } catch (e) {} }, 1500);
         } catch (e) {
             try { window.open(gUrl, '_blank', 'noopener'); } catch (x) { try { window.location.href = gUrl; } catch (y) {} }
+        }
+    };
+    if (_icsBtn) _icsBtn.onclick = async () => {
+        // ✨ ניסיון הוספה אוטומטית ליומן Google (הרשאת calendar.events — פופ-אפ הסכמה חד-פעמי). אם המשתמש מבטל/נכשל → השיטה הידנית.
+        const _orig = _icsBtn.textContent;
+        _icsBtn.disabled = true; _icsBtn.textContent = 'מוסיף ליומן…';
+        try {
+            const created = await _gcalInsert(ev);
+            _icsBtn.textContent = '✓ נוסף ליומן!'; _icsBtn.style.background = '#16a34a'; _icsBtn.style.cursor = 'default';
+            if (created && created.htmlLink) {
+                const vlink = document.createElement('a');
+                vlink.href = created.htmlLink; vlink.target = '_blank'; vlink.rel = 'noopener';
+                vlink.textContent = 'פתח ביומן ›';
+                vlink.style.cssText = 'display:inline-flex;align-items:center;background:transparent;border:1px solid var(--border);color:var(--text);padding:9px 16px;border-radius:12px;text-decoration:none';
+                _icsBtn.parentNode.appendChild(vlink);
+            }
+        } catch (e) {
+            // ביטול / אין הרשאה / שגיאה → חזרה לשיטה הידנית
+            _icsBtn.disabled = false; _icsBtn.textContent = _orig;
+            _calFallback();
         }
     };
     cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
@@ -8498,7 +8555,7 @@ async function _handleCalendar(q) {
             if (r.ok) { const j = await r.json(); const _m = j?.choices?.[0]?.message || {}; const _e2 = _exJson(_m.content || _m.reasoning_content); if (_e2 && _e2.start) ev = _e2; }
         } catch (e) {} }
         if (!ev || !ev.start) { addMsg('ai', 'לא הצלחתי להבין את התאריך/שעה. תגיד לי מתי (למשל "מחר ב-3 אחה״צ") ומה האירוע.'); try { saveConversation(); } catch (e) {} return; }
-        addMsg('ai', 'הכנתי את האירוע — לחץ "הוסף ליומן" (עובד בסמסונג/גוגל):');
+        addMsg('ai', 'הכנתי את האירוע — לחץ "הוסף ליומן" ואוסיף אותו אוטומטית ליומן Google שלך:');
         renderCalendarCard(cw, ev);
         try { saveConversation(); } catch (e) {}
     } finally { busy = false; updateBtn(); }
