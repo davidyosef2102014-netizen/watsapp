@@ -3049,6 +3049,7 @@ function quotaUse(kind, amount = 1) {
     // סנכרון לענן (בין מכשירים) — צוברים דלתא ומזרימים אטומית. מסונכרן לכולם (גם מנהלים — לתצוגה עקבית).
     if (kind === 'token' || kind === 'img') {
         _pendingQuota[kind] = (_pendingQuota[kind] || 0) + n;
+        if (kind === 'token') _pendingQuota.pt = (_pendingQuota.pt || 0) + n; // 📅 דלתא תקופתית (שבועי/חודשי) — מסתנכרנת לענן כמו היומי
         _scheduleQuotaFlush();
     }
     if (kind === 'token' && typeof _tokenMeter === 'function') { try { _tokenMeter(); } catch (e) {} }
@@ -3065,7 +3066,7 @@ function _quotaOK() {
 }
 
 /* ── סנכרון מכסה בין מכשירים (ענן) — המכסה נשמרת ב-db/ai_quota_<user>.json, לא רק מקומית ── */
-let _pendingQuota = { token: 0, img: 0 };
+let _pendingQuota = { token: 0, img: 0, pt: 0 };
 let _quotaFlushTimer = null;
 function _quotaCloudPath() { return 'db/ai_quota_' + currentUser + '.json'; }
 async function _loadQuotaCloud() {
@@ -3078,6 +3079,11 @@ async function _loadQuotaCloud() {
                 localStorage.setItem(_quotaKey('token'), Math.max(_quotaCount('token'), q.token || 0));
                 if (q.img != null) localStorage.setItem(_quotaKey('img'), Math.max(_quotaCount('img'), q.img || 0));
             }
+            // 📅 תקופתי (שבועי/חודשי) — אם מפתח-התקופה בענן תואם, קח את הגבוה (סנכרון בין מכשירים כמו היומי)
+            const _p = _periodKind();
+            if (_p && q && q.pKey === (_p.span + ':' + _p.key) && q.pt != null) {
+                localStorage.setItem(_periodQuotaKey(_p.span, _p.key), Math.max(_periodCount(), q.pt || 0));
+            }
         } catch (e) {}
     }
     if (typeof _tokenMeter === 'function') { try { _tokenMeter(); } catch (e) {} }
@@ -3089,25 +3095,31 @@ function _scheduleQuotaFlush() {
 }
 async function _flushQuotaCloud() {
     if (!currentUser) return;
-    const dt = _pendingQuota.token, di = _pendingQuota.img;
-    if (!dt && !di) return;
-    _pendingQuota = { token: 0, img: 0 };
+    const dt = _pendingQuota.token, di = _pendingQuota.img, dp = _pendingQuota.pt;
+    if (!dt && !di && !dp) return;
+    _pendingQuota = { token: 0, img: 0, pt: 0 };
     const today = _localDateStr();
+    const _p = _periodKind();
+    const pKey = _p ? (_p.span + ':' + _p.key) : '';
     let totals = null;
     try {
         await ghUpdate(_quotaCloudPath(), data => {
-            if (!data || data.date !== today) data = { date: today, token: 0, img: 0 };
+            data = data || {};
+            if (data.date !== today) { data.date = today; data.token = 0; data.img = 0; } // איפוס יומי (לפי תאריך) — עצמאי
+            if (data.pKey !== pKey) { data.pKey = pKey; data.pt = 0; }                     // איפוס תקופתי (לפי מפתח שבוע/חודש) — עצמאי
             data.token = (data.token || 0) + dt;
             data.img = (data.img || 0) + di;
+            data.pt = (data.pt || 0) + dp;
             totals = data;
             return data;
         });
         if (totals) {
             localStorage.setItem(_quotaKey('token'), totals.token);
             localStorage.setItem(_quotaKey('img'), totals.img);
+            if (_p && totals.pKey === pKey) { try { localStorage.setItem(_periodQuotaKey(_p.span, _p.key), totals.pt); } catch (e) {} }
             if (typeof _tokenMeter === 'function') { try { _tokenMeter(); } catch (e) {} }
         }
-    } catch (e) { _pendingQuota.token += dt; _pendingQuota.img += di; } // כשל — הדלתא כבר במונה המקומי, ננסה שוב בפעם הבאה
+    } catch (e) { _pendingQuota.token += dt; _pendingQuota.img += di; _pendingQuota.pt += dp; } // כשל — הדלתא כבר במונה המקומי, ננסה שוב בפעם הבאה
 }
 
 /* ── login — ענן בלבד ── */
