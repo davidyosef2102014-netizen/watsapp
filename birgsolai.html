@@ -1585,7 +1585,7 @@
             <li><span class="ck">✓</span> <span data-i18n="pf_basic_tok">מכסת שימוש · 300K טוקנים ביום</span></li>
             <li><span class="ck">✓</span> <span data-i18n="pf_basic_badge">תג Basic</span></li>
           </ul>
-          <div class="tier-buy" onclick="requestUpgrade('basic')" style="background:linear-gradient(135deg,#4285F4,#5fa8ff);text-align:center;cursor:pointer" data-i18n="request_upgrade_btn">בקש שדרוג</div>
+          <div class="tier-buy" onclick="requestUpgrade('pro')" style="background:linear-gradient(135deg,#4285F4,#5fa8ff);text-align:center;cursor:pointer" data-i18n="request_upgrade_btn">בקש שדרוג</div>
         </div>
       </div>
 
@@ -1622,7 +1622,7 @@
             <li><span class="ck">✓</span> <span data-i18n="pf_ultra_use">שימוש ללא הגבלה</span></li>
             <li><span class="ck">✓</span> <span data-i18n="pf_ultra_badge">תג Ultra מיוחד</span></li>
           </ul>
-          <div class="tier-buy" onclick="requestUpgrade('ultra')" style="background:linear-gradient(135deg,#38bdf8,#4facff,#4285F4);text-align:center;cursor:pointer" data-i18n="request_upgrade_btn">בקש שדרוג</div>
+          <div class="tier-buy" onclick="requestUpgrade('max')" style="background:linear-gradient(135deg,#38bdf8,#4facff,#4285F4);text-align:center;cursor:pointer" data-i18n="request_upgrade_btn">בקש שדרוג</div>
         </div>
       </div>
 
@@ -2537,7 +2537,7 @@ function renderAdminUsers(cloudUsers) {
     names.forEach(name => {
         const u = cloudUsers[name];
         const date = u.createdAt ? new Date(u.createdAt).toLocaleDateString('he-IL') : '—';
-        const curT = TIERS[u.tier] ? u.tier : 'free';
+        const curT = TIERS[_normTier(u.tier)] ? _normTier(u.tier) : 'free';
 
         const rowEl = document.createElement('div'); rowEl.className = 'admin-row';
         const info = document.createElement('div'); info.className = 'admin-row-info';
@@ -2910,15 +2910,17 @@ let freeLeft    = FREE_LIMIT;
 
 /* ── מסלולי פרמיום — מכסות יומיות (תמונות / חיפושים) ── */
 const TIERS = {
-    free:  { name:'Birgsol Free',  badge:'Free',    price:0,   imgLimit:20, searchLimit:40, tokenLimit:50000,  agentLimit:3   },
-    basic: { name:'Birgsol Basic', badge:'Basic',   price:50,  imgLimit:10, searchLimit:55, tokenLimit:80000,  agentLimit:15  },
-    pro:   { name:'Birgsol Pro',   badge:'Pro',     price:200, imgLimit:25, searchLimit:80, tokenLimit:300000, agentLimit:50  },
-    ultra: { name:'Birgsol Ultra', badge:'Ultra', price:450, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  },
-    team:  { name:'Birgsol Team',  badge:'Team',  price:900, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  }
+    free: { name:'Birgsol Free', badge:'Free', price:0,  imgLimit:20, searchLimit:40, tokenLimit:50000,  agentLimit:3   },
+    pro:  { name:'Birgsol Pro',  badge:'Pro',  price:3,  imgLimit:25, searchLimit:80, tokenLimit:300000, agentLimit:50  },
+    max:  { name:'Birgsol Max',  badge:'Max',  price:7,  imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  },
+    team: { name:'Birgsol Team', badge:'Team', price:17, imgLimit:-1, searchLimit:-1, tokenLimit:-1,     agentLimit:-1  }
 };
+// 🔁 מיגרציה מהגרסאות הישנות לחדשות (לא לשבור משתמשים קיימים): Base→PRO · Ultra→MAX
+const _TIER_MIGRATE = { basic:'pro', ultra:'max' };
+function _normTier(t){ return (t && _TIER_MIGRATE[t]) || t; }
 
 /* ── בורר מודלים: שמות מותג לפי המודל האמיתי + זמינות לפי גרסה ── */
-const TIER_RANK = { free:0, basic:1, pro:2, ultra:3, team:4 };
+const TIER_RANK = { free:0, pro:1, max:2, team:3 };
 
 /* ═══ שער-השקה (Series 4.1) — בשנייה שהטיימר נגמר (חמישי 17.12 00:00) האפליקציה עוברת ללינאפ החדש ═══
    לפני ההשקה: המודלים החדשים (4.1/AXION) נעולים למנהל בלבד (בדיקות). אחרי: נפתחים לפי התוכנית.
@@ -2928,17 +2930,17 @@ const LAUNCH_TS = Date.parse('2026-12-17T00:00:00+02:00');
 function _launched() { try { if (localStorage.getItem('bs_force_launch') === '1' && typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) return true; } catch (e) {} return Date.now() >= LAUNCH_TS; }
 function _isAdminUser() { return typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser); }
 // PRO ומעלה (משלם) — מקבל עד 4.1 PRO + תמונות + חיפוש. (Base+Pro+Ultra+Team כולם ≥ PRO.)
-function _proUser() { if (_isAdminUser()) return true; return _launched() && (currentTier === 'basic' || currentTier === 'pro' || currentTier === 'ultra' || currentTier === 'team'); }
+function _proUser() { if (_isAdminUser()) return true; return _launched() && (currentTier === 'pro' || currentTier === 'max' || currentTier === 'team'); }
 // MAX/TEAM — מקבל את הכל כולל AXION. (Ultra→MAX, Team.)
-function _maxUser() { if (_isAdminUser()) return true; return _launched() && (currentTier === 'ultra' || currentTier === 'team'); }
+function _maxUser() { if (_isAdminUser()) return true; return _launched() && (currentTier === 'max' || currentTier === 'team'); }
 function _axionAllowed() { return _maxUser(); }
 // שם-התוכנית להצגה אחרי ההשקה (FREE/PRO/MAX/TEAM). לפני ההשקה — השמות הישנים.
 function _displayTierName() {
     if (!_launched()) return (TIERS[currentTier] && TIERS[currentTier].badge) || 'Free';
     if (currentTier === 'free') return 'FREE';
-    if (currentTier === 'ultra') return 'MAX';
+    if (currentTier === 'max') return 'MAX';
     if (currentTier === 'team') return 'TEAM';
-    return 'PRO'; // basic/pro → PRO
+    return 'PRO';
 }
 // סולם דירוג (נמוך→גבוה): כל שם = מנוע שעונה ראשון. כולם נופלים דרך כל המנועים לגיבוי (אחזקה מקסימלית).
 const MODELS = [
@@ -3473,7 +3475,7 @@ function _notifyLogin(mail, isNew, name) {
 
 /* ── premium check — הגרסה נקבעת בענן ע"י המנהל (ניהול משתמשים) ── */
 function checkPremium() {
-    currentTier = localStorage.getItem('birgsol_tier_' + currentUser) || 'free';
+    currentTier = _normTier(localStorage.getItem('birgsol_tier_' + currentUser) || 'free');
     if (!TIERS[currentTier]) currentTier = 'free';
     isPremium = currentTier !== 'free';
     if (typeof _updateModelChip === 'function') _updateModelChip(); // עדכן את בורר המודלים לפי הגרסה
@@ -3582,7 +3584,7 @@ async function doPurchaseTier(tierId) {
     const tier = TIERS[tierId];
     const code = await _prompt(_trf('להפעלת {name} הזן קוד הפעלה:', { name: tier.name }));
     if (!code) return;
-    const validCodes = { basic:'BIRG50', pro:'BIRG200', ultra:'BIRG450' };
+    const validCodes = { pro:'BIRG3', max:'BIRG7', team:'BIRG17' };
     if (code.toUpperCase() !== validCodes[tierId]) { _alert('קוד שגוי.'); return; }
 
     localStorage.setItem('birgsol_tier_' + currentUser, tierId);
@@ -3709,7 +3711,7 @@ async function adminGenCodes() {
 function syncTierFromCloud(user, rec) {
     if (!rec) return;
     const expired = rec.tierUntil && rec.tierUntil < Date.now();
-    const cloudTier = (!expired && TIERS[rec.tier]) ? rec.tier : 'free';
+    const cloudTier = (!expired && TIERS[_normTier(rec.tier)]) ? _normTier(rec.tier) : 'free';
     // ההודעה מופיעה רק כשהגרסה בענן שונה ממה שהמכשיר הזה מכיר — פעם אחת, בלי חזרות
     const prev = localStorage.getItem('birgsol_tier_' + user);
     try { localStorage.setItem('birgsol_tier_' + user, cloudTier); } catch {}
@@ -9119,7 +9121,7 @@ function _openQuotaMenu(e) {
             (r[2] ? '<span style="color:var(--muted,#999);font-size:11px;white-space:nowrap">' + r[2] + '</span>' : '') +
             '</div>';
     });
-    if (currentTier !== 'ultra') html += '<button type="button" onclick="_closeQuotaMenu();openPricingModal()" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:10px;padding:9px;font-weight:700;font-size:12.5px;cursor:pointer;font-family:inherit">' + (en ? 'Upgrade plan' : 'שדרג גרסה') + '</button>';
+    if (currentTier !== 'max' && currentTier !== 'team') html += '<button type="button" onclick="_closeQuotaMenu();openPricingModal()" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:10px;padding:9px;font-weight:700;font-size:12.5px;cursor:pointer;font-family:inherit">' + (en ? 'Upgrade plan' : 'שדרג גרסה') + '</button>';
     m.innerHTML = html;
     document.body.appendChild(m);
     setTimeout(() => document.addEventListener('click', _quotaMenuOutside), 0);
@@ -10352,9 +10354,9 @@ function _isBrowserLook(q) {
 async function browserLook(q, opts) {
     opts = opts || {};
     // שער PRO/ULTRA (מנהל פטור)
-    if (currentTier !== 'pro' && currentTier !== 'ultra' && !ADMIN_USERS.includes(currentUser)) {
+    if (currentTier !== 'pro' && currentTier !== 'max' && currentTier !== 'team' && !ADMIN_USERS.includes(currentUser)) {
         if (!opts.skipUser) addMsg('user', q);
-        const r = addMsg('ai', 'ראיית הדפדפן זמינה ל-Pro ו-Ultra בלבד. שדרג כדי ש-BIRGSOL יוכל להסתכל בדפדפן שלך.');
+        const r = addMsg('ai', 'ראיית הדפדפן זמינה ל-PRO ומעלה בלבד. שדרג כדי ש-BIRGSOL יוכל להסתכל בדפדפן שלך.');
         return;
     }
     if (!opts.skipUser) addMsg('user', q);
@@ -11760,9 +11762,9 @@ async function _browserAgent(goal, opts) {
     const _admin = ADMIN_USERS.includes(currentUser);
     // 💎 מצב "סולו" ל-AXION בסוכן-הדפדפן (Sonnet לבד): בלי פה/מתכנן — רואים רק את מחשבות המודל.
     const _solo = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
-    if (currentTier !== 'pro' && currentTier !== 'ultra' && !_admin) {
+    if (currentTier !== 'pro' && currentTier !== 'max' && currentTier !== 'team' && !_admin) {
         if (!opts.skipUser) addMsg('user', goal);
-        addMsg('ai', 'סוכן הדפדפן זמין ל-Pro ו-Ultra בלבד. שדרג כדי ש-BIRGSOL יפעל בדפדפן עבורך.');
+        addMsg('ai', 'סוכן הדפדפן זמין ל-PRO ומעלה בלבד. שדרג כדי ש-BIRGSOL יפעל בדפדפן עבורך.');
         return;
     }
     _agUseCloud = false; _cbId = null; // ☁️ איפוס גיבוי-הענן בתחילת כל ריצה
@@ -12862,7 +12864,7 @@ async function send() {
         messages[0].content += `\n\n[רקע-זהות — לשימוש רק אם נשאלת] שמך הוא "BIRGSOL AI" (בלי מספר גרסה), נבנית ע"י דוד יוסף זאבי. השתמש בזה אך ורק אם המשתמש שואל ישירות מי אתה / מה שמך / איזה AI אתה — ואז ענה "אני BIRGSOL AI". אם שואלים במפורש על איזה מודל אתה רץ — ציין "${_brand}". ⚠️ בכל מקרה אחר אל תזכיר את שמך או את הזהות שלך מיוזמתך — פשוט ענה לגופו של עניין על מה שהמשתמש אמר. אל תמציא שמות מודלים חיצוניים.`;
         messages[0].content += `\n\n[היכולות שלך — יש לך את כולן בפועל, לעולם אל תגיד שאין לך אותן]:\n✔️ ליצור תמונות מתיאור — כשמבקשים "צור/צייר/תעשה תמונה/איור/לוגו" פלוט שורת [IMAGE: description in English] והמערכת מייצרת אותה באמת.\n✔️ לערוך תמונות שהמשתמש מעלה — כשהוא מעלה תמונה ומבקש שינוי, המערכת עורכת אותה באמת ברמת הפיקסלים. לעולם אל תגיד "אני לא יכול לערוך תמונות" — אתה כן יכול, וזה עובד.\n✔️ לראות ולנתח תמונות שהמשתמש מעלה (ראייה ממשית).\n✔️ לחפש מידע חי ועדכני באינטרנט ([SEARCH]).\n✔️ לקרוא מסמכים מצורפים (Word/PDF/Excel/טקסט).\n✔️ לכתוב ולהריץ קוד.\nכשמבקשים ממך משהו שאחת היכולות האלה מכסה — פשוט בצע, אל תסרב ואל תמעיט בעצמך.\n⚠️ פתרון הפניות בתמונות: כשמבקשים "צור איור של זה" / "תמונה של זה" / "תצייר את זה" — המילה "זה" מתייחסת ל**נושא האחרון שדיברתם עליו בשיחה**. כלול אותו במפורש ובמלואו בתוך [IMAGE: ...]. לעולם אל תיצור נושא אקראי שלא קשור לשיחה (למשל "שלג") — אם באמת לא ברור למה הכוונה, שאל.`;
         // 🤖 סוכן דפדפן — המודל מחליט לבד מתי להפעיל (Pro/Ultra/מנהל)
-        if (currentTier === 'pro' || currentTier === 'ultra' || ADMIN_USERS.includes(currentUser)) {
+        if (currentTier === 'pro' || currentTier === 'max' || currentTier === 'team' || ADMIN_USERS.includes(currentUser)) {
             messages[0].content += `\n\n[סוכן דפדפן — יכולת אמת] יש לך זרוע שפועלת בדפדפן של המשתמש: נכנסת לאתרים, לוחצת, ממלאת ושולחת טפסים, חוקרת דפים. כשהמשתמש מבקש **לבצע פעולה בדפדפן או באתר** (להיכנס לאתר מסוים, ללחוץ, למלא/לשלוח טופס, לחפש באתר ספציפי ולפתוח תוצאה, להזמין, להירשם, "תיכנס ל...", "תחפש ב<אתר>", "תלחץ", "תמלא") — פלוט **שורה אחת בלבד ותו לא**: [AGENT: <תיאור המשימה המלא באנגלית>]. המערכת תפעיל את הסוכן שיבצע זאת בפועל בדפדפן. השתמש בזה **רק** לפעולות אמת בדפדפן — לשאלת ידע כללית פשוט תענה כרגיל (אל תפלוט AGENT). דוגמאות: "תיכנס לוויקיפדיה ותחפש חתול" → [AGENT: go to wikipedia.org, search for "cat" and open the article]; "תזמין לי תור באתר X" → [AGENT: on site X, book an appointment ...].`;
         }
         // 🖥️ מצב דסקטופ — למודל יש טרמינל אמיתי + קבצים (כמו Claude Code)
@@ -14322,63 +14324,5 @@ async function _speakWithBrowserTTS(text) {
 
 </script>
 
-<!-- ═══ BIRGSOL 4.1 Launch Countdown — floating, dismissible (all users) ═══ -->
-<style>
-  #bsCountdown{position:fixed;inset-inline-start:22px;top:74px;z-index:1400;width:268px;padding:18px 18px 16px;border-radius:22px;
-    background:linear-gradient(160deg, rgba(27,42,78,.94) 0%, rgba(42,30,58,.94) 46%, rgba(72,38,30,.94) 100%);
-    box-shadow:0 18px 54px rgba(0,0,0,.45), 0 0 0 1px rgba(244,207,148,.22) inset, 0 0 36px rgba(244,207,148,.09);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#eef2fb;font-family:'Nunito',system-ui,sans-serif;
-    animation:bsFloat 6s ease-in-out infinite;overflow:hidden}
-  #bsCountdown::before{content:"";position:absolute;inset:0;border-radius:22px;pointer-events:none;
-    background:radial-gradient(120px 60px at 78% 0%, rgba(232,106,42,.33), transparent 70%),radial-gradient(120px 70px at 12% 8%, rgba(56,189,208,.17), transparent 70%)}
-  #bsCountdown::after{content:"";position:absolute;top:0;left:-60%;width:60%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent);animation:bsShine 5.5s ease-in-out infinite;pointer-events:none}
-  @keyframes bsFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-  @keyframes bsShine{0%{left:-60%}55%,100%{left:120%}}
-  #bsCountdown .bs-close{position:absolute;top:10px;inset-inline-end:11px;width:25px;height:25px;border-radius:50%;border:none;background:rgba(255,255,255,.08);color:#cdd6ea;font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;z-index:3}
-  #bsCountdown .bs-close:hover{background:rgba(255,255,255,.2);color:#fff;transform:rotate(90deg)}
-  #bsCountdown .bs-kick{font-weight:800;font-size:10px;letter-spacing:.28em;color:#f4cf94;opacity:.9;position:relative;z-index:2}
-  #bsCountdown .bs-title{font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:20px;line-height:1.12;margin-top:4px;background:linear-gradient(95deg,#f4cf94 10%,#ffe9c7 45%,#7fe3df 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;position:relative;z-index:2}
-  #bsCountdown .bs-title b{font-weight:700}
-  #bsCountdown .bs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px;position:relative;z-index:2}
-  #bsCountdown .bs-cell{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 2px 6px;text-align:center}
-  #bsCountdown .bs-num{font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:23px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
-  #bsCountdown .bs-lab{font-weight:700;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0cc;margin-top:4px}
-  #bsCountdown .bs-cell.pulse .bs-num{animation:bsPulse .9s ease}
-  @keyframes bsPulse{0%{transform:scale(1);color:#fff}30%{transform:scale(1.16);color:#f4cf94}100%{transform:scale(1);color:#fff}}
-  #bsCountdown .bs-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:12px;font-weight:700;font-size:11px;color:#f0dcc2;position:relative;z-index:2}
-  #bsCountdown .bs-dot{width:7px;height:7px;border-radius:50%;background:#f4cf94;box-shadow:0 0 10px #f4cf94;animation:bsBlink 1.6s ease-in-out infinite}
-  @keyframes bsBlink{0%,100%{opacity:1}50%{opacity:.35}}
-  #bsCountdown.live .bs-grid{display:none}
-  #bsCountdown .bs-livebig{display:none;margin-top:12px;font-family:'Fredoka','Nunito',sans-serif;font-weight:700;font-size:20px;text-align:center;color:#fff;position:relative;z-index:2}
-  #bsCountdown.live .bs-livebig{display:block;animation:bsPulse 1s ease infinite}
-  #bsReopen{position:fixed;top:74px;inset-inline-start:22px;z-index:1399;display:none;background:linear-gradient(100deg,#f4cf94,#7fe3df);color:#06121a;border:none;border-radius:30px;padding:9px 16px;font-family:'Fredoka','Nunito',sans-serif;font-weight:600;font-size:12.5px;cursor:pointer;box-shadow:0 10px 28px rgba(244,207,148,.3)}
-  @media(max-width:560px){#bsCountdown{width:218px;inset-inline-start:12px;top:66px;padding:14px 14px 13px}#bsReopen{inset-inline-start:12px;top:66px}}
-</style>
-<div id="bsCountdown" dir="ltr" aria-live="polite">
-  <button class="bs-close" title="Close" aria-label="Close" onclick="bsCloseCountdown()">✕</button>
-  <div class="bs-kick">BIRGSOL · LAUNCH</div>
-  <div class="bs-title"><b>Series 4.1</b> releases in</div>
-  <div class="bs-grid">
-    <div class="bs-cell" id="bsC-d"><div class="bs-num">--</div><div class="bs-lab">Days</div></div>
-    <div class="bs-cell" id="bsC-h"><div class="bs-num">--</div><div class="bs-lab">Hours</div></div>
-    <div class="bs-cell" id="bsC-m"><div class="bs-num">--</div><div class="bs-lab">Mins</div></div>
-    <div class="bs-cell" id="bsC-s"><div class="bs-num">--</div><div class="bs-lab">Secs</div></div>
-  </div>
-  <div class="bs-livebig">It's live now!</div>
-  <div class="bs-foot"><span class="bs-dot"></span><span>Thursday · 00:00</span></div>
-</div>
-<button id="bsReopen" onclick="bsOpenCountdown()">Launch timer</button>
-<script>
-(function(){
-  var BS_TARGET = new Date('2026-12-17T00:00:00+02:00').getTime();
-  var bsPrev = {d:null,h:null,m:null,s:null};
-  function bsSet(id,key,val){var cell=document.getElementById(id);if(!cell)return;var n=cell.querySelector('.bs-num');var s=String(val).padStart(2,'0');if(n.textContent!==s){n.textContent=s;if(bsPrev[key]!==null){cell.classList.remove('pulse');void cell.offsetWidth;cell.classList.add('pulse');}bsPrev[key]=val;}}
-  function bsTick(){var el=document.getElementById('bsCountdown');if(!el)return;var diff=BS_TARGET-Date.now();if(diff<=0){el.classList.add('live');return;}bsSet('bsC-d','d',Math.floor(diff/86400000));bsSet('bsC-h','h',Math.floor(diff%86400000/3600000));bsSet('bsC-m','m',Math.floor(diff%3600000/60000));bsSet('bsC-s','s',Math.floor(diff%60000/1000));}
-  window.bsCloseCountdown=function(){var c=document.getElementById('bsCountdown'),r=document.getElementById('bsReopen');if(c)c.style.display='none';if(r)r.style.display='block';try{localStorage.setItem('bs_countdown_closed','1');}catch(e){}};
-  window.bsOpenCountdown=function(){var c=document.getElementById('bsCountdown'),r=document.getElementById('bsReopen');if(c)c.style.display='block';if(r)r.style.display='none';try{localStorage.removeItem('bs_countdown_closed');}catch(e){}};
-  try{if(localStorage.getItem('bs_countdown_closed')==='1'){var c=document.getElementById('bsCountdown'),r=document.getElementById('bsReopen');if(c)c.style.display='none';if(r)r.style.display='block';}}catch(e){}
-  bsTick();setInterval(bsTick,1000);
-})();
-</script>
 </body>
 </html>
