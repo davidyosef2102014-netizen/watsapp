@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "3.8",
+  "versionCode": 5,
+  "versionName": "3.9",
   "url": "https://github.com/davidyosef2102014-netizen/watsapp/releases/download/apk-latest/BIRGSOL-AI.apk",
-  "notes": "תיקון העלאת תמונות מהגלריה + מעדכן אוטומטי חדש (עדכונים יגיעו לבד מעכשיו)"
+  "notes": "היומן עכשיו נוסף לבד! כשתבקש לקבוע פגישה ותלחץ 'הוסף ליומן' — האירוע ייכנס אוטומטית ליומן שלך, בלי שום אישור."
 }
