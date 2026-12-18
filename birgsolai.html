@@ -8505,14 +8505,25 @@ function renderCalendarCard(cw, ev) {
         }
     };
     if (_icsBtn) _icsBtn.onclick = async () => {
-        // 📱 ב-APK (WebView אנדרואיד) Google חוסם OAuth (disallowed_useragent) → אין הוספה-אוטומטית.
-        //    פותחים ישירות את Google Calendar מוכן-מראש (סינכרוני, שומר על ה-user-gesture כדי שהפופ-אפ לא ייחסם). המשתמש לוחץ "שמור".
+        const _orig = _icsBtn.textContent;
+        // 📱 ב-APK (WebView אנדרואיד) Google חוסם OAuth — אבל יש גשר נייטיב שכותב ישירות ליומן המכשיר
+        //    (CalendarContract), שמסתנכרן אוטומטית ל-Google Calendar. הוספה שקטה לגמרי, בלי popup ובלי לצאת.
         if (/BirgsolApp/i.test(navigator.userAgent || '')) {
+            if (window.BIRGSOL_CALENDAR && window.BIRGSOL_CALENDAR.addEvent) {
+                try {
+                    const _sMs = new Date(ev.start).getTime();
+                    const _eMs = (ev.end && !isNaN(new Date(ev.end))) ? new Date(ev.end).getTime() : (_sMs + 3600000);
+                    const _r = window.BIRGSOL_CALENDAR.addEvent(ev.title || 'אירוע', String(_sMs), String(_eMs), ev.location || '', ev.notes || '');
+                    if (_r === 'ok') { _icsBtn.textContent = '✓ נוסף ליומן!'; _icsBtn.style.background = '#16a34a'; _icsBtn.style.cursor = 'default'; return; }
+                    if (_r === 'no-perm') { _icsBtn.disabled = false; _icsBtn.textContent = 'אשר הרשאת יומן ולחץ שוב'; setTimeout(() => { try { _icsBtn.textContent = _orig; } catch (e) {} }, 3500); return; }
+                    // שגיאה אחרת → נפילה ל-Google Calendar המוכן למטה
+                } catch (e) {}
+            }
+            // אין גשר (APK ישן) או נכשל → פותחים Google Calendar מוכן-מראש (המשתמש לוחץ "שמור")
             try { window.open(gUrl, '_blank', 'noopener'); } catch (e) { try { window.location.href = gUrl; } catch (x) {} }
             return;
         }
         // ✨ דפדפן אמיתי: ניסיון הוספה אוטומטית ליומן Google (הרשאת calendar.events — פופ-אפ הסכמה חד-פעמי). אם המשתמש מבטל/נכשל → השיטה הידנית.
-        const _orig = _icsBtn.textContent;
         _icsBtn.disabled = true; _icsBtn.textContent = 'מוסיף ליומן…';
         try {
             const created = await _gcalInsert(ev);
