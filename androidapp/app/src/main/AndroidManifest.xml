@@ -44,7 +44,13 @@
                 android:resource="@xml/file_paths"/>
         </provider>
 
-        <!-- ⏰ מקלט אזעקות-תזכורת (BIRGSOL GO) — מתריע בזמן גם כשהאפליקציה סגורה -->
-        <receiver android:name=".ReminderReceiver" android:exported="false"/>
+        <!-- ⏰ מקלט אזעקות-תזכורת (BIRGSOL GO) — מתריע בזמן גם כשהאפליקציה סגורה, ומזיין תזכורות מחדש אחרי reboot -->
+        <receiver android:name=".ReminderReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
