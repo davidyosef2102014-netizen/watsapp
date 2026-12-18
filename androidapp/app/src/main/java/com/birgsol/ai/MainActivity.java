@@ -226,12 +226,35 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    // גשר התראות ל-JS: window.BIRGSOL_NOTIFY.show(title, body)
+    // גשר התראות ל-JS: window.BIRGSOL_NOTIFY.show(title, body) + schedule(...) להתראה מתוזמנת (גם כשהאפליקציה סגורה)
     public class NotifyBridge {
         @JavascriptInterface
         public void show(final String title, final String body) {
             runOnUiThread(() -> _notify(title, body));
         }
+        // ⏰ קובע התראה עתידית דרך AlarmManager → ReminderReceiver מתריע בזמן, גם אם האפליקציה סגורה לגמרי.
+        @JavascriptInterface
+        public void schedule(final String title, final String body, final String atMillis, final String id) {
+            try {
+                long at = Long.parseLong(atMillis);
+                Intent i = new Intent(MainActivity.this, ReminderReceiver.class);
+                i.putExtra("title", title == null ? "BIRGSOL GO" : title);
+                i.putExtra("body", body == null ? "" : body);
+                i.putExtra("id", id == null ? String.valueOf(at) : id);
+                int rc = (id != null ? id.hashCode() : (int) (at & 0x7fffffff));
+                int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE;
+                android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(MainActivity.this, rc, i, flags);
+                android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+                if (am == null) return;
+                if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi); // ללא הרשאת-אזעקה-מדויקת → קירוב (בלי צורך בהרשאה)
+                } else {
+                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi);
+                }
+            } catch (Exception ignored) {}
+        }
+        @JavascriptInterface
+        public boolean canSchedule() { return true; }
     }
 
     // 📴 מסך-אופליין נייטיב עם כפתור "נסה שוב" — תכונה נייטיב אמיתית (לא webview-מעטפת)
