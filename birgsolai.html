@@ -8645,9 +8645,9 @@ function _goParseWhen(when) {
     const w = String(when || '').trim(); if (!w) return 0;
     // תאריך מלא (ISO או עם שנה)
     if (/\d{4}-\d{1,2}-\d{1,2}/.test(w) || /\d{4}/.test(w)) { const d = Date.parse(w); if (!isNaN(d)) return d; }
-    // יחסי: +30m / 30 דקות / 2h / 2 שעות
+    // יחסי: "+30m" / "בעוד 30 דקות" / "2h" / "in 10 minutes" / "עוד שעתיים"
     const rel = w.match(/(\d+)\s*(m|min|mins|minute|minutes|דק|דקות|h|hr|hour|hours|שע|שעה|שעות)/i);
-    if (rel && /^[+\s]*\d+\s*(m|דק|h|hr|hour|שע)/i.test(w)) { const n = +rel[1]; const unit = /^(h|hr|hour|hours|שע|שעה|שעות)$/i.test(rel[2]) || /h|שע/i.test(rel[2]) ? 3600000 : 60000; return Date.now() + n * unit; }
+    if (rel && /בעוד|עוד|\bin\b|^\s*\+/i.test(w)) { const n = +rel[1]; const unit = /h|hr|hour|שע/i.test(rel[2]) ? 3600000 : 60000; return Date.now() + n * unit; }
     // HH:MM → המופע הבא (אם עבר היום → מחר)
     const m = w.match(/(\d{1,2}):(\d{2})/);
     if (m) { const t = new Date(); t.setHours(+m[1], +m[2], 0, 0); if (t.getTime() <= Date.now() + 1000) t.setDate(t.getDate() + 1); return t.getTime(); }
