@@ -1356,14 +1356,14 @@
     <div class="sp-ring"></div>
     <div class="sp-logo"></div>
     <div class="sp-title">BIRGSOL AI 3.5</div>
-    <div class="sp-sub" id="sp-sub">סוכן AI · קוד · תמונות</div>
-    <button class="sp-btn" id="sp-btn" onclick="startApp()">התחל</button>
+    <div class="sp-sub" id="sp-sub" data-i18n="splash_sub">סוכן AI · קוד · תמונות</div>
+    <button class="sp-btn" id="sp-btn" onclick="startApp()" data-i18n="splash_start">התחל</button>
     <div class="sp-footer">© BIRGSOL · 2026</div>
 </div>
 
 <!-- ══ LOGIN SCREEN ══ -->
 <div id="login-screen" class="split">
-    <button id="auth-close" onclick="closeAuth()" title="חזרה" style="display:none;position:absolute;top:12px;inset-inline-start:14px;background:var(--surf2);border:1px solid var(--border);border-radius:50%;width:34px;height:34px;font-size:18px;line-height:1;color:var(--text);cursor:pointer;z-index:11;">✕</button>
+    <button id="auth-close" onclick="closeAuth()" title="חזרה" data-i18n-title="auth_back_title" style="display:none;position:absolute;top:12px;inset-inline-start:14px;background:var(--surf2);border:1px solid var(--border);border-radius:50%;width:34px;height:34px;font-size:18px;line-height:1;color:var(--text);cursor:pointer;z-index:11;">✕</button>
     <select id="login-lang" onchange="applyLang(this.value)" title="Language" style="position:absolute;top:14px;inset-inline-end:14px;background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12px;color:var(--text);cursor:pointer;font-family:inherit;z-index:10;">
         <option value="en">EN</option>
         <option value="he">עב</option>
@@ -1391,9 +1391,9 @@
         <div id="li-err" class="login-err"></div>
         <div class="or-divider"><span data-i18n="or">או</span></div>
         <div id="google-btn-login" class="gbtn-holder"></div>
-        <button class="auth-choice-btn" style="margin-top:10px" onclick="showEmailCard()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/></svg> המשך עם מייל</button>
+        <button class="auth-choice-btn" style="margin-top:10px" onclick="showEmailCard()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/></svg> <span data-i18n="cont_email">המשך עם מייל</span></button>
         <!-- כפתור טלפון/SMS מוסתר — Firebase Phone Auth דורש תוכנית Blaze עם כרטיס אשראי (auth/billing-not-enabled). כל הקוד מוכן; להדלקה: הסר את display:none -->
-        <button class="auth-choice-btn" style="margin-top:2px;display:none" onclick="showPhoneCard()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg> המשך עם טלפון (SMS)</button>
+        <button class="auth-choice-btn" style="margin-top:2px;display:none" onclick="showPhoneCard()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg> <span data-i18n="cont_phone">המשך עם טלפון (SMS)</span></button>
 
         <p class="login-bank-note"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> <span data-i18n="login_note">שיחות נשמרות אוטומטית בענן · מכל מכשיר בעולם</span></p>
         <div style="text-align:center;margin-top:14px;">
@@ -1408,44 +1408,44 @@
     <div id="forgot-card" class="login-card" style="display:none;">
         <div class="login-logo">
             <div class="l-star" style="display:flex;align-items:center;justify-content:center;color:#4285F4"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
-            <h1>שחזור סיסמה</h1>
-            <p>זיהוי חשבון ואיפוס סיסמה</p>
+            <h1 data-i18n="fp_title">שחזור סיסמה</h1>
+            <p data-i18n="fp_sub">זיהוי חשבון ואיפוס סיסמה</p>
         </div>
         <!-- שלב 1: הזן שם משתמש -->
         <div id="forgot-step1">
             <div class="login-field">
-                <label>שם משתמש</label>
-                <input type="text" id="fp-user" placeholder="שם המשתמש שלך" autocomplete="off"
+                <label data-i18n="username">שם משתמש</label>
+                <input type="text" id="fp-user" placeholder="שם המשתמש שלך" data-i18n-ph="fp_user_ph" autocomplete="off"
                     onkeydown="if(event.key==='Enter')doForgot()">
             </div>
-            <button class="login-btn" onclick="doForgot()">המשך ←</button>
+            <button class="login-btn" onclick="doForgot()" data-i18n="cont_arrow">המשך ←</button>
             <div id="fp-err" class="login-err"></div>
         </div>
         <!-- שלב 2: הצג / שנה סיסמה -->
         <div id="forgot-step2" style="display:none;">
             <div style="background:rgba(66,133,244,.1);border:1px solid rgba(66,133,244,.25);border-radius:12px;padding:14px;margin-bottom:16px;">
-                <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">הסיסמה הנוכחית שלך:</div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:8px;" data-i18n="fp_current">הסיסמה הנוכחית שלך:</div>
                 <div style="display:flex;align-items:center;gap:10px;">
                     <code id="fp-current-pass" style="font-size:17px;letter-spacing:3px;color:var(--blue);flex:1;font-family:monospace;">••••••</code>
-                    <button onclick="togglePassReveal()" id="fp-reveal-btn" style="background:none;border:1px solid var(--border);border-radius:8px;padding:5px 12px;cursor:pointer;color:var(--muted);font-size:12px;font-family:inherit;transition:background .15s;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> הצג</button>
+                    <button onclick="togglePassReveal()" id="fp-reveal-btn" style="background:none;border:1px solid var(--border);border-radius:8px;padding:5px 12px;cursor:pointer;color:var(--muted);font-size:12px;font-family:inherit;transition:background .15s;"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> <span data-i18n="reveal">הצג</span></button>
                 </div>
             </div>
-            <div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:14px;">— או הגדר סיסמה חדשה —</div>
+            <div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:14px;" data-i18n="fp_or_new">— או הגדר סיסמה חדשה —</div>
             <div class="login-field">
-                <label>סיסמה חדשה</label>
-                <input type="password" id="fp-new-pass" placeholder="לפחות 4 תווים" autocomplete="new-password"
+                <label data-i18n="new_pass">סיסמה חדשה</label>
+                <input type="password" id="fp-new-pass" placeholder="לפחות 4 תווים" data-i18n-ph="reg_pass_ph" autocomplete="new-password"
                     onkeydown="if(event.key==='Enter')document.getElementById('fp-new-pass2').focus()">
             </div>
             <div class="login-field">
-                <label>אימות סיסמה חדשה</label>
-                <input type="password" id="fp-new-pass2" placeholder="הזן שוב" autocomplete="new-password"
+                <label data-i18n="new_pass2">אימות סיסמה חדשה</label>
+                <input type="password" id="fp-new-pass2" placeholder="הזן שוב" data-i18n-ph="reenter_ph" autocomplete="new-password"
                     onkeydown="if(event.key==='Enter')doResetPass()">
             </div>
-            <button class="login-btn" onclick="doResetPass()">✓ שמור סיסמה חדשה</button>
+            <button class="login-btn" onclick="doResetPass()" data-i18n="save_new_pass">✓ שמור סיסמה חדשה</button>
             <div id="fp-err2" class="login-err"></div>
         </div>
         <div style="text-align:center;margin-top:14px;">
-            <button onclick="showLogin()" style="background:none;border:none;cursor:pointer;color:var(--blue);font-size:13px;font-weight:700;font-family:inherit;text-decoration:underline;padding:0;">← חזרה לכניסה</button>
+            <button onclick="showLogin()" style="background:none;border:none;cursor:pointer;color:var(--blue);font-size:13px;font-weight:700;font-family:inherit;text-decoration:underline;padding:0;" data-i18n="back_login">← חזרה לכניסה</button>
         </div>
     </div>
 
@@ -1488,7 +1488,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:8px;margin:4px 2px 10px">
             <input type="checkbox" id="reg-agree" style="width:18px;height:18px;flex:none;accent-color:#4285F4;cursor:pointer">
-            <label for="reg-agree" style="font-size:12.5px;color:var(--muted);cursor:pointer;line-height:1.4">אני מאשר/ת את <button type="button" onclick="openPrivacyPolicy()" style="background:none;border:none;color:var(--blue,#4285F4);text-decoration:underline;cursor:pointer;font-size:12.5px;padding:0;font-family:inherit">מדיניות הפרטיות</button></label>
+            <label for="reg-agree" style="font-size:12.5px;color:var(--muted);cursor:pointer;line-height:1.4"><span data-i18n="agree_pre">אני מאשר/ת את</span> <button type="button" onclick="openPrivacyPolicy()" style="background:none;border:none;color:var(--blue,#4285F4);text-decoration:underline;cursor:pointer;font-size:12.5px;padding:0;font-family:inherit" data-i18n="privacy_link">מדיניות הפרטיות</button></label>
         </div>
         <button class="login-btn" id="reg-btn" onclick="doRegister()" data-i18n="reg_btn">צור חשבון</button>
         <div id="reg-err" class="login-err"></div>
@@ -1502,32 +1502,32 @@
 
     <!-- EMAIL CARD (מייל + סיסמה — התחברות או הרשמה אוטומטית) -->
     <div class="login-card" id="email-card" style="display:none;">
-        <button class="auth-back" onclick="showLogin()">← חזרה</button>
-        <div class="login-logo"><div class="l-star"></div><h1>כניסה עם מייל</h1><p>חדש? החשבון ייווצר אוטומטית · קיים? פשוט התחבר</p></div>
+        <button class="auth-back" onclick="showLogin()" data-i18n="back_arrow">← חזרה</button>
+        <div class="login-logo"><div class="l-star"></div><h1 data-i18n="email_login_title">כניסה עם מייל</h1><p data-i18n="email_login_sub">חדש? החשבון ייווצר אוטומטית · קיים? פשוט התחבר</p></div>
         <div id="em-step-1">
-            <div class="login-field"><label>אימייל</label><input type="email" id="em-mail" placeholder="name@example.com" autocomplete="email" dir="ltr" onkeydown="if(event.key==='Enter')document.getElementById('em-pass').focus()"></div>
-            <div class="login-field"><label>סיסמה</label><input type="password" id="em-pass" placeholder="לפחות 4 תווים" autocomplete="current-password" onkeydown="if(event.key==='Enter')doEmailAuth()"></div>
-            <button class="login-btn" id="em-send-btn" onclick="doEmailAuth()">המשך ←</button>
+            <div class="login-field"><label data-i18n="email_label">אימייל</label><input type="email" id="em-mail" placeholder="name@example.com" autocomplete="email" dir="ltr" onkeydown="if(event.key==='Enter')document.getElementById('em-pass').focus()"></div>
+            <div class="login-field"><label data-i18n="password">סיסמה</label><input type="password" id="em-pass" placeholder="לפחות 4 תווים" data-i18n-ph="reg_pass_ph" autocomplete="current-password" onkeydown="if(event.key==='Enter')doEmailAuth()"></div>
+            <button class="login-btn" id="em-send-btn" onclick="doEmailAuth()" data-i18n="cont_arrow">המשך ←</button>
         </div>
         <div id="em-step-2" style="display:none">
-            <div class="login-field"><label>הקוד שנשלח למייל שלך</label><input type="tel" id="em-otp" placeholder="123456" maxlength="6" dir="ltr" onkeydown="if(event.key==='Enter')doEmailOtpVerify()"></div>
-            <button class="login-btn" id="em-verify-btn" onclick="doEmailOtpVerify()">אמת והתחבר ←</button>
-            <button class="auth-back" style="position:static;margin-top:8px" onclick="_emailOtpReset()">← חזרה</button>
+            <div class="login-field"><label data-i18n="otp_sent_label">הקוד שנשלח למייל שלך</label><input type="tel" id="em-otp" placeholder="123456" maxlength="6" dir="ltr" onkeydown="if(event.key==='Enter')doEmailOtpVerify()"></div>
+            <button class="login-btn" id="em-verify-btn" onclick="doEmailOtpVerify()" data-i18n="verify_login">אמת והתחבר ←</button>
+            <button class="auth-back" style="position:static;margin-top:8px" onclick="_emailOtpReset()" data-i18n="back_arrow">← חזרה</button>
         </div>
         <div id="em-err" class="login-err"></div>
     </div>
 
     <div class="login-card" id="phone-card" style="display:none;">
-        <button class="auth-back" onclick="showLogin()">← חזרה</button>
-        <div class="login-logo"><div class="l-star"></div><h1>כניסה עם טלפון</h1><p>נשלח לך קוד חד-פעמי ב-SMS</p></div>
+        <button class="auth-back" onclick="showLogin()" data-i18n="back_arrow">← חזרה</button>
+        <div class="login-logo"><div class="l-star"></div><h1 data-i18n="phone_login_title">כניסה עם טלפון</h1><p data-i18n="phone_login_sub">נשלח לך קוד חד-פעמי ב-SMS</p></div>
         <div id="phone-step-1">
-            <div class="login-field"><label>מספר טלפון</label><input type="tel" id="ph-num" placeholder="050-1234567" autocomplete="tel" dir="ltr" onkeydown="if(event.key==='Enter')doPhoneSend()"></div>
-            <button class="login-btn" id="ph-send-btn" onclick="doPhoneSend()">שלח קוד ←</button>
+            <div class="login-field"><label data-i18n="phone_label">מספר טלפון</label><input type="tel" id="ph-num" placeholder="050-1234567" autocomplete="tel" dir="ltr" onkeydown="if(event.key==='Enter')doPhoneSend()"></div>
+            <button class="login-btn" id="ph-send-btn" onclick="doPhoneSend()" data-i18n="send_code">שלח קוד ←</button>
         </div>
         <div id="phone-step-2" style="display:none;">
-            <div class="login-field"><label>הקוד שקיבלת ב-SMS</label><input type="tel" id="ph-code" placeholder="123456" maxlength="6" dir="ltr" onkeydown="if(event.key==='Enter')doPhoneVerify()"></div>
-            <button class="login-btn" id="ph-verify-btn" onclick="doPhoneVerify()">אמת והתחבר ←</button>
-            <button class="auth-back" style="position:static;margin-top:8px" onclick="_phoneReset()">שנה מספר</button>
+            <div class="login-field"><label data-i18n="sms_code_label">הקוד שקיבלת ב-SMS</label><input type="tel" id="ph-code" placeholder="123456" maxlength="6" dir="ltr" onkeydown="if(event.key==='Enter')doPhoneVerify()"></div>
+            <button class="login-btn" id="ph-verify-btn" onclick="doPhoneVerify()" data-i18n="verify_login">אמת והתחבר ←</button>
+            <button class="auth-back" style="position:static;margin-top:8px" onclick="_phoneReset()" data-i18n="change_number">שנה מספר</button>
         </div>
         <div id="phone-recaptcha"></div>
         <div id="ph-err" class="login-err"></div>
@@ -1639,23 +1639,23 @@
     <canvas id="live-glow-canvas"></canvas>
     <video id="live-cam-video" autoplay playsinline muted></video>
     <canvas id="live-cam-canvas" style="display:none"></canvas>
-    <button id="live-cam-flip" onclick="flipLiveCam()" title="החלף מצלמה (קדמית/אחורית)" style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
-    <button class="live-sidebar-btn" onclick="toggleSidebar()" title="תפריט"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+    <button id="live-cam-flip" onclick="flipLiveCam()" title="החלף מצלמה (קדמית/אחורית)" data-i18n-title="live_flip_cam" style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+    <button class="live-sidebar-btn" onclick="toggleSidebar()" title="תפריט" data-i18n-title="menu_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
     <div class="live-header">
         <span class="live-header-logo"></span>
         <span class="live-header-name">BIRGSOL AI 3.5</span>
-        <span class="live-header-info" style="display:inline-flex;align-items:center;gap:4px">BIRGSOL AI · <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> אינטרנט</span>
+        <span class="live-header-info" style="display:inline-flex;align-items:center;gap:4px">BIRGSOL AI · <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="live_internet">אינטרנט</span></span>
     </div>
     <div class="live-orb" id="live-orb"><b></b><b></b><b></b><b></b></div>
     <div id="live-result"></div>
     <div class="live-dots"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="live-status" id="live-status">לחץ להתחלה</div>
+    <div class="live-status" id="live-status" data-i18n="live_tap_start">לחץ להתחלה</div>
     <div class="live-transcript" id="live-transcript"></div>
     <div class="live-controls" dir="ltr">
-        <button class="live-rbtn end" onclick="endLive()" title="סיים שיחה"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-        <button class="live-rbtn" id="live-cam-btn" onclick="toggleLiveCam()" title="מצלמה"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></button>
-        <button class="live-rbtn" id="live-voice-btn" onclick="openVoicePicker()" title="קול ומהירות"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
-        <button class="live-rbtn mic-right" id="live-mute-btn" onclick="toggleLiveMute()" title="מיקרופון"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+        <button class="live-rbtn end" onclick="endLive()" title="סיים שיחה" data-i18n-title="end_call"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+        <button class="live-rbtn" id="live-cam-btn" onclick="toggleLiveCam()" title="מצלמה" data-i18n-title="camera_title"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></button>
+        <button class="live-rbtn" id="live-voice-btn" onclick="openVoicePicker()" title="קול ומהירות" data-i18n-title="voice_speed_title"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+        <button class="live-rbtn mic-right" id="live-mute-btn" onclick="toggleLiveMute()" title="מיקרופון" data-i18n-title="mic_title"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
     </div>
     <div class="live-model-label">BIRGSOL AI 3.5</div>
 </div>
@@ -1688,7 +1688,7 @@
         <button class="mode-pill" id="mode-code" onclick="setMode('code')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> <span data-i18n="mode_code">קוד</span></button>
         <button class="mode-pill" id="mode-image" onclick="setMode('image')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg> <span data-i18n="mode_image">תמונה</span></button>
         <button class="mode-pill" id="mode-search" onclick="setMode('search')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> <span data-i18n="mode_search">חיפוש</span></button>
-        <button class="mode-pill" id="mode-cloud" onclick="_toggleCloudChat()" style="display:none" title="הרץ שיחה זו בענן"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> <span data-i18n="mode_cloud">ענן</span></button>
+        <button class="mode-pill" id="mode-cloud" onclick="_toggleCloudChat()" style="display:none" title="הרץ שיחה זו בענן" data-i18n-title="run_in_cloud_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> <span data-i18n="mode_cloud">ענן</span></button>
     </div>
     <button class="new-btn" onclick="openLibrary()" style="margin-top:6px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg> <span data-i18n="library_btn">ספרייה</span></button>
     <div class="sb-sect-label" data-i18n="convs">שיחות</div>
@@ -1697,22 +1697,29 @@
         <input id="conv-search-inp" data-i18n-ph="search_ph" placeholder="חפש שיחות..." oninput="filterConvs(this.value)" autocomplete="off">
     </div>
     <div class="sb-body" id="hist-list">
-        <div class="hist-item" style="color:var(--muted);font-style:italic;font-size:13px;">אין שיחות עדיין...</div>
+        <div class="hist-item" style="color:var(--muted);font-style:italic;font-size:13px;" data-i18n="no_convs">אין שיחות עדיין...</div>
     </div>
     <div class="sb-foot">
         <div class="settings-panel" id="settings-panel">
             <div class="sp-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                 <span data-i18n="settings_title">הגדרות תצוגה</span>
-                <button class="sp-close" onclick="toggleSettings()" aria-label="Close settings" title="סגור"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                <button class="sp-close" onclick="toggleSettings()" aria-label="Close settings" title="סגור" data-i18n-title="close_title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
             <div class="sp-row">
                 <span class="sp-label" data-i18n="your_plan">הגרסה שלך</span>
                 <span class="sp-label" id="sp-tier" style="font-weight:700;color:#38bdf8">Birgsol Free</span>
             </div>
-            <div class="sp-row" style="flex-wrap:wrap;gap:8px">
-                <span class="sp-label" style="display:flex;align-items:center;gap:6px;width:100%"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg> <span data-i18n="beta_join">הצטרף לבטא — קבל עדכוני השקה למייל</span></span>
-                <input id="sp-beta-email" type="email" autocomplete="email" placeholder="המייל שלך…" data-i18n-ph="beta_email_ph" style="flex:1;min-width:150px;padding:8px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surf);color:var(--text);font-size:13px;font-family:inherit">
-                <button id="sp-beta-btn" onclick="_betaSignup()" style="background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px" data-i18n="beta_join_btn">הרשם</button>
+            <div class="sp-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                <span class="sp-label" style="display:flex;align-items:center;gap:7px;width:100%;font-weight:700">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="10" x="3" y="11" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" x2="8" y1="16" y2="16"/><line x1="16" x2="16" y1="16" y2="16"/></svg>
+                    <span>BIRGSOL <span style="background:linear-gradient(135deg,#38bdf8,#4285F4);-webkit-background-clip:text;background-clip:text;color:transparent">GO</span></span>
+                    <span style="font-size:10px;font-weight:800;background:rgba(56,189,248,.16);color:#38bdf8;border-radius:6px;padding:2px 7px;letter-spacing:.04em">BETA</span>
+                </span>
+                <span class="sp-label" style="font-size:12px;color:var(--muted);line-height:1.5;width:100%" data-i18n="go_beta_desc">הסוכן החכם שמתחבר ליומן ולמייל שלך. כרגע בבטא מוגבל — השאר מייל ונכניס אותך.</span>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;width:100%">
+                    <input id="sp-beta-email" type="email" autocomplete="email" placeholder="המייל שלך…" data-i18n-ph="beta_email_ph" style="flex:1;min-width:150px;padding:8px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surf);color:var(--text);font-size:13px;font-family:inherit">
+                    <button id="sp-beta-btn" onclick="_betaSignup()" style="background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px;white-space:nowrap" data-i18n="beta_join_btn">בקש גישה</button>
+                </div>
             </div>
             <div class="sp-row">
                 <span class="sp-label" style="display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> <span data-i18n="dark_mode">מצב כהה</span></span>
@@ -1853,13 +1860,13 @@
 <!-- ══ CANVAS PANEL ══ -->
 <div class="canvas-panel" id="canvas-panel">
     <div class="canvas-head">
-        <button class="canvas-btn" onclick="closeCanvas()" title="סגור">✕</button>
+        <button class="canvas-btn" onclick="closeCanvas()" title="סגור" data-i18n-title="close_title">✕</button>
         <div class="canvas-title" id="canvas-title">Canvas</div>
-        <button class="canvas-btn" onclick="canvasCopy()" title="העתק">⧉ העתק</button>
-        <button class="canvas-btn" onclick="canvasDownload()" title="הורד">⬇</button>
+        <button class="canvas-btn" onclick="canvasCopy()" title="העתק" data-i18n-title="copy_title" data-i18n="copy_btn">⧉ העתק</button>
+        <button class="canvas-btn" onclick="canvasDownload()" title="הורד" data-i18n-title="download_title">⬇</button>
         <div class="canvas-tabs">
-            <button class="canvas-tab" id="ctab-code" onclick="canvasTab('code')">קוד</button>
-            <button class="canvas-tab on" id="ctab-view" onclick="canvasTab('view')">תצוגה</button>
+            <button class="canvas-tab" id="ctab-code" onclick="canvasTab('code')" data-i18n="canvas_code_tab">קוד</button>
+            <button class="canvas-tab on" id="ctab-view" onclick="canvasTab('view')" data-i18n="canvas_view_tab">תצוגה</button>
         </div>
     </div>
     <div class="canvas-body">
@@ -1872,7 +1879,7 @@
     <div class="cblive-head">
         <span class="cblive-live"><span class="cblive-dot"></span><span data-i18n="cblive_live">חי</span></span>
         <div class="cblive-title" data-i18n="cblive_title">דפדפן בענן</div>
-        <button class="canvas-btn" onclick="_cbLiveHide()" title="סגור" style="color:#cdd8ea">✕</button>
+        <button class="canvas-btn" onclick="_cbLiveHide()" title="סגור" data-i18n-title="close_title" style="color:#cdd8ea">✕</button>
     </div>
     <div class="cblive-body">
         <img id="cblive-img" alt="live cloud browser" style="display:none">
@@ -1880,7 +1887,7 @@
     </div>
 </div>
 <!-- לחצן צף לפתיחה/סגירה של הקנבס (מוצג במצב קוד או כשיש תוכן בקנבס) -->
-<button id="canvas-toggle-btn" onclick="toggleCanvas()" title="פתח קנבס" style="display:none;position:fixed;bottom:92px;left:16px;z-index:1400;background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:999px;padding:9px 15px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(66,133,244,.42);display:none">⧉ <span data-i18n="canvas_toggle">קנבס</span></button>
+<button id="canvas-toggle-btn" onclick="toggleCanvas()" title="פתח קנבס" data-i18n-title="open_canvas_title" style="display:none;position:fixed;bottom:92px;left:16px;z-index:1400;background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:999px;padding:9px 15px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(66,133,244,.42);display:none">⧉ <span data-i18n="canvas_toggle">קנבס</span></button>
 
 <!-- ══ ADMIN PANEL ══ -->
 <div id="admin-overlay">
@@ -1992,15 +1999,15 @@
             </div>
             <!-- דוגמאות מהירות במצב תמונה -->
             <div id="img-examples" style="display:none;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-                <button type="button" onclick="_imgExample('חתול אסטרונאוט על הירח')" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit">🐱 חתול אסטרונאוט</button>
-                <button type="button" onclick="_imgExample('נוף הרים בשקיעה, פוטוריאליסטי')" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit">🏔️ נוף שקיעה</button>
-                <button type="button" onclick="_imgExample('לוגו מודרני לבית קפה')" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit">☕ לוגו בית קפה</button>
-                <button type="button" onclick="_imgExample('דרקון אפי יורק אש, פנטזיה')" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit">🐉 דרקון פנטזיה</button>
+                <button type="button" onclick="_imgExample(_tLang('astronaut cat on the moon','חתול אסטרונאוט על הירח'))" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit" data-i18n="img_ex_cat">🐱 חתול אסטרונאוט</button>
+                <button type="button" onclick="_imgExample(_tLang('mountain landscape at sunset, photorealistic','נוף הרים בשקיעה, פוטוריאליסטי'))" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit" data-i18n="img_ex_sunset">🏔️ נוף שקיעה</button>
+                <button type="button" onclick="_imgExample(_tLang('modern logo for a coffee shop','לוגו מודרני לבית קפה'))" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit" data-i18n="img_ex_cafe">☕ לוגו בית קפה</button>
+                <button type="button" onclick="_imgExample(_tLang('epic dragon breathing fire, fantasy','דרקון אפי יורק אש, פנטזיה'))" style="background:var(--surf2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit" data-i18n="img_ex_dragon">🐉 דרקון פנטזיה</button>
             </div>
             <!-- Free tier banner -->
             <div id="free-banner" style="display:none">
-                <div class="banner-txt">נותרו לך <strong id="msgs-left">150</strong> הודעות חינמיות · שדרג לפרמיום</div>
-                <button class="premium-btn" onclick="openPremiumModal()">שדרג עכשיו</button>
+                <div class="banner-txt"><span data-i18n="free_left_pre">נותרו לך</span> <strong id="msgs-left">150</strong> <span data-i18n="free_left_post">הודעות חינמיות · שדרג לפרמיום</span></div>
+                <button class="premium-btn" onclick="openPremiumModal()" data-i18n="upgrade_now">שדרג עכשיו</button>
             </div>
 
             <div id="img-prev">
@@ -2013,12 +2020,12 @@
                     </div>
                     <button class="rm-img" onclick="clearFile()" style="position:static;background:none;border:none">✕</button>
                 </div>
-                <span id="img-prev-label" style="font-size:13px;color:var(--muted)">תמונה מצורפת</span>
+                <span id="img-prev-label" style="font-size:13px;color:var(--muted)" data-i18n="attached_image">תמונה מצורפת</span>
             </div>
             <div class="pill">
                 <div class="pill-inner">
                     <div class="attach-wrap" style="position:relative;display:flex">
-                        <button type="button" class="p-btn" title="צרף" onclick="_toggleAttachMenu(event)">＋</button>
+                        <button type="button" class="p-btn" title="צרף" data-i18n-title="attach_title" onclick="_toggleAttachMenu(event)">＋</button>
                         <div id="attach-menu" class="attach-menu">
                             <button type="button" onclick="_pickAttach('camera')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> <span data-i18n="attach_camera">מצלמה</span></button>
                             <button type="button" onclick="_pickAttach('gallery')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg> <span data-i18n="attach_gallery">גלריה</span></button>
@@ -2029,7 +2036,7 @@
                     <textarea id="userInput" dir="auto" placeholder="שאל את BIRGSOL AI..." rows="1"
                         oninput="autoResize(this);updateBtn();"
                         onkeydown="handleKey(event)"></textarea>
-                    <button class="mic-btn" id="micBtn" onclick="toggleVoice()" title="הקלדה קולית"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+                    <button class="mic-btn" id="micBtn" onclick="toggleVoice()" title="הקלדה קולית" data-i18n-title="voice_type_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
                     <button class="send-btn" id="sendBtn" onclick="sendOrStop()">↑</button>
                     <button class="voice-pill-btn" id="voicePillBtn" onclick="startLive()">
                         <span class="vpb-bars">
@@ -2044,7 +2051,7 @@
             <!-- בורר מודלים — מתחת לתיבת הכתיבה. לחיצה פותחת רשימה לבחירה -->
             <div id="model-chip-row" style="position:relative;display:flex;direction:ltr;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;padding-inline-end:8px">
                 <!-- 🌐 WAB — מתג מצב-דפדפן (קוד בלבד): דלוק → הסוכן גולש בשבילך (תוסף או דפדפן-ענן) -->
-                <button id="wab-btn" type="button" onclick="_toggleWab()" title="מצב דפדפן — הסוכן גולש בשבילך" style="display:none;margin-inline-end:auto;align-items:center;gap:7px;background:transparent;border:1.5px solid var(--border);color:var(--muted);font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;padding:8px 18px;border-radius:14px;letter-spacing:.03em">
+                <button id="wab-btn" type="button" onclick="_toggleWab()" title="מצב דפדפן — הסוכן גולש בשבילך" data-i18n-title="wab_title" style="display:none;margin-inline-end:auto;align-items:center;gap:7px;background:transparent;border:1.5px solid var(--border);color:var(--muted);font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;padding:8px 18px;border-radius:14px;letter-spacing:.03em">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                     <span>WAB</span>
                 </button>
@@ -3475,13 +3482,14 @@ async function _betaSignup() {
     if (!inp) return;
     const email = (inp.value || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { inp.style.borderColor = '#ef4444'; inp.focus(); return; }
+    const _L = (typeof _tLang === 'function') ? _tLang : function (en, he) { return he; };
     if (btn) { btn.disabled = true; btn.textContent = '…'; }
-    // (1) התראה למנהל — "מישהו רוצה להצטרף לבטא, הנה המייל שלו"
-    try { await _mailSend('davidyosef2102014@gmail.com', 'בקשה חדשה להצטרף לבטא BIRGSOL', '<div dir="rtl" style="font-family:sans-serif">משתמש רוצה להצטרף לבטא.<br><br><b>מייל:</b> ' + email + (currentUser ? ('<br><b>משתמש:</b> ' + currentUser) : '') + '<br><br>הוסף אותו לבטא ✅</div>', false); } catch (e) {}
+    // (1) התראה למנהל — "מישהו רוצה גישה ל-BIRGSOL GO, הנה המייל שלו" (דוד מוסיף אותו ל-test-users ב-Google)
+    try { await _mailSend('davidyosef2102014@gmail.com', 'בקשת גישה חדשה ל-BIRGSOL GO (בטא)', '<div dir="rtl" style="font-family:sans-serif">משתמש רוצה גישה ל-<b>BIRGSOL GO</b> (הסוכן המחובר ליומן/מייל).<br><br><b>מייל:</b> ' + email + (currentUser ? ('<br><b>משתמש:</b> ' + currentUser) : '') + '<br><br>הוסף אותו ל-test-users ב-Google Cloud (פרויקט BIRGSOL) כדי שיוכל להתחבר ✅</div>', false); } catch (e) {}
     // (2) שמירה ברשימה (גיבוי — תמיד נגיש גם אם המייל נכשל)
-    try { await ghUpdate('db/beta_signups.json', (d) => { const arr = Array.isArray(d) ? d : []; if (!arr.some(x => x && x.email === email)) arr.push({ email: email, user: currentUser || '', at: new Date().toISOString() }); return arr; }); } catch (e) {}
+    try { await ghUpdate('db/beta_signups.json', (d) => { const arr = Array.isArray(d) ? d : []; if (!arr.some(x => x && x.email === email)) arr.push({ email: email, user: currentUser || '', product: 'birgsol-go', at: new Date().toISOString() }); return arr; }); } catch (e) {}
     if (inp) { inp.value = ''; inp.style.borderColor = ''; }
-    if (btn) { btn.disabled = false; btn.textContent = '✓ בקשתך נשלחה!'; setTimeout(() => { try { if (btn) btn.textContent = 'הרשם'; } catch (e) {} }, 3000); }
+    if (btn) { btn.disabled = false; btn.textContent = _L('✓ Request sent!', '✓ בקשתך נשלחה!'); setTimeout(() => { try { if (btn) btn.textContent = _L('Request access', 'בקש גישה'); } catch (e) {} }, 3000); }
 }
 async function _otpSend(to) {
     try { const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'otp-send', to: to }) }); const j = await r.json().catch(() => ({})); return !!(j && j.ok); } catch (e) { return false; }
@@ -4506,8 +4514,8 @@ const L10N_EXTRA = {
 Object.keys(L10N).forEach(l => Object.assign(L10N[l], L10N_EXTRA[l] || L10N_EXTRA.en));
 /* השלמת מפתחות שחסרו תרגום (or/מקורות/מילת-הפעלה/דפדפן) — כדי שהאנגלית תהיה מלאה */
 const L10N_FIX = {
-    he: { or:'או', show_sources:'מקורות חיפוש', wake_label:'מילת הפעלה ("Hi BIRGSOL" ← לייב)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'הגרסאות של BIRGSOL AI', pricing_sub:'כל גרסה קובעת כמה תמונות וחיפושים באינטרנט אפשר ביום', redeem_ph:'יש לך קוד שדרוג? הזן כאן', upgrade_btn:'שדרג' },
-    en: { or:'or', show_sources:'Search sources', wake_label:'Wake word ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'BIRGSOL AI plans', pricing_sub:'Each plan sets how many images and web searches you get per day', redeem_ph:'Have an upgrade code? Enter it here', upgrade_btn:'Upgrade' },
+    he: { or:'או', show_sources:'מקורות חיפוש', wake_label:'מילת הפעלה ("Hi BIRGSOL" ← לייב)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'הגרסאות של BIRGSOL AI', pricing_sub:'כל גרסה קובעת כמה תמונות וחיפושים באינטרנט אפשר ביום', redeem_ph:'יש לך קוד שדרוג? הזן כאן', upgrade_btn:'שדרג', splash_sub:'סוכן AI · קוד · תמונות', splash_start:'התחל', auth_back_title:'חזרה', cont_email:'המשך עם מייל', cont_phone:'המשך עם טלפון (SMS)', fp_title:'שחזור סיסמה', fp_sub:'זיהוי חשבון ואיפוס סיסמה', fp_user_ph:'שם המשתמש שלך', cont_arrow:'המשך ←', fp_current:'הסיסמה הנוכחית שלך:', reveal:'הצג', fp_or_new:'— או הגדר סיסמה חדשה —', new_pass:'סיסמה חדשה', new_pass2:'אימות סיסמה חדשה', reenter_ph:'הזן שוב', save_new_pass:'✓ שמור סיסמה חדשה', back_login:'← חזרה לכניסה', agree_pre:'אני מאשר/ת את', privacy_link:'מדיניות הפרטיות', email_login_title:'כניסה עם מייל', email_login_sub:'חדש? החשבון ייווצר אוטומטית · קיים? פשוט התחבר', email_label:'אימייל', otp_sent_label:'הקוד שנשלח למייל שלך', verify_login:'אמת והתחבר ←', phone_login_title:'כניסה עם טלפון', phone_login_sub:'נשלח לך קוד חד-פעמי ב-SMS', phone_label:'מספר טלפון', send_code:'שלח קוד ←', sms_code_label:'הקוד שקיבלת ב-SMS', change_number:'שנה מספר', back_arrow:'← חזרה', live_internet:'אינטרנט', live_tap_start:'לחץ להתחלה', live_flip_cam:'החלף מצלמה (קדמית/אחורית)', menu_title:'תפריט', end_call:'סיים שיחה', camera_title:'מצלמה', voice_speed_title:'קול ומהירות', mic_title:'מיקרופון', run_in_cloud_title:'הרץ שיחה זו בענן', no_convs:'אין שיחות עדיין...', close_title:'סגור', copy_title:'העתק', copy_btn:'⧉ העתק', download_title:'הורד', canvas_code_tab:'קוד', canvas_view_tab:'תצוגה', open_canvas_title:'פתח קנבס', attached_image:'תמונה מצורפת', attach_title:'צרף', voice_type_title:'הקלדה קולית', wab_title:'מצב דפדפן — הסוכן גולש בשבילך', upgrade_now:'שדרג עכשיו', free_left_pre:'נותרו לך', free_left_post:'הודעות חינמיות · שדרג לפרמיום', img_ex_cat:'🐱 חתול אסטרונאוט', img_ex_sunset:'🏔️ נוף שקיעה', img_ex_cafe:'☕ לוגו בית קפה', img_ex_dragon:'🐉 דרקון פנטזיה', go_beta_desc:'הסוכן החכם שמתחבר ליומן ולמייל שלך. כרגע בבטא מוגבל — השאר מייל ונכניס אותך.', beta_email_ph:'המייל שלך…', beta_join_btn:'בקש גישה' },
+    en: { or:'or', show_sources:'Search sources', wake_label:'Wake word ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'BIRGSOL AI plans', pricing_sub:'Each plan sets how many images and web searches you get per day', redeem_ph:'Have an upgrade code? Enter it here', upgrade_btn:'Upgrade', splash_sub:'AI agent · Code · Images', splash_start:'Start', auth_back_title:'Back', cont_email:'Continue with email', cont_phone:'Continue with phone (SMS)', fp_title:'Reset password', fp_sub:'Verify account & reset password', fp_user_ph:'Your username', cont_arrow:'Continue →', fp_current:'Your current password:', reveal:'Show', fp_or_new:'— or set a new password —', new_pass:'New password', new_pass2:'Confirm new password', reenter_ph:'Re-enter', save_new_pass:'✓ Save new password', back_login:'← Back to sign in', agree_pre:'I agree to the', privacy_link:'Privacy Policy', email_login_title:'Sign in with email', email_login_sub:'New? Your account is created automatically · Existing? Just sign in', email_label:'Email', otp_sent_label:'The code sent to your email', verify_login:'Verify & sign in →', phone_login_title:'Sign in with phone', phone_login_sub:"We'll send you a one-time code by SMS", phone_label:'Phone number', send_code:'Send code →', sms_code_label:'The code you got by SMS', change_number:'Change number', back_arrow:'← Back', live_internet:'Internet', live_tap_start:'Tap to start', live_flip_cam:'Flip camera (front/back)', menu_title:'Menu', end_call:'End call', camera_title:'Camera', voice_speed_title:'Voice & speed', mic_title:'Microphone', run_in_cloud_title:'Run this chat in the cloud', no_convs:'No chats yet...', close_title:'Close', copy_title:'Copy', copy_btn:'⧉ Copy', download_title:'Download', canvas_code_tab:'Code', canvas_view_tab:'Preview', open_canvas_title:'Open canvas', attached_image:'Attached image', attach_title:'Attach', voice_type_title:'Voice input', wab_title:'Browser mode — the agent browses for you', upgrade_now:'Upgrade now', free_left_pre:'You have', free_left_post:'free messages left · upgrade to premium', img_ex_cat:'🐱 Astronaut cat', img_ex_sunset:'🏔️ Sunset landscape', img_ex_cafe:'☕ Café logo', img_ex_dragon:'🐉 Fantasy dragon', go_beta_desc:"The smart agent that connects to your Google Calendar & email. Currently in limited beta — leave your email and we'll add you.", beta_email_ph:'Your email…', beta_join_btn:'Request access' },
     ar: { or:'أو', show_sources:'مصادر البحث', wake_label:'كلمة التنشيط ("Hi BIRGSOL" ← مباشر)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'خطط BIRGSOL AI', pricing_sub:'كل خطة تحدد عدد الصور وعمليات البحث المتاحة يوميًا', redeem_ph:'لديك رمز ترقية؟ أدخله هنا', upgrade_btn:'ترقية' },
     ru: { or:'или', show_sources:'Источники поиска', wake_label:'Слово активации ("Hi BIRGSOL" → эфир)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'Тарифы BIRGSOL AI', pricing_sub:'Каждый тариф определяет, сколько изображений и веб-поисков доступно в день', redeem_ph:'Есть код обновления? Введите здесь', upgrade_btn:'Улучшить' },
     fr: { or:'ou', show_sources:'Sources de recherche', wake_label:'Mot de réveil ("Hi BIRGSOL" → live)', ext_chrome:'Chrome', ext_edge:'Edge', pricing_title:'Forfaits BIRGSOL AI', pricing_sub:'Chaque forfait définit le nombre d\'images et de recherches web par jour', redeem_ph:'Vous avez un code de mise à niveau ? Saisissez-le ici', upgrade_btn:'Améliorer' }
@@ -4539,15 +4547,23 @@ function applyUILang(lang) {
     // כיוון המסמך כולו
     document.documentElement.dir = rtl ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
-    // תרגם כל אלמנט עם data-i18n
+    // תרגם כל אלמנט עם data-i18n — נופל לאנגלית אם חסר מפתח (אף טקסט לא נשאר בעברית)
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (t[key] !== undefined) el.textContent = t[key];
+        const v = (t[key] !== undefined) ? t[key] : L10N.en[key];
+        if (v !== undefined) el.textContent = v;
     });
     // placeholders
     document.querySelectorAll('[data-i18n-ph]').forEach(el => {
         const key = el.getAttribute('data-i18n-ph');
-        if (t[key] !== undefined) el.placeholder = t[key];
+        const v = (t[key] !== undefined) ? t[key] : L10N.en[key];
+        if (v !== undefined) el.placeholder = v;
+    });
+    // tooltips (title)
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const key = el.getAttribute('data-i18n-title');
+        const v = (t[key] !== undefined) ? t[key] : L10N.en[key];
+        if (v !== undefined) el.title = v;
     });
     // אלמנטים דינמיים לפי id
     const sub = document.getElementById('gem-sub');        if (sub) sub.textContent = t.sub;
