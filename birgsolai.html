@@ -4816,6 +4816,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (lastConvId) openConversation(lastConvId);
         // טוען שיחות מהענן ברקע (מעדכן convList, לא נוגע בשיחה הפתוחה)
         loadConversationsCloud().catch(() => {});
+        // ☀️ צ'ק-אין יומי יוזם (BIRGSOL GO) — פעם ביום, אחרי שהשיחות נטענו
+        setTimeout(() => { try { _goDailyBrief(); } catch (e) {} }, 2200);
         // אימות ברקע — אם המשתמש נמחק מהענן, מתנתק בשקט
         ghRead('db/ai_users.json').then(cloudUsers => {
             if (cloudUsers && !cloudUsers[savedUser]) {
@@ -8687,6 +8689,40 @@ function _goTick() {
         }
     });
     if (changed) { _goSave(list); if (currentUser) list.filter(r => r.done).forEach(r => { try { ghUpdate('db/go_reminders_' + currentUser + '.json', (d) => { const a = Array.isArray(d) ? d : []; const i = a.findIndex(x => x && x.id === r.id); if (i >= 0) a[i] = r; else a.push(r); return a; }); } catch (e) {} }); }
+}
+
+// ☀️ צ'ק-אין יומי יוזם — הסוכן פונה אליך ראשון פעם ביום: ברכה + תזכורות היום + יומן (אם מחובר).
+async function _goDailyBrief() {
+    if (!currentUser) return;
+    const today = (typeof _localDateStr === 'function') ? _localDateStr() : new Date().toISOString().slice(0, 10);
+    const k = 'birgsol_go_brief_' + currentUser;
+    try { if (localStorage.getItem(k) === today) return; } catch (e) {}
+    const h = new Date().getHours();
+    const greet = h < 12 ? 'בוקר טוב' : (h < 18 ? 'צהריים טובים' : 'ערב טוב');
+    const name = String(currentUser || '').trim();
+    let rems = []; try { rems = _goLoad().filter(r => r && !r.done && r.at); } catch (e) {}
+    const endDay = new Date(); endDay.setHours(23, 59, 59, 999);
+    const todayRems = rems.filter(r => r.at >= Date.now() - 60000 && r.at <= endDay.getTime()).sort((a, b) => a.at - b.at);
+    let calLine = '';
+    try { if (typeof _googleReady === 'function' && _googleReady() && typeof _calendarRead === 'function') { const c = await _calendarRead(4); if (c && !/אין אירועים/.test(c)) calLine = c.replace(/^📅\s*[^\n]*\n*/, '').split('\n').slice(0, 4).join('\n'); } } catch (e) {}
+    const cw = document.getElementById('chat-window');
+    const emptyChat = cw && cw.children.length === 0;
+    if (emptyChat) {
+        // מסך פתיחה ריק → מציגים את הבריף המלא בצ'אט (לא קוטעים שיחה פתוחה)
+        const lines = ['☀️ ' + greet + (name ? ' ' + name : '') + '! 👋'];
+        if (todayRems.length) { lines.push(''); lines.push('⏰ התזכורות שלך להיום:'); todayRems.slice(0, 6).forEach(r => { const t = new Date(r.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); lines.push('• ' + t + ' — ' + r.text); }); }
+        if (calLine) { lines.push(''); lines.push('📅 היומן שלך:'); lines.push(calLine); }
+        lines.push('');
+        lines.push((todayRems.length || calLine) ? 'אני כאן אם צריך משהו 🙂' : 'אין לך תזכורות להיום. רוצה שאזכיר לך משהו או אבדוק את היומן/מייל? פשוט תגיד.');
+        try { const w = document.getElementById('welcome'); if (w) w.style.display = 'none'; } catch (e) {}
+        try { addMsg('ai', lines.join('\n')); } catch (e) {}   // ברכה חולפת — לא נשמרת כשיחה
+    } else {
+        // שיחה פתוחה → לא קוטעים; שולחים התראה קצרה בלבד
+        let notif = greet + (name ? ' ' + name : '') + '! ';
+        notif += todayRems.length ? (todayRems.length + ' תזכורות היום') : (calLine ? 'יש לך אירועים ביומן היום' : 'יום טוב 🙂');
+        try { _goNotify('☀️ BIRGSOL GO', notif); } catch (e) {}
+    }
+    try { localStorage.setItem(k, today); } catch (e) {}
 }
 
 // ── זיהוי ישיר: "תזכיר לי / remind me" → תזכורת-התראה (לא יומן). ──
