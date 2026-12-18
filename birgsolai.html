@@ -3377,6 +3377,8 @@ const GOOGLE_API_CLIENT_ID = '557814343152-t4g504cp5arm1domjb47c3mhpiluv8ur.apps
 const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.readonly';
 let _gTokenClient = null, _gToken = null, _gTokenExp = 0;
 function _googleReady() { return !!GOOGLE_API_CLIENT_ID; }
+// האם המשתמש מחובר ל-Google כרגע (יש טוקן בתוקף)? — כדי לא לנסות OAuth כשלא צריך.
+function _googleConnected() { try { if (typeof _gToken !== 'undefined' && _gToken && typeof _gTokenExp !== 'undefined' && _gTokenExp > Date.now() + 60000) return true; const st = JSON.parse(localStorage.getItem('birgsol_gtoken') || '{}'); return !!(st.token && st.exp > Date.now() + 60000); } catch (e) { return false; } }
 function _gLoadGis() { return new Promise((res, rej) => { if (window.google && google.accounts && google.accounts.oauth2) return res(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.defer = true; s.onload = res; s.onerror = () => rej(new Error('gsi load failed')); document.head.appendChild(s); }); }
 async function _googleConnect(interactive) {
     if (!GOOGLE_API_CLIENT_ID) throw new Error('Google עדיין לא מוגדר (חסר Client ID)');
@@ -3395,13 +3397,17 @@ async function _googleConnect(interactive) {
     });
 }
 async function _gFetch(url) { const t = await _googleConnect(false); const r = await fetch(url, { headers: { Authorization: 'Bearer ' + t } }); if (r.status === 401) { _gToken = null; try { localStorage.removeItem('birgsol_gtoken'); } catch (e) {} throw new Error('פג תוקף — התחבר מחדש ל-Google'); } if (!r.ok) throw new Error('google ' + r.status); return r.json(); }
-async function _gmailRead(n) {
+async function _gmailRead(n, query) {
     n = Math.min(Math.max(parseInt(n, 10) || 8, 1), 15);
-    const list = await _gFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=' + n + '&q=in:inbox');
+    const q = (query && String(query).trim()) ? String(query).trim() : 'in:inbox';
+    const list = await _gFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=' + n + '&q=' + encodeURIComponent(q));
     const ids = (list.messages || []).map(m => m.id); const out = [];
     for (const id of ids) { try { const m = await _gFetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date'); const h = {}; ((m.payload && m.payload.headers) || []).forEach(x => h[x.name] = x.value); out.push('• ' + (h.Subject || '(ללא נושא)') + '\n  מאת: ' + (h.From || '?') + '\n  ' + ((m.snippet || '').slice(0, 160))); } catch (e) {} }
-    return out.length ? ('📧 ' + out.length + ' מיילים אחרונים בתיבה:\n\n' + out.join('\n\n')) : 'אין מיילים בתיבה';
+    const label = (q === 'in:inbox') ? 'מיילים אחרונים בתיבה' : ('תוצאות למייל (' + q + ')');
+    return out.length ? ('📧 ' + out.length + ' ' + label + ':\n\n' + out.join('\n\n')) : ('לא נמצאו מיילים' + (q === 'in:inbox' ? ' בתיבה' : ' שמתאימים לחיפוש'));
 }
+// הודעה ידידותית כשחסר חיבור Google (לא "אני לא יכול" — אלא "צריך חיבור חד-פעמי")
+function _googleNeedMsg(what) { return 'כדי לגשת ל' + (what || 'Google') + ' שלך אני צריך חיבור חד-פעמי ל-Google. בקש מהמשתמש לכתוב "חבר google" ולאשר את החלון — ואז אוכל לקרוא את זה.'; }
 async function _calendarRead(n) {
     n = Math.min(Math.max(parseInt(n, 10) || 8, 1), 15);
     const now = new Date().toISOString();
@@ -8298,8 +8304,8 @@ async function _execAction(type, raw) {
         if (type === 'note')    return _personalClient('note',    { text: s }, s);
         if (type === 'remind')  { const p = s.split('|'); return _personalClient('remind',  { text: (p[0] || '').trim(), when: (p[1] || '').trim() }, s); }
         if (type === 'contact') { const p = s.split('|'); return _personalClient('contact', { name: (p[0] || '').trim(), detail: (p[1] || '').trim() }, s); }
-        if (type === 'readmail') return (typeof _googleReady === 'function' && _googleReady()) ? await _gmailRead(8) : 'כדי לקרוא מיילים צריך לחבר Google — כתוב "חבר google".';
-        if (type === 'readcal')  return (typeof _googleReady === 'function' && _googleReady()) ? await _calendarRead(8) : 'כדי לקרוא יומן צריך לחבר Google — כתוב "חבר google".';
+        if (type === 'readmail') { try { return await _gmailRead(8, String(raw || '').trim()); } catch (e) { return _googleNeedMsg('המייל'); } }
+        if (type === 'readcal')  { try { return await _calendarRead(8); } catch (e) { return _googleNeedMsg('היומן'); } }
     } catch (e) { return 'לא הצלחתי לבצע את הפעולה.'; }
     return '';
 }
@@ -8703,8 +8709,11 @@ async function _goDailyBrief() {
     let rems = []; try { rems = _goLoad().filter(r => r && !r.done && r.at); } catch (e) {}
     const endDay = new Date(); endDay.setHours(23, 59, 59, 999);
     const todayRems = rems.filter(r => r.at >= Date.now() - 60000 && r.at <= endDay.getTime()).sort((a, b) => a.at - b.at);
-    let calLine = '';
-    try { if (typeof _googleReady === 'function' && _googleReady() && typeof _calendarRead === 'function') { const c = await _calendarRead(4); if (c && !/אין אירועים/.test(c)) calLine = c.replace(/^📅\s*[^\n]*\n*/, '').split('\n').slice(0, 4).join('\n'); } } catch (e) {}
+    let calLine = '', mailLine = '';
+    if (typeof _googleConnected === 'function' && _googleConnected()) {
+        try { const c = await _calendarRead(4); if (c && !/אין אירועים/.test(c)) calLine = c.replace(/^📅\s*[^\n]*\n*/, '').split('\n').slice(0, 4).join('\n'); } catch (e) {}
+        try { const mm = await _gmailRead(5, 'is:unread'); if (mm && !/לא נמצאו/.test(mm)) { const cnt = (mm.match(/•/g) || []).length; if (cnt) mailLine = '📧 ' + cnt + ' מיילים שלא נקראו'; } } catch (e) {}
+    }
     const cw = document.getElementById('chat-window');
     const emptyChat = cw && cw.children.length === 0;
     if (emptyChat) {
@@ -9116,6 +9125,8 @@ const AGENT_TOOLS = [
     { type:'function', function:{ name:'send_whatsapp', description:'מנסח הודעת וואטסאפ ופותח למשתמש את הצ\'אט עם ההודעה מוכנה לשליחה (המשתמש לוחץ שלח). השתמש כשהמשתמש מבקש לשלוח וואטסאפ/הודעה למישהו. נסח את ההודעה בעברית טבעית לפי מה שהמשתמש רוצה להעביר.', parameters:{ type:'object', properties:{ to:{ type:'string', description:'שם איש קשר (למשל "אמא") או מספר טלפון' }, message:{ type:'string', description:'תוכן ההודעה המנוסחת בעברית' } }, required:['to','message'] } } },
     { type:'function', function:{ name:'save_contact', description:'שומר מספר טלפון של איש קשר לפי שם, לשימוש עתידי בשליחת וואטסאפ. השתמש כשהמשתמש נותן/מעדכן מספר של מישהו (למשל "המספר של אמא הוא 050...").', parameters:{ type:'object', properties:{ name:{ type:'string' }, phone:{ type:'string' } }, required:['name','phone'] } } },
     { type:'function', function:{ name:'add_calendar_event', description:'יוצר אירוע ביומן ונותן למשתמש כפתור "הוסף ליומן" (עובד ביומן סמסונג/גוגל/כל יומן). השתמש כשהמשתמש מבקש לקבוע פגישה/תזכורת/אירוע. חשב את התאריך המדויק לפי היום הנוכחי (למשל "מחר ב-3" → התאריך של מחר 15:00).', parameters:{ type:'object', properties:{ title:{ type:'string', description:'כותרת האירוע' }, start:{ type:'string', description:'תאריך ושעת התחלה בפורמט ISO: YYYY-MM-DDTHH:MM' }, end:{ type:'string', description:'שעת סיום (ISO) — אופציונלי, ברירת מחדל שעה אחרי ההתחלה' }, location:{ type:'string' }, notes:{ type:'string' } }, required:['title','start'] } } },
+    { type:'function', function:{ name:'read_gmail', description:'קורא/מחפש במייל (Gmail) של המשתמש — אתה מחובר ל-Google שלו. השתמש כשהמשתמש שואל על המייל/הודעות, או כשאתה רוצה לבדוק ביוזמתך אם יש משהו שדורש טיפול. אפשר חיפוש בתחביר Gmail: "is:unread" (לא נקראו), "from:שם", "newer_than:2d", נושא וכו\'. בלי query → המיילים האחרונים בתיבה.', parameters:{ type:'object', properties:{ query:{ type:'string', description:'שאילתת חיפוש Gmail (אופציונלי). למשל "is:unread" או "from:school"' }, count:{ type:'number', description:'כמה מיילים (ברירת מחדל 8, מקס 15)' } } } } },
+    { type:'function', function:{ name:'read_calendar', description:'קורא את האירועים הקרובים ביומן Google של המשתמש — אתה מחובר ליומן שלו. השתמש כשהמשתמש שואל מה יש לו ביומן/בלו"ז/היום/השבוע, או כשאתה רוצה לבדוק ביוזמתך את הלו"ז שלו.', parameters:{ type:'object', properties:{ count:{ type:'number', description:'כמה אירועים (ברירת מחדל 8, מקס 15)' } } } } },
 ];
 // הערה: generate_image הוסר מכלי הסוכן — היה מפעיל יצירת תמונה מהקשר ישן (למשל שעון כמה הודעות אחרי). יצירת תמונה נשארת במסלול הייעודי (isImageRequest) + התגית [IMAGE].
 async function _groqToolCall(messages, tools, signal) {
@@ -9149,6 +9160,8 @@ async function _execFCTool(tc, statusEl, cw) {
     if (name === 'send_whatsapp') return await executeTool([null, JSON.stringify({ to: args.to, message: args.message })], 'whatsapp', statusEl, cw);
     if (name === 'save_contact')  return await executeTool([null, JSON.stringify({ name: args.name, phone: args.phone })], 'savecontact', statusEl, cw);
     if (name === 'add_calendar_event') return await executeTool([null, JSON.stringify(args)], 'calendar', statusEl, cw);
+    if (name === 'read_gmail') { try { if (statusEl) { statusEl.innerHTML = '<span class="agent-step"><span class="agent-step-dot"></span><b>קורא את המייל…</b></span>'; statusEl.style.display = 'block'; } return await _gmailRead(args.count || 8, args.query || ''); } catch (e) { return _googleNeedMsg('המייל'); } }
+    if (name === 'read_calendar') { try { if (statusEl) { statusEl.innerHTML = '<span class="agent-step"><span class="agent-step-dot"></span><b>בודק את היומן…</b></span>'; statusEl.style.display = 'block'; } return await _calendarRead(args.count || 8); } catch (e) { return _googleNeedMsg('היומן'); } }
     const MAP = { web_search:['search','query'], browse:['browse','url'], maps:['maps','query'], remember:['remember','fact'] };
     const spec = MAP[name];
     if (!spec) return 'כלי לא מוכר';
@@ -9160,7 +9173,7 @@ async function _execFCTool(tc, statusEl, cw) {
 async function agentLoopNative(messages, txtEl, statusEl, cw, maxIter, signal) {
     const msgs = messages.slice();
     if (msgs[0] && msgs[0].role === 'system') {
-        msgs[0] = { role:'system', content: msgs[0].content + '\n\n🛠️ יש לך כלים אמיתיים (functions): web_search, browse, maps, remember, send_whatsapp, save_contact.\n📲 וואטסאפ: כשהמשתמש מבקש לשלוח הודעת וואטסאפ/הודעה למישהו — קרא ל-send_whatsapp עם השם/מספר והודעה שתנסח בעברית טבעית. ⚠️ תמיד הצג את ההודעה המנוסחת ובקש אישור קצר ("זאת ההודעה — לשלוח?") — המשתמש לוחץ על הכפתור הירוק כדי לשלוח. כשהמשתמש נותן מספר של מישהו — קרא ל-save_contact.\n📅 יומן: כשהמשתמש מבקש לקבוע פגישה/אירוע/תזכורת — קרא ל-add_calendar_event. התאריך של היום הוא ' + new Date().toLocaleDateString('he-IL', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) + ' — חשב ממנו תאריכים יחסיים ("מחר", "יום ראשון הבא") לפורמט ISO YYYY-MM-DDTHH:MM.\nמתי לחפש (web_search) — חובה: מידע עדכני או משתנה, או עובדה ספציפית על העולם האמיתי — חדשות, מזג אוויר, מחירים, ספורט, שערים, "היום"/"עכשיו", אירועים אחרונים, מקום/עסק ספציפי, או כל דבר שאתה לא בטוח בו. במקרים אלה חובה לחפש לפני שעונה, ולעולם אל תגיד "אין לי גישה לאינטרנט" או "המידע שלי מיושן/עד שנה כלשהי" — יש לך גישה מלאה, פשוט השתמש בכלי.\nמתי לא לחפש (חשוב — חוסך מכסה): ידע כללי, הסברים, הגדרות, מתמטיקה, קוד, כתיבה יצירתית, שיחה, **המלצות, דעות, ורשימות** (למשל "שירים טובים לניצחון") — ענה ישירות מהידע שלך בלי שום כלי. עדיף לא לחפש מאשר לחפש מיותר. maps רק לשאלת "איפה"; remember רק לעובדה קבועה שהמשתמש חשף עכשיו. קרא לכלי רק כשההודעה **הנוכחית** באמת דורשת — לעולם לא על סמך הודעות קודמות. 🚫 אין לך כלי ליצירת תמונות — לעולם אל תיצור תמונה. קרא לכלים דרך function-calling (לא תגיות טקסט), וענה בשפת המשתמש.' };
+        msgs[0] = { role:'system', content: msgs[0].content + '\n\n🛠️ יש לך כלים אמיתיים (functions): web_search, browse, maps, remember, send_whatsapp, save_contact, read_gmail, read_calendar, add_calendar_event.\n📧📅 Google (חבילה מובנה): אתה מחובר ל-Gmail וליומן של המשתמש. כשהוא שואל על המייל/הודעות — קרא ל-read_gmail (אפשר חיפוש: "is:unread", "from:..."). כשהוא שואל מה בלו"ז/היום/השבוע — קרא ל-read_calendar. אתה יכול גם לבדוק אותם ביוזמתך אם זה עוזר. לעולם אל תגיד "אין לי גישה למייל/יומן" — יש לך. אם הכלי מחזיר שצריך חיבור — אמור למשתמש במשפט אחד לכתוב "חבר google".\n📲 וואטסאפ: כשהמשתמש מבקש לשלוח הודעת וואטסאפ/הודעה למישהו — קרא ל-send_whatsapp עם השם/מספר והודעה שתנסח בעברית טבעית. ⚠️ תמיד הצג את ההודעה המנוסחת ובקש אישור קצר ("זאת ההודעה — לשלוח?") — המשתמש לוחץ על הכפתור הירוק כדי לשלוח. כשהמשתמש נותן מספר של מישהו — קרא ל-save_contact.\n📅 יומן: כשהמשתמש מבקש לקבוע פגישה/אירוע/תזכורת — קרא ל-add_calendar_event. התאריך של היום הוא ' + new Date().toLocaleDateString('he-IL', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) + ' — חשב ממנו תאריכים יחסיים ("מחר", "יום ראשון הבא") לפורמט ISO YYYY-MM-DDTHH:MM.\nמתי לחפש (web_search) — חובה: מידע עדכני או משתנה, או עובדה ספציפית על העולם האמיתי — חדשות, מזג אוויר, מחירים, ספורט, שערים, "היום"/"עכשיו", אירועים אחרונים, מקום/עסק ספציפי, או כל דבר שאתה לא בטוח בו. במקרים אלה חובה לחפש לפני שעונה, ולעולם אל תגיד "אין לי גישה לאינטרנט" או "המידע שלי מיושן/עד שנה כלשהי" — יש לך גישה מלאה, פשוט השתמש בכלי.\nמתי לא לחפש (חשוב — חוסך מכסה): ידע כללי, הסברים, הגדרות, מתמטיקה, קוד, כתיבה יצירתית, שיחה, **המלצות, דעות, ורשימות** (למשל "שירים טובים לניצחון") — ענה ישירות מהידע שלך בלי שום כלי. עדיף לא לחפש מאשר לחפש מיותר. maps רק לשאלת "איפה"; remember רק לעובדה קבועה שהמשתמש חשף עכשיו. קרא לכלי רק כשההודעה **הנוכחית** באמת דורשת — לעולם לא על סמך הודעות קודמות. 🚫 אין לך כלי ליצירת תמונות — לעולם אל תיצור תמונה. קרא לכלים דרך function-calling (לא תגיות טקסט), וענה בשפת המשתמש.' };
     }
     const _draw = (p) => { txtEl.innerHTML = '<span class="stream-raw">' + p.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</span><span class="stream-cursor"></span>'; if (cw.scrollTop >= cw.scrollHeight - cw.clientHeight - 80) cw.scrollTop = cw.scrollHeight; };
     let last = '';
@@ -9187,8 +9200,11 @@ async function agentLoopNative(messages, txtEl, statusEl, cw, maxIter, signal) {
 
 /* Agent loop — calls AI, detects tool calls, executes them, calls AI again */
 async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) {
-    // ניסיון ראשון: function-calling רשמי על Groq (מצב רגיל) — אמין יותר. נפילה חזרה ללולאת התגיות.
-    if (typeof currentMode !== 'undefined' && currentMode === 'normal' && !deepThink && Date.now() >= _groqCooldownUntil) {
+    // 🎯 המודל שהמשתמש בחר הוא העובד (בקשת דוד) — לולאת-התגיות רצה על callAI = המודל הנבחר (AXION/4.1/3.5),
+    //    כולל כל הכלים + חבילת Google (read_gmail/read_calendar דרך התגיות). gpt-oss (function-calling) משמש
+    //    רק כ"מנוע-ברירת-מחדל" עבור המודל הבסיסי החינמי (flash), שם ה-FC מוסיף אמינות.
+    const _selId = (typeof currentModelId === 'function') ? String(currentModelId() || 'flash') : 'flash';
+    if (typeof currentMode !== 'undefined' && currentMode === 'normal' && !deepThink && _selId === 'flash' && Date.now() >= _groqCooldownUntil) {
         try {
             const t = await agentLoopNative(messages, txtEl, statusEl, cw, maxIter, signal);
             if (t && t.trim()) return t;
@@ -9206,7 +9222,12 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
                 '</span><span class="stream-cursor"></span>';
             _scroll();
         };
-        if (iter === 0 && deepThink && currentMode === 'normal') {
+        // 💎 AXION: הסוכן רץ על Claude Haiku 5.5 (בקשת דוד) — מהיר, Claude-native, עם חיפוש מובנה שלו;
+        //    ומחזיק את חבילת Google/תזכורות דרך התגיות ([READMAIL]/[READCAL]/[REMIND]) שלולאת-התגיות מריצה.
+        if (_selId === 'axion' && _axionAllowed() && typeof _axClaudeChat === 'function') {
+            try { fullText = (await _axClaudeChat('claude-haiku-5-5', messages, '', _streamCb, signal, true)) || ''; }
+            catch (e) { if (e.name === 'AbortError') throw e; fullText = await callAI(messages, _streamCb, signal); }
+        } else if (iter === 0 && deepThink && currentMode === 'normal') {
             // 🧠 deep-think mode: reasoning model first, silent fallback to regular chain
             try { fullText = await deepStream(messages, _streamCb, signal); }
             catch(e) {
