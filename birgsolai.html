@@ -4789,6 +4789,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     applyTheme(currentTheme);
     initSettings();
     setTimeout(_maybeShowLaunchVideo, 1500);
+    try { _goStartScheduler(); } catch (e) {} // 🔔 BIRGSOL GO — מנוע תזכורות/התראות
     // 🖥️ מצב "קוד" זמין בכל מקום (ווב + דסקטופ — בקשת דוד). בדסקטופ הוא מריץ את הסוכן המלא; בווב = צ'אט-קוד.
     // shared conversation view (?share=xxx) — read-only, no login needed
     const _shareId = new URLSearchParams(location.search).get('share');
@@ -4885,7 +4886,7 @@ Tool calls, each on its own line:
 [REMEMBER: a real fact about the user | family|friends|life|prefs|work|health|other]
 === ACTIONS (you decide when — from the MEANING of the request, never from keywords; emit the tag on its own line, then confirm to the user in natural words) ===
 [NOTE: the note text] — ONLY when the user asks to save / write down a note.
-[REMIND: what to remind | HH:MM] — ONLY when the user asks to be reminded of something (time optional).
+[REMIND: what to remind | WHEN] — when the user asks to be reminded, OR when YOU judge a timely reminder/notification would genuinely help the user (before an event, a follow-up on a task, a deadline). This sends a REAL phone notification at that time. WHEN = an absolute time: prefer "YYYY-MM-DDTHH:MM"; "HH:MM" alone means the next time that clock-time occurs. Be proactive but not spammy — only when it truly helps.
 [CONTACT: name | phone or email] — ONLY when the user asks to save a contact, or gives someone's number/email to keep.
 [READMAIL] — ONLY when the user asks to read / check / summarize their Gmail.
 [READCAL] — ONLY when the user asks what's on their calendar / schedule.
@@ -8590,7 +8591,7 @@ async function _handleWhatsApp(q) {
 // זיהוי ישיר של בקשת רישום ביומן — מילות-הפעלה ברורות (עברית+אנגלית).
 function _isCalendarReq(q) {
     if (!q) return false;
-    return /(תרשום|רשום|תוסיף|תוסיפי|הוסף|הוסיפי|קבע|תקבע|תקבעי)\s*(לי\s*)?(ל|ב)?יומן|קבע לי|תקבע לי|אירוע ביומן|תזכיר לי|תזכורת ל|פגישה (ב|עם|ל)|add to calendar|add event|schedule (a|an|me)|remind me|calendar:/i.test(q);
+    return /(תרשום|רשום|תוסיף|תוסיפי|הוסף|הוסיפי|קבע|תקבע|תקבעי)\s*(לי\s*)?(ל|ב)?יומן|קבע לי|תקבע לי|אירוע ביומן|פגישה (ב|עם|ל)|add to calendar|add event|schedule (a|an|me)|calendar:/i.test(q);
 }
 async function _handleCalendar(q) {
     addMsg('user', q);
@@ -8622,6 +8623,104 @@ async function _handleCalendar(q) {
         try { saveConversation(); } catch (e) {}
     } finally { busy = false; updateBtn(); }
 }
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔔 BIRGSOL GO — התראות יוזמות + תזכורות (שלב 1 של הסוכן האישי בסגנון Instinct)
+//    הסוכן יכול להחליט בעצמו מתי לשלוח התראה (כלי set_reminder), והמשתמש יכול לבקש ישירות ("תזכיר לי...").
+//    ב-APK ההתראה מגיעה לטלפון גם כשהאפליקציה סגורה (אזעקה נייטיב). בדפדפן — Web Notification כשהאפליקציה פעילה.
+// ═══════════════════════════════════════════════════════════════════════════
+function _goNotify(title, body) {
+    try { if (window.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.show) { BIRGSOL_NOTIFY.show(title || 'BIRGSOL GO', body || ''); return true; } } catch (e) {}
+    try { if ('Notification' in window && Notification.permission === 'granted') { new Notification(title || 'BIRGSOL GO', { body: body || '', icon: 'birgsol-icon-192.png' }); return true; } } catch (e) {}
+    try { _tierToast((title ? title + ' — ' : '') + (body || '')); } catch (e) {}
+    return false;
+}
+function _goAskNotifyPerm() {
+    try { if (!(window.BIRGSOL_NOTIFY) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {}
+}
+function _goKey() { return 'birgsol_go_reminders_' + (currentUser || 'guest'); }
+function _goLoad() { try { return JSON.parse(localStorage.getItem(_goKey()) || '[]') || []; } catch (e) { return []; } }
+function _goSave(list) { try { localStorage.setItem(_goKey(), JSON.stringify(list)); } catch (e) {} }
+// מפרש "מתי" (מהסוכן/משתמש) לחותמת-זמן ms: ISO מלא / "HH:MM" (המופע הבא) / יחסי "+30m"/"+2h". 0 אם לא ידוע.
+function _goParseWhen(when) {
+    const w = String(when || '').trim(); if (!w) return 0;
+    // תאריך מלא (ISO או עם שנה)
+    if (/\d{4}-\d{1,2}-\d{1,2}/.test(w) || /\d{4}/.test(w)) { const d = Date.parse(w); if (!isNaN(d)) return d; }
+    // יחסי: +30m / 30 דקות / 2h / 2 שעות
+    const rel = w.match(/(\d+)\s*(m|min|mins|minute|minutes|דק|דקות|h|hr|hour|hours|שע|שעה|שעות)/i);
+    if (rel && /^[+\s]*\d+\s*(m|דק|h|hr|hour|שע)/i.test(w)) { const n = +rel[1]; const unit = /^(h|hr|hour|hours|שע|שעה|שעות)$/i.test(rel[2]) || /h|שע/i.test(rel[2]) ? 3600000 : 60000; return Date.now() + n * unit; }
+    // HH:MM → המופע הבא (אם עבר היום → מחר)
+    const m = w.match(/(\d{1,2}):(\d{2})/);
+    if (m) { const t = new Date(); t.setHours(+m[1], +m[2], 0, 0); if (t.getTime() <= Date.now() + 1000) t.setDate(t.getDate() + 1); return t.getTime(); }
+    return 0;
+}
+// מוסיף תזכורת/התראה מתוזמנת. atMs = חותמת-זמן (ms). source: 'user' או 'agent'.
+function _goAddReminder(text, atMs, source) {
+    try {
+        const list = _goLoad();
+        const rem = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), text: String(text || '').slice(0, 300), at: atMs, done: false, src: source || 'user', created: Date.now() };
+        list.push(rem); _goSave(list);
+        // ב-APK: אזעקה נייטיב שתתריע גם כשהאפליקציה סגורה
+        try { if (window.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule) BIRGSOL_NOTIFY.schedule('⏰ ' + rem.text, 'BIRGSOL GO', String(atMs), rem.id); } catch (e) {}
+        // סנכרון ענן — תזכורות זמינות בכל המכשירים
+        if (currentUser) { try { ghUpdate('db/go_reminders_' + currentUser + '.json', (d) => { const a = Array.isArray(d) ? d : []; if (!a.some(x => x && x.id === rem.id)) a.push(rem); return a; }); } catch (e) {} }
+        _goStartScheduler();
+        return rem;
+    } catch (e) { return null; }
+}
+let _goTimer = null;
+function _goStartScheduler() {
+    if (_goTimer) return;
+    _goAskNotifyPerm();
+    try { _goTick(); } catch (e) {}
+    _goTimer = setInterval(() => { try { _goTick(); } catch (e) {} }, 30000);
+}
+function _goTick() {
+    const now = Date.now();
+    const list = _goLoad(); let changed = false;
+    const nativeSched = !!(window.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule);
+    list.forEach(r => {
+        if (r && !r.done && r.at && r.at <= now) {
+            r.done = true; changed = true;
+            // ב-APK עם אזעקה נייטיב ההתראה כבר מתוזמנת שם → לא מתריעים שוב (רק רושמים בצ'אט). אחרת — מתריעים כאן.
+            if (!nativeSched) _goNotify('⏰ תזכורת', r.text);
+            try { const cw = document.getElementById('chat-window'); if (cw) addMsg('ai', '⏰ ' + r.text); } catch (e) {}
+        }
+    });
+    if (changed) { _goSave(list); if (currentUser) list.filter(r => r.done).forEach(r => { try { ghUpdate('db/go_reminders_' + currentUser + '.json', (d) => { const a = Array.isArray(d) ? d : []; const i = a.findIndex(x => x && x.id === r.id); if (i >= 0) a[i] = r; else a.push(r); return a; }); } catch (e) {} }); }
+}
+
+// ── זיהוי ישיר: "תזכיר לי / remind me" → תזכורת-התראה (לא יומן). ──
+function _isReminderReq(q) {
+    if (!q) return false;
+    if (/יומן|calendar|בלוח/i.test(q)) return false;      // יומן מפורש → מסלול היומן, לא תזכורת
+    return /תזכיר לי|תזכיר לנו|תזכורת|הזכר לי|תתריע לי|שלח לי התראה|remind me|set a reminder|\breminder\b/i.test(q);
+}
+async function _handleReminder(q) {
+    addMsg('user', q);
+    busy = true; updateBtn();
+    try {
+        if (q && isFirstMsg) { try { addToHistory(q); } catch (e) {} isFirstMsg = false; }
+        const now = new Date();
+        const today = now.toLocaleString('he-IL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const sys = 'Extract a reminder from the user request. Now is ' + today + '. Reply ONLY compact JSON: {"text":"<what to remind, short, in the user language>","at":"YYYY-MM-DDTHH:MM"}. Compute relative times ("עוד שעה","מחר ב-3","בעוד 10 דקות") from now. If no explicit time is given, pick a sensible near-future time. If you truly cannot determine a time, set at to "".';
+        const _exJson = (t) => { try { const m = String(t || '').match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; } catch (e) { return null; } };
+        let o = null;
+        try { const r = await callAI([{ role: 'system', content: sys + '\nOutput ONLY the JSON object.' }, { role: 'user', content: q }], function () {}, AbortSignal.timeout(20000)); o = _exJson(r); } catch (e) {}
+        if (!o || !o.at) try {
+            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'llama-3.3-70b-versatile', messages: [{ role: 'system', content: sys }, { role: 'user', content: q }], temperature: 0, max_tokens: 200, response_format: { type: 'json_object' } }, { signal: AbortSignal.timeout(12000) });
+            if (r.ok) { const j = await r.json(); const m = j?.choices?.[0]?.message || {}; o = _exJson(m.content || m.reasoning_content); }
+        } catch (e) {}
+        const atMs = (o && o.at) ? Date.parse(o.at) : NaN;
+        if (!o || isNaN(atMs)) { addMsg('ai', 'מתי להזכיר לך? (למשל "בעוד שעה", "מחר ב-3") — ומה בדיוק.'); try { saveConversation(); } catch (e) {} return; }
+        if (atMs <= Date.now() + 2000) { addMsg('ai', 'הזמן הזה כבר עבר 🙂 תן לי זמן עתידי.'); try { saveConversation(); } catch (e) {} return; }
+        _goAddReminder(o.text || q, atMs, 'user');
+        const when = new Date(atMs).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const native = !!(window.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule);
+        addMsg('ai', '✅ אזכיר לך: "' + (o.text || q) + '"\n🔔 ' + when + (native ? ' — ההתראה תגיע לטלפון גם אם האפליקציה סגורה.' : ' — תקבל התראה (אשר התראות / השאר את האפליקציה פעילה).'));
+        try { saveConversation(); } catch (e) {}
+    } finally { busy = false; updateBtn(); }
+}
+
 // ── 📧 מייל: זיהוי ישיר — "שלח מייל ל-X" → כרטיס compose מוטמע (בתוך האפליקציה, סגנון Gmail). ──
 //    ⚠️ ללא Brevo! שליחת מייל של משתמש לנמען שרירותי אסורה ב-Brevo (חוסמת את החשבון). השליחה עוברת רק דרך ה-Gmail של המשתמש (compose URL).
 function _isEmailReq(q) {
@@ -8718,7 +8817,7 @@ function renderEmailCard(cw, mail, autoSend) {
 //    גלאי מהיר (regex) → מסווג+מחלץ (LLM) → מריץ את הכלי → תשובה בצ'אט. אם לא מתאים → מחזיר false והצ'אט הרגיל ממשיך.
 function _isAssistantReq(q) {
     if (!q || q.length > 220) return false;
-    if (_isWhatsAppReq(q) || _isCalendarReq(q) || _isEmailReq(q)) return false;
+    if (_isWhatsAppReq(q) || _isCalendarReq(q) || _isReminderReq(q) || _isEmailReq(q)) return false;
     // 🚫 שער מילות-המפתח כבוי לגמרי (בקשת דוד): גם הפעולות (פתק/תזכורת/איש-קשר/מייל/יומן) עוברות עכשיו דרך *החלטת-המודל* — הוא יודע שיש לו אותן ופולט סימן [NOTE]/[REMIND]/[CONTACT]/[READMAIL]/[READCAL] מתי שהוא מחליט. אין יותר תפיסה לפי מילים.
     return false;
 }
@@ -8837,7 +8936,16 @@ function _personalClient(kind, o, q) {
     try { const raw = JSON.parse(localStorage.getItem('birgsol_personal') || '{}'); db.notes = raw.notes || []; db.reminders = raw.reminders || []; db.contacts = raw.contacts || []; } catch (e) {}
     const _sv = () => { try { localStorage.setItem('birgsol_personal', JSON.stringify(db)); } catch (e) {} };
     if (kind === 'note') { const txt = String(o.text || q || '').trim(); db.notes.push({ text: txt, ts: Date.now() }); _sv(); return '📝 נשמר פתק: ' + txt; }
-    if (kind === 'remind') { const txt = String(o.text || q || '').trim(), when = String(o.when || '').trim(); db.reminders.push({ text: txt, when: when, ts: Date.now() }); _sv(); return '⏰ שמרתי תזכורת' + (when ? ' לשעה ' + when : '') + ': ' + txt; }
+    if (kind === 'remind') {
+        const txt = String(o.text || q || '').trim(), when = String(o.when || '').trim();
+        db.reminders.push({ text: txt, when: when, ts: Date.now() }); _sv();
+        // ⏰ תזמון התראה אמיתית (BIRGSOL GO) — הסוכן החליט → מתזמנים התראה לטלפון בזמן
+        let atMs = 0; try { atMs = _goParseWhen(when); } catch (e) {}
+        if (atMs) { try { _goAddReminder(txt, atMs, 'agent'); } catch (e) {} }
+        const whenTxt = atMs ? new Date(atMs).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : when;
+        const native = !!(window.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule);
+        return '⏰ אזכיר לך' + (whenTxt ? ' ב-' + whenTxt : '') + ': ' + txt + (atMs ? (native ? ' — התראה תגיע לטלפון גם אם האפליקציה סגורה.' : ' — תקבל התראה.') : '');
+    }
     if (kind === 'contact') { const name = String(o.name || '').trim(), detail = String(o.detail || '').trim(); db.contacts = db.contacts.filter(c => c.name !== name); db.contacts.push({ name: name, detail: detail, ts: Date.now() }); _sv(); return '👤 נשמר איש קשר: ' + name + (detail ? ' — ' + detail : ''); }
     return '';
 }
@@ -12777,6 +12885,12 @@ async function send() {
     if (q && !fileUrl && !fileContent && !mediaFile && _isWhatsAppReq(q)) {
         inp.value = ''; inp.style.height = 'auto';
         await _handleWhatsApp(q);
+        return;
+    }
+    // ── 🔔 תזכורת/התראה: "תזכיר לי..." → נשמר ומתוזמן להתראה בטלפון (BIRGSOL GO). לפני היומן. ──
+    if (q && !fileUrl && !fileContent && !mediaFile && _isReminderReq(q)) {
+        inp.value = ''; inp.style.height = 'auto';
+        await _handleReminder(q);
         return;
     }
     // ── 📅 יומן: זיהוי ישיר — "תרשום ביומן / קבע לי / add to calendar" → כרטיס אירוע מוכן ──
