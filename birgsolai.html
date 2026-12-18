@@ -8505,7 +8505,13 @@ function renderCalendarCard(cw, ev) {
         }
     };
     if (_icsBtn) _icsBtn.onclick = async () => {
-        // ✨ ניסיון הוספה אוטומטית ליומן Google (הרשאת calendar.events — פופ-אפ הסכמה חד-פעמי). אם המשתמש מבטל/נכשל → השיטה הידנית.
+        // 📱 ב-APK (WebView אנדרואיד) Google חוסם OAuth (disallowed_useragent) → אין הוספה-אוטומטית.
+        //    פותחים ישירות את Google Calendar מוכן-מראש (סינכרוני, שומר על ה-user-gesture כדי שהפופ-אפ לא ייחסם). המשתמש לוחץ "שמור".
+        if (/BirgsolApp/i.test(navigator.userAgent || '')) {
+            try { window.open(gUrl, '_blank', 'noopener'); } catch (e) { try { window.location.href = gUrl; } catch (x) {} }
+            return;
+        }
+        // ✨ דפדפן אמיתי: ניסיון הוספה אוטומטית ליומן Google (הרשאת calendar.events — פופ-אפ הסכמה חד-פעמי). אם המשתמש מבטל/נכשל → השיטה הידנית.
         const _orig = _icsBtn.textContent;
         _icsBtn.disabled = true; _icsBtn.textContent = 'מוסיף ליומן…';
         try {
