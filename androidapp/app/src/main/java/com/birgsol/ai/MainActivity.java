@@ -36,7 +36,9 @@ public class MainActivity extends Activity {
                 Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.READ_CONTACTS,
-                Manifest.permission.SEND_SMS
+                Manifest.permission.SEND_SMS,
+                Manifest.permission.READ_CALENDAR,
+                Manifest.permission.WRITE_CALENDAR
             ));
             if (android.os.Build.VERSION.SDK_INT >= 33) perms.add("android.permission.POST_NOTIFICATIONS");
             requestPermissions(perms.toArray(new String[0]), 2001);
@@ -131,6 +133,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new ContactsBridge(), "BIRGSOL_CONTACTS");
         web.addJavascriptInterface(new SmsBridge(), "BIRGSOL_SMS");
         web.addJavascriptInterface(new NotifyBridge(), "BIRGSOL_NOTIFY"); // התראות נייטיב מה-JS
+        web.addJavascriptInterface(new CalendarBridge(), "BIRGSOL_CALENDAR"); // 📅 הוספת אירוע ישירות ליומן המכשיר (מסתנכרן ל-Google) — בלי OAuth
 
         // 🔄 משיכה-לרענון (pull-to-refresh) — עוטף את ה-WebView; תכונה נייטיב אמיתית
         _swipe = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
@@ -304,6 +307,72 @@ public class MainActivity extends Activity {
                 sm.sendMultipartTextMessage(number.trim(), null, parts, null, null);
                 return "sent";
             } catch (Exception e) { return "err:" + e.getMessage(); }
+        }
+        @JavascriptInterface
+        public boolean available() { return true; }
+    }
+
+    // ── 📅 גשר יומן נייטיב: addEvent(...) מכניס אירוע ישירות ליומן המכשיר (CalendarContract) ──
+    //    זה היומן של חשבון Google במכשיר → מסתנכרן אוטומטית ל-Google Calendar, בלי OAuth ובלי popup.
+    private long _pickCalendarId() {
+        long chosen = -1, fallback = -1;
+        try {
+            android.database.Cursor c = getContentResolver().query(
+                android.provider.CalendarContract.Calendars.CONTENT_URI,
+                new String[]{
+                    android.provider.CalendarContract.Calendars._ID,
+                    android.provider.CalendarContract.Calendars.ACCOUNT_TYPE,
+                    android.provider.CalendarContract.Calendars.IS_PRIMARY,
+                    android.provider.CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
+                }, null, null, null);
+            if (c != null) {
+                int iId = c.getColumnIndex(android.provider.CalendarContract.Calendars._ID);
+                int iType = c.getColumnIndex(android.provider.CalendarContract.Calendars.ACCOUNT_TYPE);
+                int iPrim = c.getColumnIndex(android.provider.CalendarContract.Calendars.IS_PRIMARY);
+                int iAcc = c.getColumnIndex(android.provider.CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL);
+                while (c.moveToNext()) {
+                    long id = c.getLong(iId);
+                    String type = iType >= 0 ? c.getString(iType) : "";
+                    int prim = iPrim >= 0 ? c.getInt(iPrim) : 0;
+                    int acc = iAcc >= 0 ? c.getInt(iAcc) : 0;
+                    if (fallback < 0 && acc >= 500) fallback = id;          // כל יומן שאפשר לכתוב אליו
+                    if ("com.google".equals(type) && acc >= 500) {
+                        if (prim == 1) { chosen = id; break; }              // היומן הראשי של Google = הכי טוב
+                        if (chosen < 0) chosen = id;                        // יומן Google ראשון שאפשר לכתוב אליו
+                    }
+                }
+                c.close();
+            }
+        } catch (Exception ignored) {}
+        return chosen >= 0 ? chosen : fallback;
+    }
+    public class CalendarBridge {
+        @JavascriptInterface
+        public String addEvent(String title, String startMillis, String endMillis, String location, String notes) {
+            try {
+                if (checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                    try { requestPermissions(new String[]{ Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CALENDAR }, 2003); } catch (Exception ignored) {}
+                    return "no-perm";
+                }
+                long start = Long.parseLong(startMillis);
+                long end = (endMillis != null && endMillis.length() > 0) ? Long.parseLong(endMillis) : (start + 3600000L);
+                long calId = _pickCalendarId();
+                if (calId < 0) return "err:no-calendar";
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.CalendarContract.Events.CALENDAR_ID, calId);
+                v.put(android.provider.CalendarContract.Events.TITLE, title == null ? "" : title);
+                v.put(android.provider.CalendarContract.Events.DTSTART, start);
+                v.put(android.provider.CalendarContract.Events.DTEND, end);
+                if (location != null && location.length() > 0) v.put(android.provider.CalendarContract.Events.EVENT_LOCATION, location);
+                if (notes != null && notes.length() > 0) v.put(android.provider.CalendarContract.Events.DESCRIPTION, notes);
+                v.put(android.provider.CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().getID());
+                android.net.Uri uri = getContentResolver().insert(android.provider.CalendarContract.Events.CONTENT_URI, v);
+                return (uri != null) ? "ok" : "err:insert-null";
+            } catch (SecurityException se) {
+                return "no-perm";
+            } catch (Exception e) {
+                return "err:" + e.getMessage();
+            }
         }
         @JavascriptInterface
         public boolean available() { return true; }
