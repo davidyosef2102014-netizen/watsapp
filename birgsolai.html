@@ -4237,6 +4237,14 @@ function loadHistoryFromStorage() { loadConversations(); }
 function renderHistory()          { renderConvList(); }
 function addToHistory()           { /* לא בשימוש — saveConversation() מטפל בהכל */ }
 
+const SUB_LINES = {
+he:["איך אוכל לעזור לך היום?","מה בא לך ליצור היום?","על מה נחשוב יחד?","יאללה, מאיפה מתחילים?","מה תרצה לגלות היום?","אני כאן בשבילך — מה נעשה?","כל רעיון גדול מתחיל בשאלה אחת.","ספר לי מה על הראש שלך."],
+en:["How can I help you today?","What would you like to create?","What should we figure out together?","Where shall we begin?","What do you feel like exploring?","I am all yours — what is the plan?","Every big idea starts with one question.","Tell me what is on your mind."],
+ar:["كيف يمكنني مساعدتك اليوم؟","ماذا تريد أن تنشئ اليوم؟","بماذا نفكر معًا؟","من أين نبدأ؟","ماذا تحب أن تستكشف اليوم؟","أنا هنا من أجلك — ما الخطة؟","كل فكرة عظيمة تبدأ بسؤال واحد.","أخبرني بما يدور في ذهنك."],
+ru:["Чем я могу помочь вам сегодня?","Что хотите создать сегодня?","О чём подумаем вместе?","С чего начнём?","Что хотите исследовать?","Я весь ваш — какой план?","Любая великая идея начинается с вопроса.","Расскажите, что у вас на уме."],
+fr:["Comment puis-je vous aider aujourd'hui ?","Que souhaitez-vous créer ?","Sur quoi réfléchissons-nous ensemble ?","Par où commençons-nous ?","Qu'aimeriez-vous explorer ?","Je suis à vous — quel est le plan ?","Chaque grande idée commence par une question.","Dites-moi ce que vous avez en tête."]
+};
+function _rotateSub(){ var el=document.getElementById("gem-sub"); if(!el) return; var lang=(localStorage.getItem("birgsol_lang")||"he"); var arr=SUB_LINES[lang]||SUB_LINES.en; el.textContent=arr[Math.floor(Math.random()*arr.length)]; }
 /* ── update greeting ── */
 function updateGreeting() {
     const el = document.getElementById('gem-hello');
@@ -4249,6 +4257,7 @@ function updateGreeting() {
     const generic = ['שלום', 'Hello', 'مرحبا', 'Привет', 'Salut'];
     const greet = (saved && generic.indexOf(saved) === -1) ? saved : timeGreet;
     el.textContent = currentUser ? `${greet}, ${_displayName()}` : greet;
+    _rotateSub();
 }
 
 /* ── settings panel ── */
@@ -4572,7 +4581,7 @@ function applyUILang(lang) {
         if (v !== undefined) el.title = v;
     });
     // אלמנטים דינמיים לפי id
-    const sub = document.getElementById('gem-sub');        if (sub) sub.textContent = t.sub;
+    const sub = document.getElementById('gem-sub');        if (sub) { var _sl = (typeof SUB_LINES !== "undefined" && SUB_LINES[lang]) ? SUB_LINES[lang] : [t.sub]; sub.textContent = _sl[Math.floor(Math.random()*_sl.length)] || t.sub; }
     const inp = document.getElementById('userInput');      if (inp) inp.placeholder = t.ph;
     const foot = document.getElementById('foot-note');     if (foot) foot.textContent = t.foot;
     const nc = document.getElementById('new-chat-label');  if (nc) nc.textContent = t.newChat;
