@@ -510,7 +510,7 @@
     buildPrices(); buildGen();
     const ov=document.getElementById('start');
     if(/chain/.test(location.search)){ document.documentElement.classList.add('chain'); if(ov) ov.remove(); var _h=document.getElementById('hint'); if(_h)_h.style.display='none'; var _rp=document.getElementById('replay'); if(_rp)_rp.style.display='none'; playAll(); return; } // 🔗 chain mode: skip s1 intro (showcase already did it), no overlay/hint/replay, no own audio, auto-play (master owns sound)
-    if(ov) ov.addEventListener('click', beginShow, {once:true});
+    if(/autoplay/.test(location.search)){ if(ov) ov.classList.add('gone'); playAll(); document.addEventListener('pointerdown', function(){ var a=document.getElementById('bgm'); if(a&&a.paused){ a.play().catch(function(){}); } }, {once:true}); } else if(ov){ ov.addEventListener('click', beginShow, {once:true}); }
   });
 </script>
 </body>
