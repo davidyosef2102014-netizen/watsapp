@@ -1355,7 +1355,7 @@
     <div class="sp-ring"></div>
     <div class="sp-ring"></div>
     <div class="sp-logo"></div>
-    <div class="sp-title">BIRGSOL AI 3.5</div>
+    <div class="sp-title">BIRGSOL AI</div>
     <div class="sp-sub" id="sp-sub" data-i18n="splash_sub">סוכן AI · קוד · תמונות</div>
     <button class="sp-btn" id="sp-btn" onclick="startApp()" data-i18n="splash_start">התחל</button>
     <div class="sp-footer">© BIRGSOL · 2026</div>
@@ -1375,7 +1375,7 @@
     <div class="login-card" id="login-card-main">
         <div class="login-logo">
             <div class="l-star"></div>
-            <h1>BIRGSOL AI 3.5</h1>
+            <h1>BIRGSOL AI</h1>
             <p data-i18n="login_sub">התחבר עם חשבון BIRGSOL AI שלך</p>
         </div>
         <div class="login-field">
@@ -1643,7 +1643,7 @@
     <button class="live-sidebar-btn" onclick="toggleSidebar()" title="תפריט" data-i18n-title="menu_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
     <div class="live-header">
         <span class="live-header-logo"></span>
-        <span class="live-header-name">BIRGSOL AI 3.5</span>
+        <span class="live-header-name">BIRGSOL AI</span>
         <span class="live-header-info" style="display:inline-flex;align-items:center;gap:4px">BIRGSOL AI · <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <span data-i18n="live_internet">אינטרנט</span></span>
     </div>
     <div class="live-orb" id="live-orb"><b></b><b></b><b></b><b></b></div>
@@ -1657,7 +1657,7 @@
         <button class="live-rbtn" id="live-voice-btn" onclick="openVoicePicker()" title="קול ומהירות" data-i18n-title="voice_speed_title"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
         <button class="live-rbtn mic-right" id="live-mute-btn" onclick="toggleLiveMute()" title="מיקרופון" data-i18n-title="mic_title"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
     </div>
-    <div class="live-model-label">BIRGSOL AI 3.5</div>
+    <div class="live-model-label">BIRGSOL AI</div>
 </div>
 
 <!-- ══ VOICE PICKER (לייב) ══ -->
@@ -6616,7 +6616,7 @@ async function generateImage(promptRaw, reuseRow, imgStyle, editSrcUrl, editInst
     // ── מכסה יומית — כשנגמר, נגמר. מתאפס למחרת ──
     if (quotaLeft('img') <= 0) {
         const row = document.createElement('div'); row.className = 'msg-row ai';
-        row.innerHTML = `<div class="ai-ava"></div><div class="ai-body"><div class="ai-name">BIRGSOL AI 3.5</div><div class="ai-txt">${_tLang('You have used up your daily image quota.', 'נגמרה לך המכסה היומית של תמונות.')} <button onclick="openPricingModal()" style="background:linear-gradient(90deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:6px 16px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;margin-inline-start:6px">${_tLang('Upgrade', 'שדרג')}</button></div></div>`;
+        row.innerHTML = `<div class="ai-ava"></div><div class="ai-body"><div class="ai-name">BIRGSOL AI</div><div class="ai-txt">${_tLang('You have used up your daily image quota.', 'נגמרה לך המכסה היומית של תמונות.')} <button onclick="openPricingModal()" style="background:linear-gradient(90deg,#38bdf8,#4285F4);color:#fff;border:none;border-radius:9px;padding:6px 16px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;margin-inline-start:6px">${_tLang('Upgrade', 'שדרג')}</button></div></div>`;
         cw.appendChild(row);
         cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
         return;
@@ -13153,7 +13153,7 @@ async function send() {
     try {
         const _modeName = ({ normal: 'שיחה רגילה', code: 'קוד (Canvas)', image: 'יצירת תמונות' })[typeof currentMode !== 'undefined' ? currentMode : 'normal'] || 'שיחה רגילה';
         const _mObj = (typeof MODELS !== 'undefined' && typeof currentModelId === 'function') ? MODELS.find(m => m.id === currentModelId()) : null;
-        const _brand = _mObj ? _mObj.brand : 'BIRGSOL AI 3.5';
+        const _brand = _mObj ? _mObj.brand : 'BIRGSOL AI';
         try { const _now = new Date(); const _dd = _now.toLocaleDateString('he-IL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); messages[0].content += `\n\n[עדכניות — חשוב] התאריך היום הוא ${_dd} (${_now.getFullYear()}). אתה מערכת מחוברת-אינטרנט ו**מעודכנת** — אל תגיד שהידע שלך מוגבל לשנה מסוימת ואל תתנצל על "נכון למועד האימון". לשאלות על אירועים/מחירים/חדשות/אנשים/עובדות שעשויות להשתנות — הנח שיש לך גישה למידע עדכני ותתייחס להווה (${_now.getFullYear()}), לא לעבר. אם צורפו תוצאות חיפוש — הסתמך עליהן כמקור האמת העדכני.`; } catch (e) {}
         messages[0].content += `\n\n[רקע-זהות — לשימוש רק אם נשאלת] שמך הוא "BIRGSOL AI" (בלי מספר גרסה), נבנית ע"י דוד יוסף זאבי. השתמש בזה אך ורק אם המשתמש שואל ישירות מי אתה / מה שמך / איזה AI אתה — ואז ענה "אני BIRGSOL AI". אם שואלים במפורש על איזה מודל אתה רץ — ציין "${_brand}". ⚠️ בכל מקרה אחר אל תזכיר את שמך או את הזהות שלך מיוזמתך — פשוט ענה לגופו של עניין על מה שהמשתמש אמר. אל תמציא שמות מודלים חיצוניים.`;
         messages[0].content += `\n\n[היכולות שלך — יש לך את כולן בפועל, לעולם אל תגיד שאין לך אותן]:\n✔️ ליצור תמונות מתיאור — כשמבקשים "צור/צייר/תעשה תמונה/איור/לוגו" פלוט שורת [IMAGE: description in English] והמערכת מייצרת אותה באמת.\n✔️ לערוך תמונות שהמשתמש מעלה — כשהוא מעלה תמונה ומבקש שינוי, המערכת עורכת אותה באמת ברמת הפיקסלים. לעולם אל תגיד "אני לא יכול לערוך תמונות" — אתה כן יכול, וזה עובד.\n✔️ לראות ולנתח תמונות שהמשתמש מעלה (ראייה ממשית).\n✔️ לחפש מידע חי ועדכני באינטרנט ([SEARCH]).\n✔️ לקרוא מסמכים מצורפים (Word/PDF/Excel/טקסט).\n✔️ לכתוב ולהריץ קוד.\nכשמבקשים ממך משהו שאחת היכולות האלה מכסה — פשוט בצע, אל תסרב ואל תמעיט בעצמך.\n⚠️ פתרון הפניות בתמונות: כשמבקשים "צור איור של זה" / "תמונה של זה" / "תצייר את זה" — המילה "זה" מתייחסת ל**נושא האחרון שדיברתם עליו בשיחה**. כלול אותו במפורש ובמלואו בתוך [IMAGE: ...]. לעולם אל תיצור נושא אקראי שלא קשור לשיחה (למשל "שלג") — אם באמת לא ברור למה הכוונה, שאל.`;
