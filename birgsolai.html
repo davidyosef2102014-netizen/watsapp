@@ -4244,7 +4244,7 @@ ar:["كيف يمكنني مساعدتك اليوم؟","ماذا تريد أن ت
 ru:["Чем я могу помочь вам сегодня?","Что хотите создать сегодня?","О чём подумаем вместе?","С чего начнём?","Что хотите исследовать?","Я весь ваш — какой план?","Любая великая идея начинается с вопроса.","Расскажите, что у вас на уме."],
 fr:["Comment puis-je vous aider aujourd'hui ?","Que souhaitez-vous créer ?","Sur quoi réfléchissons-nous ensemble ?","Par où commençons-nous ?","Qu'aimeriez-vous explorer ?","Je suis à vous — quel est le plan ?","Chaque grande idée commence par une question.","Dites-moi ce que vous avez en tête."]
 };
-function _rotateSub(){ var el=document.getElementById("gem-sub"); if(!el) return; var lang=(localStorage.getItem("birgsol_lang")||"he"); var arr=SUB_LINES[lang]||SUB_LINES.en; el.textContent=arr[Math.floor(Math.random()*arr.length)]; }
+function _rotateSub(){ var el=document.getElementById("gem-sub"); if(!el) return; var lang=(typeof _resolveLang==="function"?_resolveLang():(localStorage.getItem("birgsol_lang")||"he")); var arr=SUB_LINES[lang]||SUB_LINES.en; el.textContent=arr[Math.floor(Math.random()*arr.length)]; }
 /* ── update greeting ── */
 function updateGreeting() {
     const el = document.getElementById('gem-hello');
