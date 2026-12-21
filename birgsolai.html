@@ -2715,9 +2715,25 @@ function ghWrite(path, data) {
 /* קריאה-עדכון-כתיבה אטומיים בתוך התור — מונע ששני שינויים מקבילים ידרסו זה את זה */
 function ghUpdate(path, mutate) {
     const job = _ghWriteChain.then(async () => {
-        const data = await ghReadFresh(path);
+        // read current state first — a FAILED read must never clobber an existing file
+        let data = await ghReadFresh(path);
+        if (data == null) {
+            for (let i = 0; i < 2 && data == null; i++) { await new Promise(r => setTimeout(r, 1500)); data = await ghReadFresh(path); }
+            if (data == null) { try { data = await ghRead(path); } catch (e) {} } // CDN fallback
+        }
+        // files that must always hold records — refuse to overwrite from an empty/failed read (prevents user-wipe)
+        const _neverEmpty = (path === 'db/ai_users.json');
+        if (_neverEmpty && (data == null || (typeof data === 'object' && !Array.isArray(data) && Object.keys(data).length === 0))) {
+            console.warn('[ghUpdate] ABORT: refusing to write ' + path + ' on empty/failed read'); return false;
+        }
+        const _before = (data && typeof data === 'object' && !Array.isArray(data)) ? Object.keys(data).length : 0;
         const next = mutate(data);
         if (next === undefined) return false;
+        // wipe-guard: never let a populated map collapse to near-empty in one write
+        const _after = (next && typeof next === 'object' && !Array.isArray(next)) ? Object.keys(next).length : 0;
+        if (_before >= 10 && _after < _before * 0.5) {
+            console.warn('[ghUpdate] BLOCKED suspicious shrink ' + path + ' ' + _before + '->' + _after); return false;
+        }
         return _ghWriteRaw(path, next);
     });
     _ghWriteChain = job.catch(() => {});
