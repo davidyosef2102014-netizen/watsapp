@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BIRGSOL AI — תנאי שימוש / Terms of Service</title>
+<title>BIRGSOL AI — Terms of Use</title>
 <style>
   :root{
     --bg:#0b1220; --card:#121b2e; --fg:#e8eefc; --muted:#9fb0cf;
@@ -20,23 +20,31 @@
     --accent:#35d0c0; --accent2:#5b8cff; --line:#22314f;
   }
   *{box-sizing:border-box}
-  body{margin:0; background:var(--bg); color:var(--fg); font-family:"Segoe UI",Rubik,Arial,system-ui,sans-serif; line-height:1.75}
-  .wrap{max-width:860px; margin:0 auto; padding:40px 16px 80px}
-  header{text-align:center; margin-bottom:32px}
+  body{margin:0; background:var(--bg); color:var(--fg); font-family:"Segoe UI",Rubik,Arial,system-ui,sans-serif; line-height:1.75; direction:ltr; text-align:left}
+  .wrap{max-width:900px; margin:0 auto; padding:40px 16px 90px}
+  header{text-align:center; margin-bottom:28px}
   .logo{display:inline-flex; align-items:center; gap:12px; font-weight:800; font-size:26px;
     background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent}
   .logo .dot{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:inline-block}
-  h1{font-size:22px; margin:18px 0 4px}
+  h1{font-size:24px; margin:18px 0 4px}
   .sub{color:var(--muted); font-size:14px}
-  .card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:28px 26px; margin:22px 0; box-shadow:0 8px 30px rgba(0,0,0,.12)}
-  h2{font-size:18px; margin:0 0 10px; color:var(--accent)}
+  .intro{color:var(--muted); font-size:14.5px; max-width:740px; margin:14px auto 0}
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 22px; margin:24px 0}
+  .toc h3{margin:0 0 10px; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+  .toc ol{margin:0; padding-inline-start:22px; columns:2; column-gap:30px; font-size:13.5px}
+  .toc a{color:var(--accent2); text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  .group{margin:34px 0 6px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:700; padding-inline-start:4px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:24px 26px; margin:16px 0; box-shadow:0 8px 30px rgba(0,0,0,.12)}
+  h2{font-size:17.5px; margin:0 0 11px; color:var(--accent)}
+  .num{color:var(--muted); font-weight:700; margin-inline-end:8px}
   p,li{color:var(--fg); font-size:15.5px}
-  ul{padding-inline-start:22px}
+  ul,ol.rules{padding-inline-start:22px}
+  li{margin:5px 0}
   a{color:var(--accent2)}
-  .en{direction:ltr; text-align:left}
-  .en h2{color:var(--accent2)}
-  .divider{height:1px;background:var(--line);margin:40px 0;border:0}
-  .pill{display:inline-block;padding:3px 12px;border-radius:999px;background:rgba(53,208,192,.14);color:var(--accent);font-size:12px;font-weight:700}
+  strong{color:var(--fg)}
+  .callout{border-inline-start:4px solid var(--accent); background:rgba(53,208,192,.08); border-radius:10px; padding:14px 16px; margin:12px 0}
+  .caps{font-size:13.5px; letter-spacing:.01em}
   footer{text-align:center;color:var(--muted);font-size:13px;margin-top:40px}
 </style>
 </head>
@@ -44,92 +52,393 @@
 <div class="wrap">
   <header>
     <div class="logo"><span class="dot"></span>BIRGSOL AI</div>
-    <h1>תנאי שימוש</h1>
-    <div class="sub">עודכן לאחרונה: 30 באוקטובר 2026</div>
+    <h1>Terms of Use</h1>
+    <div class="sub">Last updated: 22 December 2026</div>
+    <p class="intro">These Terms of Use ("Terms") form a binding agreement between you ("you" or "user") and BIRGSOL AI and its founders and operators ("BIRGSOL AI", "we", "us", or "our"). They govern your access to and use of BIRGSOL AI and all related websites, applications, models, APIs, and services (together, the "Service"). Please read them carefully, because they include important limitations on our liability and on the warranties we provide. By using the Service, you agree to these Terms.</p>
   </header>
 
-  <div class="card">
-    <h2>קבלת התנאים</h2>
-    <p>השימוש ב-BIRGSOL AI מהווה הסכמה לתנאים אלה. אם אינך מסכים — אנא אל תשתמש בשירות.</p>
+  <nav class="toc">
+    <h3>Contents</h3>
+    <ol>
+      <li><a href="#acceptance">Acceptance of these Terms</a></li>
+      <li><a href="#about">About the Service</a></li>
+      <li><a href="#definitions">Definitions</a></li>
+      <li><a href="#eligibility">Use at your own responsibility</a></li>
+      <li><a href="#account">Your account</a></li>
+      <li><a href="#security-acct">Account security</a></li>
+      <li><a href="#comms">Communications & notices</a></li>
+      <li><a href="#thirdparty">Third-party infrastructure & providers</a></li>
+      <li><a href="#connected">Third-party login & connected accounts</a></li>
+      <li><a href="#acceptable">Acceptable use</a></li>
+      <li><a href="#prohibited">Prohibited uses</a></li>
+      <li><a href="#technical">Technical restrictions</a></li>
+      <li><a href="#limits">Usage limits, quotas & fair use</a></li>
+      <li><a href="#beta">Beta & experimental features</a></li>
+      <li><a href="#input">Your input & responsibility</a></li>
+      <li><a href="#output">Output & ownership</a></li>
+      <li><a href="#accuracy">No warranty for output; accuracy & reliance</a></li>
+      <li><a href="#training">Use of content for improvement & training</a></li>
+      <li><a href="#highrisk">High-risk uses & human review</a></li>
+      <li><a href="#aidisclosure">AI-interaction disclosure</a></li>
+      <li><a href="#agent">Agent actions</a></li>
+      <li><a href="#privacy">Privacy & data</a></li>
+      <li><a href="#security">Data security</a></li>
+      <li><a href="#backups">Backups & data loss</a></li>
+      <li><a href="#feedback">Feedback</a></li>
+      <li><a href="#fees">Subscriptions, fees & billing</a></li>
+      <li><a href="#trials">Trials & promotions</a></li>
+      <li><a href="#taxes">Taxes</a></li>
+      <li><a href="#cancellation">Renewal, cancellation & refunds</a></li>
+      <li><a href="#appstore">App store terms</a></li>
+      <li><a href="#api">Developer API</a></li>
+      <li><a href="#ip">Intellectual property & brand</a></li>
+      <li><a href="#opensource">Open-source components</a></li>
+      <li><a href="#copyright">Copyright & IP complaints</a></li>
+      <li><a href="#moderation">Content moderation & reporting</a></li>
+      <li><a href="#changesservice">Changes to & discontinuation of the Service</a></li>
+      <li><a href="#termination">Suspension & termination</a></li>
+      <li><a href="#effect">Effect of termination</a></li>
+      <li><a href="#warranty">Disclaimer of warranties</a></li>
+      <li><a href="#liability">Limitation of liability</a></li>
+      <li><a href="#indemnity">Indemnification</a></li>
+      <li><a href="#links">Third-party links</a></li>
+      <li><a href="#export">Export controls & sanctions</a></li>
+      <li><a href="#law">Governing law & jurisdiction</a></li>
+      <li><a href="#disputes">Dispute resolution</a></li>
+      <li><a href="#changesterms">Changes to these Terms</a></li>
+      <li><a href="#language">Language</a></li>
+      <li><a href="#general">General provisions</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ol>
+  </nav>
+
+  <div class="group">A · The agreement</div>
+
+  <div class="card" id="acceptance">
+    <h2><span class="num">1.</span>Acceptance of these Terms</h2>
+    <p>By accessing, registering for, or using the Service in any way, you confirm that you have read, understood, and agree to be bound by these Terms and by our <a href="privacy.html">Privacy Policy</a>, which is incorporated here by reference. If you do not agree, you must not access or use the Service. If you use the Service on behalf of another person or an organization, you represent that you are authorized to accept these Terms for them, and "you" includes that person or organization.</p>
   </div>
 
-  <div class="card">
-    <h2>השירות</h2>
-    <p>BIRGSOL AI הוא עוזר בינה מלאכותית חינמי המספק צ'אט, יצירת תמונות, חיפוש וכלים נוספים. השירות ניתן "כפי שהוא" (AS IS), ואנו עשויים לשנות, להוסיף או להסיר יכולות בכל עת.</p>
+  <div class="card" id="about">
+    <h2><span class="num">2.</span>About the Service</h2>
+    <p>BIRGSOL AI is an artificial-intelligence assistant (BIRGSOL AI Series 4.1, including the Axion, Pro, and Flash models) that provides chat, code generation, image generation and editing, web search, document tools, agent features, and related functionality. The Service is provided on an "as is" and "as available" basis. We may add, change, limit, suspend, or remove any feature, model, tier, or part of the Service at any time, with or without notice.</p>
   </div>
 
-  <div class="card">
-    <h2>שימוש הוגן</h2>
+  <div class="card" id="definitions">
+    <h2><span class="num">3.</span>Definitions</h2>
     <ul>
-      <li>אין להשתמש בשירות לפעילות בלתי חוקית, מזיקה או פוגענית.</li>
-      <li>אין לנסות לשבש, לפרוץ או לעשות שימוש לרעה בתשתית השירות.</li>
-      <li>אתה אחראי לתוכן שאתה מזין ולשימוש שאתה עושה בפלטים.</li>
+      <li><strong>"Service"</strong> — the BIRGSOL AI websites, apps, models, APIs, and all related features.</li>
+      <li><strong>"Input"</strong> — any text, prompt, file, image, audio, or other content you submit to the Service.</li>
+      <li><strong>"Output"</strong> — any content the Service generates in response to your Input, including text, code, images, files, and other results.</li>
+      <li><strong>"Content"</strong> — Input and Output together.</li>
+      <li><strong>"Actions"</strong> — operations the Service performs on your behalf when you use agent or tool features (for example sending a message, creating a calendar event, or running code).</li>
+      <li><strong>"Third-Party Providers"</strong> — the cloud, infrastructure, model, and other service providers on which the Service relies.</li>
+      <li><strong>"Account"</strong> — the credentials and profile you use to access the Service.</li>
     </ul>
   </div>
 
-  <div class="card">
-    <h2>תוכן בינה מלאכותית</h2>
-    <p>תשובות ותמונות נוצרות אוטומטית ועלולות להכיל אי-דיוקים. אין להסתמך עליהן כייעוץ מקצועי (רפואי, משפטי, פיננסי וכד'). בדוק מידע חשוב באופן עצמאי.</p>
+  <div class="group">B · Who may use the Service</div>
+
+  <div class="card" id="eligibility">
+    <h2><span class="num">4.</span>Use at your own responsibility</h2>
+    <p>You use the Service <strong>at your own responsibility and risk</strong>. By using the Service, you confirm that you are permitted to use it under the laws that apply to you, that you have the legal capacity to accept these Terms, and that you are solely responsible for your use of the Service, for your Input and your Output, and for ensuring that your use is lawful. You must also meet any requirement imposed by your app store or by applicable law.</p>
   </div>
 
-  <div class="card">
-    <h2>פרטיות</h2>
-    <p>השימוש בנתונים מוסבר ב<a href="privacy.html">מדיניות הפרטיות</a> שלנו. חיבור חשבון Google הוא התנדבותי ובהרשאות קריאה בלבד.</p>
-  </div>
-
-  <div class="card">
-    <h2>הגבלת אחריות</h2>
-    <p>BIRGSOL AI לא יישא באחריות לכל נזק ישיר או עקיף הנובע מהשימוש בשירות, במידה המרבית המותרת בחוק.</p>
-  </div>
-
-  <div class="card">
-    <h2>יצירת קשר</h2>
-    <p>שאלות: <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a></p>
-  </div>
-
-  <hr class="divider">
-  <span class="pill">English version</span>
-
-  <div class="card en">
-    <h2>Acceptance</h2>
-    <p>Using BIRGSOL AI constitutes acceptance of these terms. If you do not agree, please do not use the service.</p>
-  </div>
-
-  <div class="card en">
-    <h2>The service</h2>
-    <p>BIRGSOL AI is a free AI assistant providing chat, image generation, search and other tools. The service is provided "AS IS", and we may change, add or remove features at any time.</p>
-  </div>
-
-  <div class="card en">
-    <h2>Acceptable use</h2>
+  <div class="card" id="account">
+    <h2><span class="num">5.</span>Your account</h2>
     <ul>
-      <li>Do not use the service for illegal, harmful or abusive activity.</li>
-      <li>Do not attempt to disrupt, hack or abuse the service infrastructure.</li>
-      <li>You are responsible for the content you input and how you use the outputs.</li>
+      <li>You must provide accurate information when you register and keep it up to date.</li>
+      <li>One person may not maintain multiple accounts to evade limits or enforcement.</li>
+      <li>You may close your Account at any time; see "Effect of termination" below.</li>
+      <li>We may require verification before taking certain actions.</li>
     </ul>
   </div>
 
-  <div class="card en">
-    <h2>AI content</h2>
-    <p>Answers and images are generated automatically and may contain inaccuracies. Do not rely on them as professional advice (medical, legal, financial, etc.). Verify important information independently.</p>
+  <div class="card" id="security-acct">
+    <h2><span class="num">6.</span>Account security</h2>
+    <p>You are responsible for keeping your credentials confidential and for all activity that occurs under your Account. Do not share your password, and use a strong, unique one. Notify us promptly at <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a> if you suspect any unauthorized access. We are not liable for loss caused by someone using your Account with or without your knowledge where you failed to keep it secure.</p>
   </div>
 
-  <div class="card en">
-    <h2>Privacy</h2>
-    <p>Data usage is described in our <a href="privacy.html">Privacy Policy</a>. Connecting a Google account is voluntary and uses read-only scopes.</p>
+  <div class="card" id="comms">
+    <h2><span class="num">7.</span>Communications & notices</h2>
+    <p>By creating an Account you agree that we may contact you electronically — by email, in-app message, or notice on the Service — for service-related, security, transactional, and legal communications. These are part of using the Service and you may not be able to opt out of essential ones. We may also send optional product news, which you can opt out of. Notices we post or send are deemed received when posted or sent.</p>
   </div>
 
-  <div class="card en">
-    <h2>Limitation of liability</h2>
-    <p>BIRGSOL AI shall not be liable for any direct or indirect damages arising from use of the service, to the maximum extent permitted by law.</p>
+  <div class="group">C · Third parties & connections</div>
+
+  <div class="card" id="thirdparty">
+    <h2><span class="num">8.</span>Third-party infrastructure & providers</h2>
+    <p>The Service runs on cloud infrastructure, networks, interfaces, and artificial-intelligence models operated by <strong>Third-Party Providers</strong>. This means:</p>
+    <ul>
+      <li>The availability, performance, speed, uptime, and results of the Service may depend on these providers and are <strong>not guaranteed</strong>.</li>
+      <li>We do not control Third-Party Providers and are <strong>not responsible</strong> for outages, interruptions, delays, errors, rate limits, data loss, or price, policy, or availability changes caused by them.</li>
+      <li>In order to operate the Service, your Input and related data may be transmitted to and processed by Third-Party Providers. How we handle data is described in our <a href="privacy.html">Privacy Policy</a>.</li>
+      <li>Third-Party Providers may have their own terms and policies, and your use of the Service is also subject to those where they apply.</li>
+    </ul>
+    <p>We may add, remove, or change the Third-Party Providers we use at any time, without notice.</p>
   </div>
 
-  <div class="card en">
-    <h2>Contact</h2>
-    <p>Questions: <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a></p>
+  <div class="card" id="connected">
+    <h2><span class="num">9.</span>Third-party login & connected accounts</h2>
+    <p>You may sign in with, or connect, third-party accounts and tools (such as a Google account for email or calendar). Connecting is voluntary and done at your own risk. You authorize us to access those accounts only as needed to provide the features you request, and you remain bound by the third party's own terms. You may disconnect at any time. We are not responsible for third-party accounts or for anything that happens within them.</p>
   </div>
 
-  <footer>© 2026 BIRGSOL AI · <a href="privacy.html">מדיניות פרטיות / Privacy Policy</a></footer>
+  <div class="group">D · Rules of use</div>
+
+  <div class="card" id="acceptable">
+    <h2><span class="num">10.</span>Acceptable use</h2>
+    <p>You may use the Service only for lawful purposes and in accordance with these Terms. You are responsible for your Input, your Output, your Actions, and your overall use of the Service, and you must comply with all applicable laws and the rights of others.</p>
+  </div>
+
+  <div class="card" id="prohibited">
+    <h2><span class="num">11.</span>Prohibited uses</h2>
+    <p>You must not use the Service to:</p>
+    <ol class="rules">
+      <li>break any law or regulation, or infringe anyone's intellectual-property, privacy, or other rights;</li>
+      <li>create, promote, or facilitate violence, terrorism, weapons (including chemical, biological, radiological, or nuclear), self-harm, or harm to others;</li>
+      <li>produce or distribute child sexual abuse material, or any content that sexualizes or endangers minors;</li>
+      <li>generate sexually explicit, hateful, harassing, bullying, or abusive content;</li>
+      <li>deceive, defraud, impersonate, phish, or run scams, spam, or coordinated inauthentic activity;</li>
+      <li>create or spread disinformation, or interfere with elections or democratic processes;</li>
+      <li>conduct unlawful surveillance, tracking, profiling, biometric identification, or doxxing;</li>
+      <li>build or distribute malware, or attack, overload, disrupt, or probe computer systems or networks without authorization;</li>
+      <li>provide tailored professional advice (medical, legal, financial, or similar) as if from a licensed professional, or make high-stakes automated decisions about people without qualified human review;</li>
+      <li>upload content you do not have the right to use, or content containing others' private or sensitive data without permission;</li>
+      <li>misrepresent that Output was created by a human, where that would deceive or harm others.</li>
+    </ol>
+    <p>We may investigate suspected violations and take action, including removing content, limiting features, and suspending or terminating accounts.</p>
+  </div>
+
+  <div class="card" id="technical">
+    <h2><span class="num">12.</span>Technical restrictions</h2>
+    <p>Except to the extent the law expressly permits, you must not:</p>
+    <ul>
+      <li>reverse engineer, decompile, or attempt to discover the source code, models, weights, or underlying technology of the Service or its Third-Party Providers;</li>
+      <li>scrape, harvest, or use automated means to access the Service beyond what we permit;</li>
+      <li>use the Service, or its Output, to train, fine-tune, distill, or build a competing AI model or service;</li>
+      <li>bypass or interfere with rate limits, security, authentication, safety filters, or usage quotas;</li>
+      <li>resell, sublicense, rent, or provide the Service to third parties without our written permission.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="limits">
+    <h2><span class="num">13.</span>Usage limits, quotas & fair use</h2>
+    <p>The Service applies usage limits, quotas, and fair-use rules that vary by plan and may change at any time. We may throttle, queue, or temporarily restrict access to protect the Service, manage costs, or prevent abuse. Automated, excessive, or abusive usage that degrades the Service for others is not permitted. Credits or allowances have no cash value, are non-transferable, and may expire.</p>
+  </div>
+
+  <div class="card" id="beta">
+    <h2><span class="num">14.</span>Beta & experimental features</h2>
+    <p>We may offer features labeled beta, preview, or experimental. These are provided for testing, may be changed or withdrawn at any time, may be less reliable, and are offered "as is" with no warranty. Your use of them is at your own risk, and feedback you provide may be used to improve the Service.</p>
+  </div>
+
+  <div class="group">E · Content, output & data</div>
+
+  <div class="card" id="input">
+    <h2><span class="num">15.</span>Your input & responsibility</h2>
+    <p>You retain whatever rights you already have in your Input. You represent and warrant that you own or have the necessary rights and permissions for all Input you submit, and that your Input and your use of any Output do not violate these Terms, any law, or the rights of any third party. You are solely responsible for your Input.</p>
+  </div>
+
+  <div class="card" id="output">
+    <h2><span class="num">16.</span>Output & ownership</h2>
+    <p>As between you and us, and to the extent permitted by law, we assign to you our rights in the Output generated for you, so that you may use it subject to these Terms. Because of the nature of artificial intelligence, Output is not unique: the Service may generate the same or similar Output for other users, and such other Output is not yours. We make no promise that Output is original, non-infringing, or free for any particular use, and you are responsible for determining whether your use of Output is appropriate and lawful.</p>
+  </div>
+
+  <div class="card" id="accuracy">
+    <h2><span class="num">17.</span>No warranty for output; accuracy & reliance</h2>
+    <p>All Output is generated automatically by artificial-intelligence models and <strong>may be wrong, inaccurate, incomplete, outdated, biased, offensive, or otherwise unsuitable</strong>. Output does not represent the views of BIRGSOL AI and is not professional advice of any kind.</p>
+    <div class="callout">
+      <p style="margin:0"><strong>We give no warranty, guarantee, or representation of any kind regarding any Output the model produces</strong> — including its correctness, quality, reliability, suitability, safety, originality, or legality. You alone are responsible for reviewing and verifying Output before you rely on it, and for any decision, action, or consequence that results from using it.</p>
+    </div>
+    <p>You must not rely on Output as a substitute for professional judgment, and you must not use it to make legally or materially significant decisions about people (such as those affecting health, safety, credit, employment, housing, or legal rights) without qualified human review.</p>
+  </div>
+
+  <div class="card" id="training">
+    <h2><span class="num">18.</span>Use of content for improvement & training</h2>
+    <p>We may process Content to operate, secure, support, and improve the Service, and to comply with law. Where we use Content to improve or train models, we do so as described in our <a href="privacy.html">Privacy Policy</a>, and we provide controls to limit this where offered. We may always process Content as needed to detect abuse, enforce these Terms, and keep the Service safe. We may create and use de-identified or aggregated data that does not identify you.</p>
+  </div>
+
+  <div class="card" id="highrisk">
+    <h2><span class="num">19.</span>High-risk uses & human review</h2>
+    <p>The Service is not designed or authorized for use in high-risk situations where errors could lead to death, personal injury, or severe physical, financial, or legal harm. If you use the Service in or near any regulated or sensitive area — including medical, legal, financial, insurance, employment, education, or critical-infrastructure contexts — you must keep a qualified human in control of every decision and disclose the use of AI to anyone affected.</p>
+  </div>
+
+  <div class="card" id="aidisclosure">
+    <h2><span class="num">20.</span>AI-interaction disclosure</h2>
+    <p>The Service is an artificial-intelligence system, not a human. If you make the Service, or Output from it, available to other people (for example in a chatbot, assistant, or published content), you must clearly tell those people that they are interacting with AI where that is not already obvious.</p>
+  </div>
+
+  <div class="card" id="agent">
+    <h2><span class="num">21.</span>Agent actions</h2>
+    <p>Some features let the Service take Actions on your behalf (for example sending a message, adding a calendar event, running code, or browsing). You are responsible for the Actions you ask the Service to take. We are not responsible for their results, and you should review and confirm any action that is sensitive, irreversible, or outward-facing before it is carried out.</p>
+  </div>
+
+  <div class="card" id="privacy">
+    <h2><span class="num">22.</span>Privacy & data</h2>
+    <p>Our collection and use of data is described in our <a href="privacy.html">Privacy Policy</a>. As noted above, operating the Service involves transmitting Input and related data to Third-Party Providers. Do not submit sensitive personal data, secrets, passwords, or confidential information you are not authorized to share.</p>
+  </div>
+
+  <div class="card" id="security">
+    <h2><span class="num">23.</span>Data security</h2>
+    <p>We use reasonable technical and organizational measures to protect the Service, but no method of transmission or storage is completely secure, and we cannot guarantee absolute security. You use the Service with this understanding and are responsible for the security of your own devices and accounts.</p>
+  </div>
+
+  <div class="card" id="backups">
+    <h2><span class="num">24.</span>Backups & data loss</h2>
+    <p>While we aim to keep the Service reliable, we do not guarantee that Content, conversations, or files will be stored without error or loss. You are responsible for keeping your own copies of anything important. To the extent permitted by law, we are not liable for any loss or corruption of data.</p>
+  </div>
+
+  <div class="card" id="feedback">
+    <h2><span class="num">25.</span>Feedback</h2>
+    <p>If you send us feedback, ratings, or suggestions, you grant us a worldwide, perpetual, irrevocable, royalty-free license to use them for any purpose, without obligation or compensation to you.</p>
+  </div>
+
+  <div class="group">F · Payments</div>
+
+  <div class="card" id="fees">
+    <h2><span class="num">26.</span>Subscriptions, fees & billing</h2>
+    <p>The Service offers a free tier and paid tiers (such as Pro, Max, and Team). For paid tiers:</p>
+    <ul>
+      <li>You agree to pay all fees for the plan you choose, through the payment method or app store you select.</li>
+      <li>Paid plans are billed in advance and, unless stated otherwise, renew automatically for successive periods until cancelled.</li>
+      <li>We may change prices or plan features. We will give reasonable advance notice of a material price increase, which takes effect at your next renewal.</li>
+      <li>You authorize us (or the app store) to charge your payment method for each renewal until you cancel.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="trials">
+    <h2><span class="num">27.</span>Trials & promotions</h2>
+    <p>We may offer free trials or promotional pricing. Unless we say otherwise, a trial converts into a paid subscription at the end of the trial period unless you cancel before it ends. Promotions may have extra conditions, may be changed or withdrawn, and cannot be combined unless stated.</p>
+  </div>
+
+  <div class="card" id="taxes">
+    <h2><span class="num">28.</span>Taxes</h2>
+    <p>Fees are exclusive of taxes unless stated. You are responsible for any sales, use, VAT, or similar taxes due on your purchase, except for taxes based on our net income. Where required, taxes may be added at checkout or by the app store.</p>
+  </div>
+
+  <div class="card" id="cancellation">
+    <h2><span class="num">29.</span>Renewal, cancellation & refunds</h2>
+    <p>You may cancel a paid plan at any time; cancellation takes effect at the end of the current billing period, and you keep access until then. To stop the next renewal, cancel before the renewal date (and, for app-store subscriptions, through the app store, at least 24 hours before renewal). Except where required by law, fees already paid are <strong>non-refundable</strong> and partial periods are not refunded. Some regions provide statutory withdrawal or cooling-off rights, which we honor where they apply.</p>
+  </div>
+
+  <div class="card" id="appstore">
+    <h2><span class="num">30.</span>App store terms</h2>
+    <p>If you obtain the app through a third-party app store (such as Apple App Store or Google Play), that store's terms also apply, and it handles billing, renewals, and refunds for purchases made through it. The app store is not responsible for the Service, has no obligation to provide support, and is a third-party beneficiary of these Terms to the extent its rules require. You confirm you are not on any prohibited-party list and are not in an embargoed region.</p>
+  </div>
+
+  <div class="card" id="api">
+    <h2><span class="num">31.</span>Developer API</h2>
+    <p>If we provide a developer API, your use of it is also subject to any API documentation and limits we publish. You must keep API keys secret, not exceed published limits, not use the API to build a competing model or service, and remain responsible for everything done with your keys. We may change, limit, or discontinue the API at any time.</p>
+  </div>
+
+  <div class="group">G · Intellectual property</div>
+
+  <div class="card" id="ip">
+    <h2><span class="num">32.</span>Intellectual property & brand</h2>
+    <p>The Service, including its software, design, text, graphics, and the "BIRGSOL" and "BIRGSOL AI" names and logos, is owned by BIRGSOL AI or its licensors and is protected by law. These Terms do not grant you any right to use our names, logos, or brand without our prior written permission. All rights not expressly granted are reserved.</p>
+  </div>
+
+  <div class="card" id="opensource">
+    <h2><span class="num">33.</span>Open-source components</h2>
+    <p>The Service may include open-source software, which is provided under its own license. To the extent an open-source license conflicts with these Terms for that component, the open-source license governs that component.</p>
+  </div>
+
+  <div class="card" id="copyright">
+    <h2><span class="num">34.</span>Copyright & IP complaints</h2>
+    <p>We respect intellectual-property rights. If you believe content on the Service infringes your rights, contact us at <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a> with enough detail to identify the content, your rights, and your contact information. We may remove infringing content and may limit or terminate the accounts of repeat infringers.</p>
+  </div>
+
+  <div class="card" id="moderation">
+    <h2><span class="num">35.</span>Content moderation & reporting</h2>
+    <p>We may, but are not obliged to, review, filter, or remove content, and we may use automated and human review to enforce these Terms and keep the Service safe. You can report content or behavior that violates these Terms at <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a>. A real-time safety block alone does not mean you violated these Terms. Where we enforce against you, you may ask us to reconsider.</p>
+  </div>
+
+  <div class="group">H · Changes, suspension & ending</div>
+
+  <div class="card" id="changesservice">
+    <h2><span class="num">36.</span>Changes to & discontinuation of the Service</h2>
+    <p>We may modify, suspend, or discontinue the Service, any model, or any feature at any time, in whole or in part, with or without notice. We will not be liable to you or to any third party for any such change or discontinuation.</p>
+  </div>
+
+  <div class="card" id="termination">
+    <h2><span class="num">37.</span>Suspension & termination</h2>
+    <p>We may suspend or terminate your access to the Service at any time — including for violation of these Terms, suspected misuse, legal or security reasons, non-payment, or prolonged inactivity. We will give notice where reasonable, but may act immediately where needed to protect the Service, other users, or ourselves. You may stop using the Service at any time.</p>
+  </div>
+
+  <div class="card" id="effect">
+    <h2><span class="num">38.</span>Effect of termination</h2>
+    <p>On termination, your right to use the Service ends immediately. We may delete your Account and Content in accordance with our Privacy Policy, so keep your own copies of anything important. Any fees already due remain payable. Sections that by their nature should survive termination — including ownership, disclaimers, limitation of liability, indemnification, and governing law — will survive.</p>
+  </div>
+
+  <div class="group">I · Legal</div>
+
+  <div class="card" id="warranty">
+    <h2><span class="num">39.</span>Disclaimer of warranties</h2>
+    <p class="caps">THE SERVICE AND ALL OUTPUT ARE PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED, OR STATUTORY. TO THE MAXIMUM EXTENT PERMITTED BY LAW, WE DISCLAIM ALL WARRANTIES, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, AND ANY WARRANTY THAT THE SERVICE OR OUTPUT WILL BE ACCURATE, RELIABLE, SECURE, UNINTERRUPTED, OR ERROR-FREE. YOU USE THE SERVICE AND ANY OUTPUT AT YOUR OWN RISK.</p>
+  </div>
+
+  <div class="card" id="liability">
+    <h2><span class="num">40.</span>Limitation of liability</h2>
+    <p class="caps">TO THE MAXIMUM EXTENT PERMITTED BY LAW, BIRGSOL AI AND ITS FOUNDERS, OPERATORS, AND SUPPLIERS WILL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, REVENUE, GOODWILL, OR BUSINESS, ARISING OUT OF OR RELATING TO THE SERVICE, ANY OUTPUT, ANY ACTION, OR THE AVAILABILITY OR UNAVAILABILITY OF THIRD-PARTY PROVIDERS — EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.</p>
+    <p class="caps">TO THE MAXIMUM EXTENT PERMITTED BY LAW, OUR TOTAL LIABILITY FOR ALL CLAIMS RELATING TO THE SERVICE WILL NOT EXCEED THE GREATER OF (A) THE AMOUNT YOU PAID US FOR THE SERVICE IN THE THREE MONTHS BEFORE THE EVENT GIVING RISE TO THE CLAIM, OR (B) USD 50.</p>
+    <p>Some jurisdictions do not allow certain exclusions or limitations, so some of the above may not apply to you; in that case our liability is limited to the smallest extent permitted by law.</p>
+  </div>
+
+  <div class="card" id="indemnity">
+    <h2><span class="num">41.</span>Indemnification</h2>
+    <p>To the extent permitted by law, you agree to defend, indemnify, and hold harmless BIRGSOL AI and its founders and operators from and against any claims, damages, losses, and expenses (including reasonable legal fees) arising out of or related to your Input, your Output, your Actions, your use of the Service, or your violation of these Terms or of any law or third-party right.</p>
+  </div>
+
+  <div class="card" id="links">
+    <h2><span class="num">42.</span>Third-party links</h2>
+    <p>The Service may contain links to, or integrate with, third-party websites, products, and content that we do not control. We provide them for convenience only and are not responsible for them. Your use of any third-party website or product is at your own risk and subject to that third party's terms.</p>
+  </div>
+
+  <div class="card" id="export">
+    <h2><span class="num">43.</span>Export controls & sanctions</h2>
+    <p>You must comply with all applicable export-control and sanctions laws. You may not use the Service if you are subject to such sanctions, or located in a country or region subject to a comprehensive embargo, or use it to transfer the Service to any prohibited party or for any prohibited end use.</p>
+  </div>
+
+  <div class="card" id="law">
+    <h2><span class="num">44.</span>Governing law & jurisdiction</h2>
+    <p>These Terms are governed by the laws of the State of Israel, without regard to its conflict-of-laws rules. Subject to the "Dispute resolution" section, the competent courts located in Israel will have exclusive jurisdiction over any dispute arising out of or relating to these Terms or the Service, except that we may seek injunctive relief in any court of competent jurisdiction. Nothing here limits any mandatory consumer-protection rights you have under the law of your place of residence.</p>
+  </div>
+
+  <div class="card" id="disputes">
+    <h2><span class="num">45.</span>Dispute resolution</h2>
+    <p>If you have a concern, please contact us first at <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a> so we can try to resolve it informally. You agree to give us at least 30 days to resolve a dispute before starting formal proceedings. This does not prevent either party from seeking urgent injunctive relief.</p>
+  </div>
+
+  <div class="group">J · Final terms</div>
+
+  <div class="card" id="changesterms">
+    <h2><span class="num">46.</span>Changes to these Terms</h2>
+    <p>We may update these Terms from time to time. If we make a material change, we will update the "Last updated" date and, where appropriate, provide additional notice. Your continued use of the Service after a change takes effect means you accept the updated Terms. If you do not agree, you must stop using the Service.</p>
+  </div>
+
+  <div class="card" id="language">
+    <h2><span class="num">47.</span>Language</h2>
+    <p>These Terms are written in English. Any translation is provided for convenience only; if there is a conflict, the English version controls, to the extent permitted by law.</p>
+  </div>
+
+  <div class="card" id="general">
+    <h2><span class="num">48.</span>General provisions</h2>
+    <ul>
+      <li><strong>Entire agreement.</strong> These Terms and the Privacy Policy are the entire agreement between you and us regarding the Service and replace any prior agreement on this subject.</li>
+      <li><strong>Severability.</strong> If any provision is found unenforceable, the rest remains in effect.</li>
+      <li><strong>No waiver.</strong> Our failure to enforce any provision is not a waiver of it.</li>
+      <li><strong>Assignment.</strong> You may not assign these Terms; we may assign them to a successor or affiliate.</li>
+      <li><strong>Force majeure.</strong> We are not liable for delays or failures caused by events beyond our reasonable control.</li>
+      <li><strong>Headings.</strong> Headings are for convenience only and do not affect interpretation.</li>
+      <li><strong>Survival.</strong> Provisions that should survive termination will survive.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="contact">
+    <h2><span class="num">49.</span>Contact</h2>
+    <p>Questions about these Terms: <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a></p>
+  </div>
+
+  <footer>© 2026 BIRGSOL AI · <a href="privacy.html">Privacy Policy</a></footer>
 </div>
 </body>
 </html>
