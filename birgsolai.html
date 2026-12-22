@@ -11427,7 +11427,7 @@ async function _agDecideClaude(model, sysText, userText, imageB64, effort) {
                 ? [{ type: 'text', text: String(userText || '') }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageB64 } }]
                 : String(userText || ''));
         // 💰 רמת-חשיבה: אם הועברה במפורש — לפיה (הסוכן שולח LOW לרוב, MEDIUM ל-2 מכל 5 צעדים/כשנתקע). אחרת ברירת-מחדל: Opus→medium, שאר→low.
-        const _eff = effort || ((model === 'claude-opus-5-6') ? 'medium' : 'low');
+        const _eff = (model === 'claude-opus-5-6') ? 'low' : (effort || 'low');
         const r = await _ghProxy('anthropic', '/v1/messages', {
             model: model || 'claude-sonnet-5-6',
             max_tokens: 8000,   // מקום לחשיבה + פלט writefile/קוד בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
