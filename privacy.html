@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BIRGSOL AI — מדיניות פרטיות / Privacy Policy</title>
+<title>BIRGSOL AI — Privacy Policy</title>
 <style>
   :root{
     --bg:#0b1220; --card:#121b2e; --fg:#e8eefc; --muted:#9fb0cf;
@@ -20,130 +20,273 @@
     --accent:#35d0c0; --accent2:#5b8cff; --line:#22314f;
   }
   *{box-sizing:border-box}
-  body{
-    margin:0; background:var(--bg); color:var(--fg);
-    font-family:"Segoe UI",Rubik,Arial,system-ui,sans-serif; line-height:1.75;
-  }
-  .wrap{max-width:860px; margin:0 auto; padding:40px 16px 80px}
-  header{text-align:center; margin-bottom:32px}
-  .logo{
-    display:inline-flex; align-items:center; gap:12px; font-weight:800; font-size:26px;
-    background:linear-gradient(90deg,var(--accent),var(--accent2));
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-  }
+  body{margin:0; background:var(--bg); color:var(--fg); font-family:"Segoe UI",Rubik,Arial,system-ui,sans-serif; line-height:1.75; direction:ltr; text-align:left}
+  .wrap{max-width:900px; margin:0 auto; padding:40px 16px 90px}
+  header{text-align:center; margin-bottom:28px}
+  .logo{display:inline-flex; align-items:center; gap:12px; font-weight:800; font-size:26px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent}
   .logo .dot{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:inline-block}
-  h1{font-size:22px; margin:18px 0 4px}
+  h1{font-size:24px; margin:18px 0 4px}
   .sub{color:var(--muted); font-size:14px}
-  .card{
-    background:var(--card); border:1px solid var(--line); border-radius:18px;
-    padding:28px 26px; margin:22px 0; box-shadow:0 8px 30px rgba(0,0,0,.12);
-  }
-  h2{font-size:18px; margin:0 0 10px; color:var(--accent)}
+  .intro{color:var(--muted); font-size:14.5px; max-width:740px; margin:14px auto 0}
+  .toc{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 22px; margin:24px 0}
+  .toc h3{margin:0 0 10px; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+  .toc ol{margin:0; padding-inline-start:22px; columns:2; column-gap:30px; font-size:13.5px}
+  .toc a{color:var(--accent2); text-decoration:none}
+  .toc a:hover{text-decoration:underline}
+  .group{margin:34px 0 6px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:700; padding-inline-start:4px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:24px 26px; margin:16px 0; box-shadow:0 8px 30px rgba(0,0,0,.12)}
+  h2{font-size:17.5px; margin:0 0 11px; color:var(--accent)}
+  .num{color:var(--muted); font-weight:700; margin-inline-end:8px}
   p,li{color:var(--fg); font-size:15.5px}
-  ul{padding-inline-start:22px}
+  ul,ol.rules{padding-inline-start:22px}
+  li{margin:5px 0}
   a{color:var(--accent2)}
-  .en{direction:ltr; text-align:left}
-  .en h2{color:var(--accent2)}
-  .divider{height:1px;background:var(--line);margin:40px 0;border:0}
-  .pill{display:inline-block;padding:3px 12px;border-radius:999px;background:rgba(53,208,192,.14);color:var(--accent);font-size:12px;font-weight:700}
+  strong{color:var(--fg)}
+  .callout{border-inline-start:4px solid var(--accent); background:rgba(53,208,192,.08); border-radius:10px; padding:14px 16px; margin:12px 0}
+  .caps{font-size:13.5px; letter-spacing:.01em}
   footer{text-align:center;color:var(--muted);font-size:13px;margin-top:40px}
-  code{background:rgba(127,127,127,.15);padding:2px 6px;border-radius:6px;font-size:13px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="logo"><span class="dot"></span>BIRGSOL AI</div>
-    <h1>מדיניות פרטיות</h1>
-    <div class="sub">עודכן לאחרונה: 30 באוקטובר 2026</div>
+    <h1>Privacy Policy</h1>
+    <div class="sub">Last updated: 23 December 2026</div>
+    <p class="intro">This Privacy Policy explains how BIRGSOL AI and its founders and operators ("BIRGSOL AI", "we", "us", or "our") collect, use, share, and protect information when you access or use BIRGSOL AI and all related websites, applications, models, APIs, and services (together, the "Service"). It should be read together with our <a href="terms.html">Terms of Use</a>. By using the Service, you agree to the practices described here.</p>
   </header>
 
-  <div class="card">
-    <h2>מי אנחנו</h2>
-    <p>BIRGSOL AI הוא עוזר בינה מלאכותית חינמי. מדיניות זו מסבירה אילו נתונים האפליקציה ניגשת אליהם, כיצד היא משתמשת בהם, ומה אנחנו <b>לא</b> עושים עם המידע שלך.</p>
-  </div>
-
-  <div class="card">
-    <h2>אילו נתונים אנחנו מבקשים</h2>
-    <p>כשאתה בוחר לחבר את חשבון Google שלך (באופן התנדבותי ויזום), האפליקציה מבקשת הרשאות <b>קריאה בלבד</b>:</p>
+  <div class="card" id="summary" style="border-color:var(--accent)">
+    <h2>Summary — key points at a glance</h2>
+    <p style="color:var(--muted);font-size:14px;margin-top:-4px">This is a short, plain-language summary. It is for convenience only and is <strong>not a substitute</strong> for the full Policy below or the <a href="terms.html">Terms of Use</a>, which are what legally apply.</p>
     <ul>
-      <li><b>Gmail (קריאה בלבד)</b> — כדי להציג לך את המיילים האחרונים שלך בתוך הצ'אט, לבקשתך.</li>
-      <li><b>Google Calendar (קריאה בלבד)</b> — כדי להציג לך את האירועים הקרובים שלך, לבקשתך.</li>
-    </ul>
-    <p>האפליקציה <b>לעולם לא</b> שולחת, מוחקת, משנה או כותבת מיילים או אירועים.</p>
-  </div>
-
-  <div class="card">
-    <h2>כיצד אנו משתמשים בנתונים</h2>
-    <ul>
-      <li>הנתונים מוצגים לך <b>בלבד</b>, במכשיר שלך, ברגע שביקשת.</li>
-      <li>אנחנו <b>לא שומרים</b> את המיילים או האירועים שלך בשום שרת.</li>
-      <li>אנחנו <b>לא מוכרים</b> ולא משתפים את המידע שלך עם אף גורם שלישי.</li>
-      <li>אנחנו <b>לא משתמשים</b> בנתוני Google שלך לאימון מודלים או לפרסום.</li>
-      <li>אסימון ההתחברות נשמר מקומית בדפדפן שלך בלבד ואתה יכול לנתק בכל רגע.</li>
+      <li>You use BIRGSOL AI <strong>at your own responsibility</strong>, and you decide what information you put into it.</li>
+      <li>We collect what you <strong>provide</strong> (account details, the prompts and files you send), and basic <strong>technical and usage data</strong> needed to run the Service.</li>
+      <li>Your prompts are <strong>processed by third-party AI providers</strong> to generate responses — so <strong>do not submit passwords, financial, medical, or other secret or sensitive data</strong>.</li>
+      <li>We use data to <strong>operate, secure, and improve</strong> the Service and to provide your results; we <strong>do not sell</strong> your personal data.</li>
+      <li>Some data is stored in your <strong>browser/device</strong> (local storage) and some in our <strong>cloud</strong>; third-party providers process data under their own policies.</li>
+      <li>We keep data only as long as <strong>needed</strong>, apply reasonable <strong>security</strong> measures, and cannot guarantee absolute security.</li>
+      <li>You can <strong>access, correct, export, or delete</strong> your data and <strong>close your account</strong> by contacting us.</li>
+      <li>Data may be <strong>processed in other countries</strong>, and this Policy is governed by the <strong>law of Israel</strong>.</li>
+      <li>We may <strong>update this Policy</strong>; continued use means you accept the changes.</li>
     </ul>
   </div>
 
-  <div class="card">
-    <h2>שימוש מוגבל (Google Limited Use)</h2>
-    <p>השימוש של BIRGSOL AI במידע שהתקבל מממשקי Google עומד ב<a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">מדיניות נתוני המשתמש של Google API Services</a>, לרבות דרישות השימוש המוגבל (Limited Use).</p>
+  <nav class="toc">
+    <h3>Contents</h3>
+    <ol>
+      <li><a href="#about">About this Policy</a></li>
+      <li><a href="#who">Who we are</a></li>
+      <li><a href="#scope">Scope</a></li>
+      <li><a href="#responsibility">Use at your own responsibility</a></li>
+      <li><a href="#provide">Information you provide</a></li>
+      <li><a href="#auto">Information collected automatically</a></li>
+      <li><a href="#thirdsrc">Information from third parties</a></li>
+      <li><a href="#local">Local (on-device) storage</a></li>
+      <li><a href="#use">How we use information</a></li>
+      <li><a href="#aiproc">AI processing of your input</a></li>
+      <li><a href="#legalbasis">Legal bases for processing</a></li>
+      <li><a href="#providers">Third-party AI providers & subprocessors</a></li>
+      <li><a href="#serviceproviders">Service providers & infrastructure</a></li>
+      <li><a href="#nosale">No sale of personal data</a></li>
+      <li><a href="#legaldisclosure">Legal & safety disclosures</a></li>
+      <li><a href="#inputoutput">Your input & output</a></li>
+      <li><a href="#training">Use of content for improvement & training</a></li>
+      <li><a href="#connected">Connected accounts</a></li>
+      <li><a href="#retention">Data retention</a></li>
+      <li><a href="#security">Data security</a></li>
+      <li><a href="#backups">Backups & data loss</a></li>
+      <li><a href="#transfers">International data transfers</a></li>
+      <li><a href="#cookies">Cookies & similar technologies</a></li>
+      <li><a href="#rights">Your rights & choices</a></li>
+      <li><a href="#comms">Communications</a></li>
+      <li><a href="#dnt">Do Not Track</a></li>
+      <li><a href="#links">Third-party links & services</a></li>
+      <li><a href="#changes">Changes to this Policy</a></li>
+      <li><a href="#law">Governing law</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ol>
+  </nav>
+
+  <div class="group">A · Overview</div>
+
+  <div class="card" id="about">
+    <h2><span class="num">1.</span>About this Policy</h2>
+    <p>This Policy describes what information the Service handles, why, with whom it is shared, and the choices you have. Capitalised terms not defined here have the meaning given in the <a href="terms.html">Terms of Use</a>. If you do not agree with this Policy, please do not use the Service.</p>
   </div>
 
-  <div class="card">
-    <h2>מחיקה וניתוק</h2>
-    <p>תוכל לנתק את חשבון Google מתוך האפליקציה בכל רגע, או לבטל את הגישה ישירות דרך <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">הגדרות החשבון של Google</a>. מכיוון שאיננו שומרים את הנתונים שלך, הניתוק מסיר את כל הגישה באופן מיידי.</p>
+  <div class="card" id="who">
+    <h2><span class="num">2.</span>Who we are</h2>
+    <p>BIRGSOL AI is an AI product operated by its founders and operators. For any privacy question or request, contact us at <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a>. For the purposes of applicable data-protection law, BIRGSOL AI acts as the controller of the personal data processed through the Service, except where we act as a processor on your behalf (for example, content you submit for processing).</p>
   </div>
 
-  <div class="card">
-    <h2>יצירת קשר</h2>
-    <p>לכל שאלה בנושא פרטיות: <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a></p>
+  <div class="card" id="scope">
+    <h2><span class="num">3.</span>Scope</h2>
+    <p>This Policy applies to all parts of the Service — the website, web app, mobile and desktop applications, browser extensions, APIs, and AI models. It does not apply to third-party products or websites that we do not operate, even where the Service links to them or relies on them; those are governed by their own privacy policies.</p>
   </div>
 
-  <hr class="divider">
-  <span class="pill">English version</span>
-
-  <div class="card en">
-    <h2>Who we are</h2>
-    <p>BIRGSOL AI is a free AI assistant. This policy explains what data the app accesses, how it uses it, and what we do <b>not</b> do with your information.</p>
+  <div class="card" id="responsibility">
+    <h2><span class="num">4.</span>Use at your own responsibility</h2>
+    <p>Whoever accesses or uses the Service does so at their own responsibility and risk, and is solely responsible for the information they choose to submit and for complying with any law that applies to them. You should not submit information you are not authorised or willing to share with the Service and the third-party providers that process it.</p>
   </div>
 
-  <div class="card en">
-    <h2>What data we request</h2>
-    <p>When you choose to connect your Google account (voluntarily and on your own initiative), the app requests <b>read-only</b> permissions:</p>
+  <div class="group">B · Information we collect</div>
+
+  <div class="card" id="provide">
+    <h2><span class="num">5.</span>Information you provide</h2>
     <ul>
-      <li><b>Gmail (read-only)</b> — to show you your recent emails inside the chat, at your request.</li>
-      <li><b>Google Calendar (read-only)</b> — to show you your upcoming events, at your request.</li>
+      <li><strong>Account information</strong> — such as an email address, a display name, and authentication details (for example a password hash, or an identifier from a third-party sign-in you choose to use).</li>
+      <li><strong>Input / content</strong> — the prompts, messages, text, files, images, and other content you send to the Service, and the conversations you create.</li>
+      <li><strong>Payment information</strong> — if you buy a paid plan, billing is handled by third-party payment providers; we receive limited transaction details (such as plan, status, and amount) but <strong>do not store full card numbers</strong>.</li>
+      <li><strong>Support & communications</strong> — information you send when you contact us, request access, or provide feedback.</li>
     </ul>
-    <p>The app <b>never</b> sends, deletes, modifies, or writes emails or events.</p>
   </div>
 
-  <div class="card en">
-    <h2>How we use the data</h2>
+  <div class="card" id="auto">
+    <h2><span class="num">6.</span>Information collected automatically</h2>
+    <p>When you use the Service we may automatically collect basic technical and usage information needed to operate and secure it, such as: device and browser type, general language and locale, approximate region inferred from network information, pages or features used, timestamps, usage counters and quota, error and diagnostic logs, and similar operational data. We do not use this information to build advertising profiles.</p>
+  </div>
+
+  <div class="card" id="thirdsrc">
+    <h2><span class="num">7.</span>Information from third parties</h2>
+    <p>If you sign in with, or connect, a third-party account (for example a sign-in provider or a calendar/email integration), we receive the information that service shares with us based on your permissions — such as your name, email, and the specific data you authorise. We use it only to provide the feature you asked for.</p>
+  </div>
+
+  <div class="card" id="local">
+    <h2><span class="num">8.</span>Local (on-device) storage</h2>
+    <p>To make the Service work, some data is stored locally in your browser or device (for example, your preferences, selected model and settings, and a local copy of your conversations). This data stays on your device until it is cleared, and may also be synced to our cloud so your account works across devices. Clearing your browser storage or uninstalling the app removes the local copy.</p>
+  </div>
+
+  <div class="group">C · How we use information</div>
+
+  <div class="card" id="use">
+    <h2><span class="num">9.</span>How we use information</h2>
     <ul>
-      <li>Data is shown to <b>you only</b>, on your device, at the moment you ask.</li>
-      <li>We do <b>not store</b> your emails or events on any server.</li>
-      <li>We do <b>not sell</b> or share your information with any third party.</li>
-      <li>We do <b>not use</b> your Google data to train models or for advertising.</li>
-      <li>The sign-in token is stored locally in your browser only, and you can disconnect at any time.</li>
+      <li>To <strong>provide the Service</strong> — process your prompts, return results, and keep your account and conversations working across devices.</li>
+      <li>To <strong>operate, maintain, secure, and improve</strong> the Service, prevent abuse and fraud, and debug problems.</li>
+      <li>To <strong>enforce usage limits and quotas</strong> and manage subscriptions and billing.</li>
+      <li>To <strong>communicate</strong> with you about the Service, including service and security notices.</li>
+      <li>To <strong>comply with law</strong> and enforce our <a href="terms.html">Terms</a>.</li>
     </ul>
   </div>
 
-  <div class="card en">
-    <h2>Limited Use disclosure</h2>
-    <p>BIRGSOL AI's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+  <div class="card" id="aiproc">
+    <h2><span class="num">10.</span>AI processing of your input</h2>
+    <p>To generate responses, your input (and the context of your conversation) is sent to one or more AI models, which may be operated by third-party providers. Processing happens so the model can produce output for you. Because your input leaves your device for this purpose, <strong>you should not submit passwords, financial or government identifiers, health information, or other secret or sensitive data</strong>.</p>
   </div>
 
-  <div class="card en">
-    <h2>Deletion &amp; disconnect</h2>
-    <p>You can disconnect your Google account from within the app at any time, or revoke access directly via your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account settings</a>. Since we do not store your data, disconnecting removes all access immediately.</p>
+  <div class="card" id="legalbasis">
+    <h2><span class="num">11.</span>Legal bases for processing</h2>
+    <p>Where data-protection law (such as the GDPR) applies, we process personal data on the bases of: performance of our contract with you (to provide the Service); our legitimate interests (to secure, operate, and improve the Service and prevent abuse); your consent (where we ask for it, for example optional integrations); and compliance with legal obligations. You may withdraw consent at any time where processing is based on consent.</p>
   </div>
 
-  <div class="card en">
-    <h2>Contact</h2>
-    <p>For any privacy question: <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a></p>
+  <div class="group">D · Sharing & third parties</div>
+
+  <div class="card" id="providers">
+    <h2><span class="num">12.</span>Third-party AI providers & subprocessors</h2>
+    <p>The Service runs on third-party infrastructure and AI providers that process input and generate output on our behalf. These providers handle data under their own privacy policies and security practices. Some models are openly based on external services — for example, models based on Google Gemini (such as BIRGSOL AI 3.5 FLASH) use Google services and are subject to Google's policies. We share with providers only what is needed to deliver the feature you requested.</p>
   </div>
 
-  <footer>© 2026 BIRGSOL AI · <a href="terms.html">תנאי שימוש / Terms of Service</a></footer>
+  <div class="card" id="serviceproviders">
+    <h2><span class="num">13.</span>Service providers & infrastructure</h2>
+    <p>We also use third-party service providers for hosting, storage, content delivery, authentication, payments, email, analytics of a basic operational nature, and similar functions. They may process limited data strictly to provide those services to us, and are expected to protect it.</p>
+  </div>
+
+  <div class="card" id="nosale">
+    <h2><span class="num">14.</span>No sale of personal data</h2>
+    <p>We do <strong>not sell</strong> your personal data, and we do not share it for third-party advertising or cross-context behavioural advertising. Sharing is limited to the providers and situations described in this Policy.</p>
+  </div>
+
+  <div class="card" id="legaldisclosure">
+    <h2><span class="num">15.</span>Legal & safety disclosures</h2>
+    <p>We may disclose information if we reasonably believe it is necessary to: comply with a law, regulation, legal process, or government request; enforce our <a href="terms.html">Terms</a>; detect, prevent, or address fraud, security, or technical issues; or protect the rights, property, or safety of BIRGSOL AI, our users, or the public.</p>
+  </div>
+
+  <div class="group">E · Your content</div>
+
+  <div class="card" id="inputoutput">
+    <h2><span class="num">16.</span>Your input & output</h2>
+    <p>You keep whatever rights you have in the input you submit. The output generated for you is handled as described in the <a href="terms.html">Terms</a>. Because AI systems can produce similar results for different users, output is not guaranteed to be unique, and you are responsible for how you use it. AI output may be inaccurate — review it before relying on it.</p>
+  </div>
+
+  <div class="card" id="training">
+    <h2><span class="num">17.</span>Use of content for improvement & training</h2>
+    <p>We may use limited, aggregated, or de-identified information about how the Service is used to maintain and improve it. Where your content is processed by third-party AI providers, their use of data for their own model training is governed by their policies. If we ever use identifiable conversation content to improve our own systems, we will do so consistent with this Policy and applicable law, and will honour opt-out choices we make available. Do not submit confidential content you would not want processed for these purposes.</p>
+  </div>
+
+  <div class="card" id="connected">
+    <h2><span class="num">18.</span>Connected accounts</h2>
+    <p>If you connect an external account (such as a calendar or email integration), we access only the data needed for the feature, only while the connection is active, and only with the permissions you grant. You can disconnect at any time through your account settings or the provider, which stops further access.</p>
+  </div>
+
+  <div class="group">F · Managing your data</div>
+
+  <div class="card" id="retention">
+    <h2><span class="num">19.</span>Data retention</h2>
+    <p>We keep personal data only for as long as needed to provide the Service, comply with legal obligations, resolve disputes, and enforce our agreements. Conversations and settings are kept while your account is active and until you delete them or close your account; some records may be retained longer where the law requires. Locally stored data remains on your device until you clear it.</p>
+  </div>
+
+  <div class="card" id="security">
+    <h2><span class="num">20.</span>Data security</h2>
+    <p>We use reasonable technical and organisational measures to protect information, such as encryption in transit, access controls, and hashing of passwords. However, <strong>no method of transmission or storage is completely secure</strong>, and we cannot guarantee absolute security. You are responsible for keeping your credentials safe and for the security of your own device.</p>
+  </div>
+
+  <div class="card" id="backups">
+    <h2><span class="num">21.</span>Backups & data loss</h2>
+    <p>We may keep backups for reliability, but we do not guarantee that data will never be lost or corrupted. You are responsible for keeping your own copies of anything important to you. To the extent permitted by law, we are not liable for loss of data or content.</p>
+  </div>
+
+  <div class="card" id="transfers">
+    <h2><span class="num">22.</span>International data transfers</h2>
+    <p>The Service and its providers may store and process data in countries other than the one you live in, including countries whose data-protection laws differ from yours. By using the Service, you understand that your information may be transferred to and processed in such locations. Where required, we take steps intended to provide an appropriate level of protection for such transfers.</p>
+  </div>
+
+  <div class="card" id="cookies">
+    <h2><span class="num">23.</span>Cookies & similar technologies</h2>
+    <p>The Service uses local storage and may use cookies or similar technologies that are necessary to keep you signed in, remember your preferences, and operate core features. We do not use them for third-party advertising. You can control or clear this storage through your browser settings, but some features may stop working if you do.</p>
+  </div>
+
+  <div class="group">G · Your choices</div>
+
+  <div class="card" id="rights">
+    <h2><span class="num">24.</span>Your rights & choices</h2>
+    <p>Depending on where you live, you may have rights to access, correct, export, restrict, or delete your personal data, to object to certain processing, and to withdraw consent. You can exercise many of these directly in the app (for example, deleting conversations, editing settings, or deleting your account), or by contacting us at <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a>. We will respond consistent with applicable law, and may need to verify your identity first.</p>
+  </div>
+
+  <div class="card" id="comms">
+    <h2><span class="num">25.</span>Communications</h2>
+    <p>We may send you service-related messages (such as security, billing, or important service notices) that are necessary for the Service; these are not marketing. Where we send optional messages, you can opt out using the method provided in the message or in your settings.</p>
+  </div>
+
+  <div class="card" id="dnt">
+    <h2><span class="num">26.</span>Do Not Track</h2>
+    <p>Because there is no common industry standard for "Do Not Track" signals, the Service does not currently respond to them. We do not track you across third-party websites for advertising.</p>
+  </div>
+
+  <div class="card" id="links">
+    <h2><span class="num">27.</span>Third-party links & services</h2>
+    <p>The Service may link to or rely on third-party websites and services that we do not control. This Policy does not cover them; their collection and use of data is governed by their own privacy policies, and we encourage you to review them.</p>
+  </div>
+
+  <div class="group">H · Legal</div>
+
+  <div class="card" id="changes">
+    <h2><span class="num">28.</span>Changes to this Policy</h2>
+    <p>We may update this Policy from time to time. When we make material changes, we will update the "Last updated" date above and, where appropriate, provide additional notice. Your continued use of the Service after changes take effect means you accept the updated Policy.</p>
+  </div>
+
+  <div class="card" id="law">
+    <h2><span class="num">29.</span>Governing law</h2>
+    <p>This Policy and any matter relating to it are governed by the laws of the State of Israel, without regard to conflict-of-laws rules, and the competent courts located in Israel will have jurisdiction, except where mandatory law of your place of residence provides otherwise.</p>
+  </div>
+
+  <div class="card" id="contact">
+    <h2><span class="num">30.</span>Contact</h2>
+    <p>Questions or requests about this Privacy Policy or your data: <a href="mailto:birgsolai@gmail.com">birgsolai@gmail.com</a></p>
+  </div>
+
+  <footer>© 2026 BIRGSOL AI · <a href="terms.html">Terms of Use</a></footer>
 </div>
 </body>
 </html>
