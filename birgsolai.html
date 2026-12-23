@@ -11699,11 +11699,13 @@ async function runNativeAgent(goal, opts) {
         if (_isAxion && !_admin) MAX = Math.min(MAX, 10);
         // 📅 תקרה יומית: משתמש AXION רגיל = עד 2 משימות-Opus/יום; מעבר לכך המשימה רצה על GLM חינם. ⭐ המנהל פטור (מחליט בעצמו, בלי תקרה).
         let _opusTaskOn = _isAxion;
-        if (_isAxion && !_admin) {
+        const _taskEf = (typeof _axEffort === 'function') ? _axEffort() : 'medium';
+        let _opusCapped = false;
+        if (_isAxion && !_admin && (_taskEf === 'high' || _taskEf === 'max')) {
             try {
                 const _d = new Date().toISOString().slice(0, 10), _dk = 'birgsol_opus_day_' + _d;
                 const _c = parseInt(localStorage.getItem(_dk) || '0', 10) || 0;
-                if (_c >= 2) { _opusTaskOn = false; }           // ניצל את מכסת היום → GLM בלבד
+                if (_c >= 2) { _opusCapped = true; }           // ניצל את מכסת היום → GLM בלבד
                 else { localStorage.setItem(_dk, String(_c + 1)); }
             } catch (e) {}
         }
@@ -11765,10 +11767,10 @@ async function runNativeAgent(goal, opts) {
             let decision = null;
             if (_opusTaskOn) {
                 // 💎 Opus נשאר המוח בסוכן (בקשת דוד). המנהל יכול לכפות סוננט בבורר.
-                var _ef42 = (typeof _axEffort === 'function') ? _axEffort() : 'medium'; let _m = (_ef42 === 'high' || _ef42 === 'max') ? ('claude-opus-' + _axGen()) : ('claude-sonnet-' + _axGen()); // קוד → Opus · אחר → Sonnet (מהמסווג)
+                var _ef42 = _taskEf; let _m = (_ef42 === 'high' || _ef42 === 'max') ? ('claude-opus-' + _axGen()) : ('claude-sonnet-' + _axGen()); // קוד → Opus · אחר → Sonnet (מהמסווג)
                 if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = ('claude-sonnet-' + _axGen()); else if (_bm === 'opus') _m = ('claude-opus-' + _axGen()); } catch (e) {} }
                 // 💰 קיצוץ-עלות דרך *רמת-חשיבה* (לא החלפת מודל): ברירת-מחדל LOW; רק 2 מכל 5 צעדים → MEDIUM, וגם כשנתקע/בלולאה (קיצוני). חוסך את רוב עלות החשיבה של Opus בלי להוריד אותו.
-                const _agEffort = (_ef42 === 'max') ? 'medium' : 'low';
+                const _agEffort = (_ef42 === 'max' && !_opusCapped) ? 'medium' : 'low';
                 // 📦 שולח את ההקשר כבלוקים: החלק הקבוע ממומטמן (cache_control) → בצעדים 2..N נקרא ב-10% מהמחיר.
                 const _userBlocks = [{ type: 'text', text: _userStable, cache_control: { type: 'ephemeral' } }, { type: 'text', text: _userGrowing }];
                 decision = await _agDecideClaude(_m, _sysF, _userBlocks, null, _agEffort).catch(() => null);
@@ -12211,7 +12213,7 @@ async function _browserAgent(goal, opts) {
         const _isAxion = _AG_OPUS_ON && (typeof currentModelId === 'function') && /axion/i.test(String(currentModelId() || ''));
         let _opusTaskOn = _isAxion;
         if (_isAxion && !_admin) MAX = Math.min(MAX, 10); // תקרת 10 צעדים למשימת-AXION (מגן על תקציב)
-        if (_isAxion && !_admin) { try { const _d = new Date().toISOString().slice(0, 10), _dk = 'birgsol_opus_day_' + _d, _c = parseInt(localStorage.getItem(_dk) || '0', 10) || 0; if (_c >= 2) _opusTaskOn = false; else localStorage.setItem(_dk, String(_c + 1)); } catch (e) {} }
+        // AXION browser-agent runs on Sonnet (low) - no Opus daily cap here.
         let _failStreak = 0; // כשלים רצופים בקבלת החלטה — נותנים כמה ניסיונות לפני עצירה
         let _actHist = [], _loopBreaks = 0; // גלאי לולאה — זיהוי חזרה על אותה פעולה בדיוק
         let _hardFails = 0; // כשלים רצופים בביצוע — טריגר ל-Hard-Reset (רענון הדף והמשך)
