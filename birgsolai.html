@@ -4806,7 +4806,12 @@ if (window.visualViewport) {
 function _axion42Announce() {
     try {
         if (localStorage.getItem('bs_axion42_seen') === '1') return;
-        if (document.getElementById('bsLaunchVid')) return;
+        var _L42 = Date.UTC(2026,11,23,22,0,0);
+        if (Date.now() > _L42 + 24*3600*1000) return;
+        window.__a42try = (window.__a42try||0)+1;
+        if (window.__a42try > 14) return;
+        if (typeof _axionAllowed !== 'function' || !_axionAllowed()) { setTimeout(_axion42Announce, 1500); return; }
+        if (document.getElementById('bsLaunchVid')) { setTimeout(_axion42Announce, 1500); return; }
         if (document.getElementById('bsAxion42')) return;
         var en = (typeof _resolveLang === 'function' && _resolveLang() === 'en');
         var ov = document.createElement('div'); ov.id = 'bsAxion42';
