@@ -4901,16 +4901,16 @@ function _maybeShowLaunchVideo() {
     try {
         if (!_launched()) return;
         if (typeof _axionAllowed === 'function' && !_axionAllowed()) return;
-        if (localStorage.getItem('bs_seen_launch_video') === '1') return;
+        if (localStorage.getItem('bs_seen_launch_img2') === '1') return;
         if (document.getElementById('bsLaunchVid')) return;
         var ov = document.createElement('div'); ov.id = 'bsLaunchVid';
         ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#05060b;display:block';
-        var frame = document.createElement('iframe'); frame.src = 'birgsol-intro.html';
+        var frame = document.createElement('iframe'); frame.src = 'birgsol-showcase.html';
         frame.style.cssText = 'width:100%;height:100%;border:0;display:block';
         frame.setAttribute('allow', 'autoplay; fullscreen; encrypted-media');
         var skip = document.createElement('button'); skip.textContent = 'Enter BIRGSOL →';
         skip.style.cssText = 'position:fixed;bottom:22px;inset-inline-end:22px;z-index:100001;background:linear-gradient(100deg,#f4cf94,#7fe3df);color:#06121a;border:none;border-radius:30px;padding:11px 22px;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)';
-        skip.onclick = function () { try { localStorage.setItem('bs_seen_launch_video', '1'); } catch (e) {} ov.remove(); };
+        skip.onclick = function () { try { localStorage.setItem('bs_seen_launch_img2', '1'); } catch (e) {} ov.remove(); };
         ov.appendChild(frame); ov.appendChild(skip); document.body.appendChild(ov);
     } catch (e) {}
 }
