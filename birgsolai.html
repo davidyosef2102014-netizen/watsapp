@@ -2977,12 +2977,15 @@ const MODELS = [
     { id:'pro',    brand:'BIRGSOL AI 3.5 PRO',   kind:'gptoss',     minTier:'free', desc:'הכי חזק, מעולה לקוד' },
     { id:'4.1pro', brand:'BIRGSOL AI 4.1 PRO',   kind:'agentpro',   minTier:'free', desc:'סוכן-קוד מומחה — מוח Nemotron-550B', admin:true },
     { id:'4.1flash', brand:'BIRGSOL AI 4.1 FLASH', kind:'nemotron',  minTier:'free', desc:'מהיר וחזק — מוח Gemini 4', admin:true },
-    { id:'axion',  brand:'BIRGSOL Axion 4.2',    kind:'axion',      minTier:'free', desc:'דגל — צוות מודלים (מוח+שופט+קול)', admin:true },
+    { id:'axion',  brand:'BIRGSOL Axion 4.1',    kind:'axion',      minTier:'free', desc:'דגל — צוות מודלים (מוח+שופט+קול)', admin:true },
+    { id:'axion42', brand:'AXION 4.2',           kind:'axion',      minTier:'free', desc:'הדגל החדש — מקום ראשון בעולם', admin:true },
 ];
 // admin:true → גלוי רק למנהל (בדיקות לפני השקה). שאר המשתמשים לא רואים/בוחרים אותו.
+function _isAx(id){ return id === 'axion' || id === 'axion42'; }
+function _axGen(){ try { return (typeof currentModelId === 'function' && currentModelId() === 'axion42') ? '5-6' : '5-5'; } catch(e){ return '5-5'; } }
 function _modelAllowed(m) {
     if (m.admin) { // מודלי-הלינאפ-החדש (4.1/AXION): לפני ההשקה רק מנהל; אחרי ההשקה — לפי התוכנית
-        if (m.id === 'axion') return _axionAllowed();   // AXION → MAX/TEAM בלבד
+        if (_isAx(m.id)) return _axionAllowed();   // AXION → MAX/TEAM בלבד
         return _proUser();                               // 4.1 PRO / 4.1 FLASH → PRO ומעלה
     }
     return (TIER_RANK[currentTier] || 0) >= (TIER_RANK[m.minTier] || 0);
@@ -4811,10 +4814,10 @@ function _axion42Announce() {
         var card = document.createElement('div');
         card.style.cssText = 'max-width:380px;width:100%;background:linear-gradient(160deg,#0b1020,#111a33);border:1px solid rgba(127,227,223,.35);border-radius:24px;padding:34px 28px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.55);font-family:Fredoka,Nunito,sans-serif';
         var kick = document.createElement('div');
-        kick.textContent = en ? 'NOW LIVE' : 'עכשיו באוויר';
+        kick.textContent = en ? 'NOW LIVE · #1 IN THE WORLD' : 'עכשיו באוויר · מקום ראשון בעולם';
         kick.style.cssText = 'font-size:12px;letter-spacing:3px;font-weight:700;color:#7fe3df;margin-bottom:14px';
         var h = document.createElement('div');
-        h.textContent = 'BIRGSOL AXION 4.2';
+        h.textContent = 'AXION 4.2';
         h.style.cssText = 'font-size:30px;font-weight:700;line-height:1.1;background:linear-gradient(100deg,#f4cf94,#7fe3df);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px';
         var sub = document.createElement('div');
         sub.textContent = en ? 'A sharper, more powerful mind. Better at code, sharper thinking.' : 'מוח חד וחזק יותר. חזק יותר בקוד, חשיבה חדה יותר.';
@@ -7538,7 +7541,7 @@ async function webSearch(query) {
     const _wrap = (v) => { if (v) { _searchCache.set(_ck, { v, t: Date.now() }); if (_searchCache.size > 60) _searchCache.delete(_searchCache.keys().next().value); } return v ? (v + _langInstr) : v; };
     // 🔎 מנוע-חיפוש לפי טיר (בקשת דוד): 4.1 PRO + AXION(code/deep) + מנהל → Exa (איכותי, Perplexity-like). 3.5 PRO ומטה → Tavily. 4.1 FLASH מחפש מובנה ב-Gemini (google_search) ולא מגיע לכאן; AXION auto מחפש מובנה ב-Claude.
     const _midS = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
-    const _premiumSearch = (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) || _midS === '4.1pro' || _midS === 'axion';
+    const _premiumSearch = (typeof ADMIN_USERS !== 'undefined' && ADMIN_USERS.includes(currentUser)) || _midS === '4.1pro' || _isAx(_midS);
     if (_premiumSearch) {
         // המודל מחליט לבד: מחקר עמוק (Exa Answer) או חיפוש מהיר רגיל (Exa Search). deep איטי → רק אם באמת צריך.
         // override מפורש: אם המשתמש אמר במילים "חיפוש עמוק"/"מחקר מעמיק"/deep research — כופים עמוק (בלי להמתין לדסיידר).
@@ -9280,7 +9283,7 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
         };
         // 💎 AXION: הסוכן רץ על Claude Haiku 5.5 (בקשת דוד) — מהיר, Claude-native, עם חיפוש מובנה שלו;
         //    ומחזיק את חבילת Google/תזכורות דרך התגיות ([READMAIL]/[READCAL]/[REMIND]) שלולאת-התגיות מריצה.
-        if (_selId === 'axion' && _axionAllowed() && typeof _axClaudeChat === 'function') {
+        if (_isAx(_selId) && _axionAllowed() && typeof _axClaudeChat === 'function') {
             try { fullText = (await _axClaudeChat('claude-haiku-5-5', messages, '', _streamCb, signal, true)) || ''; }
             catch (e) { if (e.name === 'AbortError') throw e; fullText = await callAI(messages, _streamCb, signal); }
         } else if (iter === 0 && deepThink && currentMode === 'normal') {
@@ -9522,7 +9525,7 @@ async function _typewriter(text, onChunk, step) {
 
 let _turnTokens = 0; // סכום טוקנים אמיתי (usage מה-API) לפנייה הנוכחית; אם 0 — נופלים לאומדן לפי אורך
 let _lastTurnSources = []; // דומיינים שהמידע בפנייה הנוכחית הגיע מהם — לשקיפות/אמון (מקורות מתחת לתשובה)
-// ══════════ BIRGSOL Axion 4.2 — צוות מודלים (מנהל בלבד, בדיקות לפני השקה) ══════════
+// ══════════ BIRGSOL Axion 4.1 — צוות מודלים (מנהל בלבד, בדיקות לפני השקה) ══════════
 // מוח (GLM-5.2→GLM-4.5-Flash→120B) → שופט (120B, מודל שונה) → קול (Gemini, עברית חמה).
 async function _axCall(provider, path, model, msgs, maxTok, signal) {
     const r = await _ghProxy(provider, path, { model, messages: msgs, max_tokens: maxTok, temperature: 0.3 }, { signal: signal || AbortSignal.timeout(16000) });
@@ -9675,7 +9678,7 @@ async function _axionPipeline(messages, onChunk, signal) {
         let GROUND_NOTE = grounding ? ((_freshSearch ? _ghFresh : _ghPrev) + grounding) : '';
         // 💎 קו-ראשון Claude (AXION): שאלה שמכילה "קוד" → Sonnet; שאר שאלות → Haiku (זול+מהיר). ה-persona שומר זהות BIRGSOL. נפילה לפייפליין הקיים אם נכשל.
         try {
-            const _cModel = _isCodeH ? 'claude-sonnet-5-6' : 'claude-haiku-5-5';
+            const _cModel = _isCodeH ? ('claude-sonnet-' + _axGen()) : 'claude-haiku-5-5';
             const _cAns = await _axClaudeChat(_cModel, messages, GROUND_NOTE, onChunk, signal, _axWebTool);
             if (_cAns) { stopStatus(); return _cAns; }
         } catch (e) {}
@@ -9771,10 +9774,10 @@ async function callAI(messages, onChunk, signal=null) {
     const hasImage = messages.some(m => Array.isArray(m.content) &&
         m.content.some(c => c.type === 'image_url'));
 
-    // ── Axion 4.2 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
+    // ── Axion 4.1 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
     // 🔎 אחרי חיפוש (grounded — הוזרקו תוצאות): דלג על החשיבה הכבדה של Axion (מוח→מנסח→שופט) — ענה מהר ונאמן מהתוצאות דרך השרשרת הרגילה.
     const _groundedNow = (() => { try { const lu = [...messages].reverse().find(m => m.role === 'user' && typeof m.content === 'string'); return !!lu && /\[מידע עדכני מהאינטרנט|\[תוצאות מחקר מעמיק|\[תוצאות חיפוש|\[מבזק חדשות|\[תשובה מסונתזת/i.test(lu.content); } catch (e) { return false; } })();
-    if (!hasImage && typeof currentModelId === 'function' && currentModelId() === 'axion' && _axionAllowed()) {
+    if (!hasImage && typeof currentModelId === 'function' && _isAx(currentModelId()) && _axionAllowed()) {
         if (_groundedNow) {
             // 🔎 תוצאות חיפוש כבר מוזרקות בהודעה → Claude (Haiku) עונה מהן ישירות: מהיר ונאמן, בלי חיפוש כפול ובלי ליפול לשרשרת החינמית (שם היה openrouter 401). נופל לחינמי רק אם Claude נכשל.
             try { const t = await _axClaudeChat('claude-haiku-5-5', messages, '', onChunk, signal, false); if (t) return t; } catch (e) {}
@@ -9786,7 +9789,7 @@ async function callAI(messages, onChunk, signal=null) {
     // ── Vision path ──
     if (hasImage) {
         // 💎👁️ AXION: Claude רואה את התמונה בעצמו (native vision של Anthropic, Haiku 5.5) — מהיר ומדויק, בדיוק כמו החיפוש המובנה. נופל לשרשרת-הראייה החינמית רק אם נכשל.
-        if (typeof currentModelId === 'function' && currentModelId() === 'axion' && _axionAllowed()) {
+        if (typeof currentModelId === 'function' && _isAx(currentModelId()) && _axionAllowed()) {
             try { const _cv = await _axClaudeChat('claude-haiku-5-5', messages, '', onChunk, signal, false); if (_cv) return _cv; } catch (e) {}
         }
         const _ghVision = (model) => _ghAI({ model, messages, temperature: 0.8, max_tokens: 1024 }, AbortSignal.timeout(18000))
@@ -10837,7 +10840,7 @@ let _AG_OPUS_ON = true;
 // 💰 מעקב-עלות Claude (מקומי) — ה-API לא נותן יתרה למפתח רגיל, אז סוכמים את עלות כל קריאה לפי הטוקנים. למנהל בהגדרות.
 const _CLAUDE_BUDGET = 20; // $ — התקציב הנוכחי שנטען (עדכן כשמוסיפים עוד)
 const _APP_VER = 'v183'; // מספר-גרסה (מסונכרן עם ה-SW) — מוצג קטן למנהל כדי לוודא איזו גרסה נטענה
-const _CLAUDE_RATES = { 'claude-opus-5-6': [4, 20], 'claude-sonnet-5-6': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
+const _CLAUDE_RATES = { 'claude-opus-5-6': [4, 20], 'claude-sonnet-5-6': [2, 10], 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [1, 5] }; // [input, output] $/M
 function _claudeTrack(model, u) {
     try {
         if (!u) return;
@@ -11458,9 +11461,9 @@ async function _agDecideClaude(model, sysText, userText, imageB64, effort) {
                 ? [{ type: 'text', text: String(userText || '') }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageB64 } }]
                 : String(userText || ''));
         // 💰 רמת-חשיבה: אם הועברה במפורש — לפיה (הסוכן שולח LOW לרוב, MEDIUM ל-2 מכל 5 צעדים/כשנתקע). אחרת ברירת-מחדל: Opus→medium, שאר→low.
-        const _eff = (model === 'claude-opus-5-6') ? 'low' : (effort || 'low');
+        const _eff = (model && model.indexOf('claude-opus-') === 0) ? 'low' : (effort || 'low');
         const r = await _ghProxy('anthropic', '/v1/messages', {
-            model: model || 'claude-sonnet-5-6',
+            model: model || ('claude-sonnet-' + _axGen()),
             max_tokens: 8000,   // מקום לחשיבה + פלט writefile/קוד בלי חיתוך (עלות רק לפי מה שבאמת נוצר)
             // ⚠️ בלי temperature (מודלי 5.5 דוחים אותו). רמת-החשיבה נקבעת ב-_eff (קיצוץ-עלות: רוב הצעדים LOW).
             thinking: { type: 'adaptive' }, output_config: { effort: _eff },
@@ -11469,7 +11472,7 @@ async function _agDecideClaude(model, sysText, userText, imageB64, effort) {
         }, { signal: AbortSignal.timeout(60000) });
         if (!r || !r.ok) return null;
         const j = await r.json();
-        try { _claudeTrack(model || 'claude-sonnet-5-6', j && j.usage); } catch (e) {}
+        try { _claudeTrack(model || ('claude-sonnet-' + _axGen()), j && j.usage); } catch (e) {}
         const txt = (j && Array.isArray(j.content)) ? j.content.map(b => (b && b.type === 'text' ? (b.text || '') : '')).join('') : '';
         if (!txt) return null;
         const d = _agParseDecision(txt);
@@ -11699,9 +11702,9 @@ async function runNativeAgent(goal, opts) {
             } catch (e) {}
         }
         // 🧭 Haiku מסווג את המשימה פעם אחת: קוד → Opus · אחר → Sonnet. (רק כשהמשימה משתמשת ב-Claude.)
-        let _agTaskModel = 'claude-sonnet-5-6';
+        let _agTaskModel = ('claude-sonnet-' + _axGen());
         // 💎 מודל לפי סיווג-Haiku: קוד → Opus · אחר → Sonnet. (מצב-סולו `_solo` כבר הוגדר בראש הפונקציה.)
-        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? 'claude-opus-5-6' : 'claude-sonnet-5-6'; }
+        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? ('claude-opus-' + _axGen()) : ('claude-sonnet-' + _axGen()); }
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
@@ -11757,7 +11760,7 @@ async function runNativeAgent(goal, opts) {
             if (_opusTaskOn) {
                 // 💎 Opus נשאר המוח בסוכן (בקשת דוד). המנהל יכול לכפות סוננט בבורר.
                 let _m = _agTaskModel; // קוד → Opus · אחר → Sonnet (מהמסווג)
-                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = 'claude-sonnet-5-6'; else if (_bm === 'opus') _m = 'claude-opus-5-6'; } catch (e) {} }
+                if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = ('claude-sonnet-' + _axGen()); else if (_bm === 'opus') _m = ('claude-opus-' + _axGen()); } catch (e) {} }
                 // 💰 קיצוץ-עלות דרך *רמת-חשיבה* (לא החלפת מודל): ברירת-מחדל LOW; רק 2 מכל 5 צעדים → MEDIUM, וגם כשנתקע/בלולאה (קיצוני). חוסך את רוב עלות החשיבה של Opus בלי להוריד אותו.
                 const _agEffort = (_consecErr >= 2 || _loopBreaks >= 1 || (stepN % 5 === 1 || stepN % 5 === 2)) ? 'medium' : 'low';
                 // 📦 שולח את ההקשר כבלוקים: החלק הקבוע ממומטמן (cache_control) → בצעדים 2..N נקרא ב-10% מהמחיר.
@@ -12260,8 +12263,8 @@ async function _browserAgent(goal, opts) {
                 try {
                     const _sbC = (state.screenshot && state.screenshot.includes(',')) ? state.screenshot.split(',')[1] : '';
                     // 💎 סוכן-דפדפן = משימת 'other' → Sonnet תמיד (מהיר, עם ראייה). המנהל יכול לכפות Opus בבורר.
-                    let _m = 'claude-sonnet-5-6';
-                    if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'opus') _m = 'claude-opus-5-6'; } catch (e) {} }
+                    let _m = ('claude-sonnet-' + _axGen());
+                    if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'opus') _m = ('claude-opus-' + _axGen()); } catch (e) {} }
                     decision = await _agDecideClaude(_m, sys, user, _sbC).catch(() => null);
                 } catch (e) {}
             }
@@ -13382,7 +13385,7 @@ async function send() {
         //    שאר המודלים (4.1 PRO=Exa · 3.5 ומטה=Tavily): _needSearchDecide מחליט אם לחפש — גם על חדשות/מבזק (לא כפייה; המודל מחליט).
         void _mustSearch;
         const _mdNow = (typeof currentModelId === 'function') ? String(currentModelId() || '') : '';
-        const _inModelSearch = (_mdNow === 'axion' && _axionAllowed()) || _mdNow === '4.1flash';
+        const _inModelSearch = (_isAx(_mdNow) && _axionAllowed()) || _mdNow === '4.1flash';
         if (!_isTranslate) {
             // כפייה רק: מצב-חיפוש מפורש + פסיקה משפטית. AXION/4.1 FLASH (חיפוש מובנה) מחפשים לבד גם חדשות — עם הוראות-אמינות חזקות בפרומפט (לא מעקפים ל-Exa).
             if (_searchMode || _isLegalRuling) _doSearch = true;
