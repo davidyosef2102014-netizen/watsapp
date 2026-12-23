@@ -614,9 +614,6 @@
 
         /* action buttons (Gemini style — appear on hover) */
         .ai-acts { display: flex; gap: 4px; margin-top: 10px; opacity: .7; transition: opacity .2s; }
-        .msg-time { font-size: 10.5px; color: var(--muted); opacity: .55; margin-top: 5px; font-weight: 500; letter-spacing: .02em; }
-        .msg-row.user .msg-time { text-align: left; padding: 0 4px; }
-        .msg-row.ai .msg-time { padding-right: 2px; }
         .msg-row:hover .ai-acts { opacity: 1; }
         .ai-act {
             background: none; border: none; cursor: pointer;
@@ -2272,7 +2269,7 @@ function openConversation(convId) {
     const cw = document.getElementById('chat-window');
     cw.innerHTML = '';
     showChat();
-    hist.forEach((m, i) => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content, i, m.ts));
+    hist.forEach((m, i) => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content, i));
     cw.scrollTo({ top: cw.scrollHeight });
     renderConvList(); // סמן פעיל
     _updateCtxBar();
@@ -2280,22 +2277,7 @@ function openConversation(convId) {
 }
 
 /* רנדר הודעה בלי להוסיף להיסטוריה (ה-hist כבר מוגדר מראש) */
-function renderMsgOnly(role, text, histIdx, ts) {
-    const _cw = document.getElementById('chat-window');
-    const _before = _cw ? _cw.childElementCount : 0;
-    _renderMsgOnlyCore(role, text, histIdx);
-    try {
-        if (_cw && _cw.childElementCount > _before && typeof ts === 'number' && ts > 0) {
-            const _row = _cw.lastElementChild;
-            if (_row && !_row.querySelector('.msg-time')) {
-                const _t = document.createElement('div'); _t.className = 'msg-time'; _t.textContent = _fmtTime(ts);
-                const _h = _row.querySelector('.ai-body') || _row.querySelector('.user-bub-wrap') || _row;
-                _h.appendChild(_t);
-            }
-        }
-    } catch (e) {}
-}
-function _renderMsgOnlyCore(role, text, histIdx) {
+function renderMsgOnly(role, text, histIdx) {
     const cw  = document.getElementById('chat-window');
     // 🛡️ תוכן לא-טקסטואלי (מערך מולטימודלי/אובייקט) עלול להגיע משיחה שמורה — נחלץ טקסט כדי ש-text.match לא יקרוס ותירנדר את השיחה חלקית
     if (typeof text !== 'string') {
@@ -4880,6 +4862,7 @@ if (window.visualViewport) {
 
 // 🎬 סרטון-השקה למבקר-ראשון אחרי ההשקה (פעם אחת בלבד) — overlay מלא עם birgsol-intro.html + כפתור כניסה
 function _axion42Announce() {
+    return; /* כרטיס ההשקה הפשוט הוסר — ה-showcase הטריפטיך הוא תמונת ההשקה (בקשת דוד) */
     try {
         if (localStorage.getItem('bs_axion42_seen') === '1') return;
         var _L42 = Date.UTC(2026,11,23,22,0,0);
@@ -4935,7 +4918,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     applyTheme(currentTheme);
     initSettings();
     setTimeout(_maybeShowLaunchVideo, 1500);
-    setTimeout(_axion42Announce, 2200);
     try { _goStartScheduler(); } catch (e) {} // 🔔 BIRGSOL GO — מנוע תזכורות/התראות
     // 🖥️ מצב "קוד" זמין בכל מקום (ווב + דסקטופ — בקשת דוד). בדסקטופ הוא מריץ את הסוכן המלא; בווב = צ'אט-קוד.
     // shared conversation view (?share=xxx) — read-only, no login needed
@@ -5677,7 +5659,7 @@ async function loadSharedView(id) {
     showChat();
     const cw = document.getElementById('chat-window');
     cw.innerHTML = '';
-    data.msgs.forEach(m => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content, undefined, m.ts));
+    data.msgs.forEach(m => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content));
     cw.scrollTo({ top: 0 });
     const _lblView = _tLang('Shared project — view only', 'פרויקט משותף — צפייה בלבד');
     const _lblLearn = _tLang('✨ How was it built? Build similar', '✨ איך זה נבנה? בנה דומה');
@@ -6487,10 +6469,8 @@ function showChat() {
 }
 
 /* ── add message ── */
-function _fmtTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
 function addMsg(role, text, img = null, md = false, fileLabel = '') {
     showChat();
-    const _ts = Date.now();
     const cw = document.getElementById('chat-window');
     const row = document.createElement('div');
 
@@ -6517,9 +6497,8 @@ function addMsg(role, text, img = null, md = false, fileLabel = '') {
     }
 
     cw.appendChild(row);
-    try { const _t = document.createElement('div'); _t.className = 'msg-time'; _t.textContent = _fmtTime(_ts); const _h = row.querySelector('.ai-body') || row.querySelector('.user-bub-wrap') || row; _h.appendChild(_t); } catch (e) {}
     cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
-    hist.push({ role: role === 'ai' ? 'assistant' : 'user', content: text, ts: _ts });
+    hist.push({ role: role === 'ai' ? 'assistant' : 'user', content: text });
     return row;
 }
 
