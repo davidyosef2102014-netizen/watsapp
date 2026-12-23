@@ -2977,7 +2977,7 @@ const MODELS = [
     { id:'pro',    brand:'BIRGSOL AI 3.5 PRO',   kind:'gptoss',     minTier:'free', desc:'הכי חזק, מעולה לקוד' },
     { id:'4.1pro', brand:'BIRGSOL AI 4.1 PRO',   kind:'agentpro',   minTier:'free', desc:'סוכן-קוד מומחה — מוח Nemotron-550B', admin:true },
     { id:'4.1flash', brand:'BIRGSOL AI 4.1 FLASH', kind:'nemotron',  minTier:'free', desc:'מהיר וחזק — מוח Gemini 4', admin:true },
-    { id:'axion',  brand:'BIRGSOL Axion 4.1',    kind:'axion',      minTier:'free', desc:'דגל — צוות מודלים (מוח+שופט+קול)', admin:true },
+    { id:'axion',  brand:'BIRGSOL Axion 4.2',    kind:'axion',      minTier:'free', desc:'דגל — צוות מודלים (מוח+שופט+קול)', admin:true },
 ];
 // admin:true → גלוי רק למנהל (בדיקות לפני השקה). שאר המשתמשים לא רואים/בוחרים אותו.
 function _modelAllowed(m) {
@@ -9491,7 +9491,7 @@ async function _typewriter(text, onChunk, step) {
 
 let _turnTokens = 0; // סכום טוקנים אמיתי (usage מה-API) לפנייה הנוכחית; אם 0 — נופלים לאומדן לפי אורך
 let _lastTurnSources = []; // דומיינים שהמידע בפנייה הנוכחית הגיע מהם — לשקיפות/אמון (מקורות מתחת לתשובה)
-// ══════════ BIRGSOL Axion 4.1 — צוות מודלים (מנהל בלבד, בדיקות לפני השקה) ══════════
+// ══════════ BIRGSOL Axion 4.2 — צוות מודלים (מנהל בלבד, בדיקות לפני השקה) ══════════
 // מוח (GLM-5.2→GLM-4.5-Flash→120B) → שופט (120B, מודל שונה) → קול (Gemini, עברית חמה).
 async function _axCall(provider, path, model, msgs, maxTok, signal) {
     const r = await _ghProxy(provider, path, { model, messages: msgs, max_tokens: maxTok, temperature: 0.3 }, { signal: signal || AbortSignal.timeout(16000) });
@@ -9740,7 +9740,7 @@ async function callAI(messages, onChunk, signal=null) {
     const hasImage = messages.some(m => Array.isArray(m.content) &&
         m.content.some(c => c.type === 'image_url'));
 
-    // ── Axion 4.1 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
+    // ── Axion 4.2 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
     // 🔎 אחרי חיפוש (grounded — הוזרקו תוצאות): דלג על החשיבה הכבדה של Axion (מוח→מנסח→שופט) — ענה מהר ונאמן מהתוצאות דרך השרשרת הרגילה.
     const _groundedNow = (() => { try { const lu = [...messages].reverse().find(m => m.role === 'user' && typeof m.content === 'string'); return !!lu && /\[מידע עדכני מהאינטרנט|\[תוצאות מחקר מעמיק|\[תוצאות חיפוש|\[מבזק חדשות|\[תשובה מסונתזת/i.test(lu.content); } catch (e) { return false; } })();
     if (!hasImage && typeof currentModelId === 'function' && currentModelId() === 'axion' && _axionAllowed()) {
