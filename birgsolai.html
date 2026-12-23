@@ -4800,6 +4800,36 @@ if (window.visualViewport) {
 }
 
 // 🎬 סרטון-השקה למבקר-ראשון אחרי ההשקה (פעם אחת בלבד) — overlay מלא עם birgsol-intro.html + כפתור כניסה
+function _axion42Announce() {
+    try {
+        if (localStorage.getItem('bs_axion42_seen') === '1') return;
+        if (document.getElementById('bsLaunchVid')) return;
+        if (document.getElementById('bsAxion42')) return;
+        var en = (typeof _resolveLang === 'function' && _resolveLang() === 'en');
+        var ov = document.createElement('div'); ov.id = 'bsAxion42';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(5,6,11,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:24px';
+        var card = document.createElement('div');
+        card.style.cssText = 'max-width:380px;width:100%;background:linear-gradient(160deg,#0b1020,#111a33);border:1px solid rgba(127,227,223,.35);border-radius:24px;padding:34px 28px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.55);font-family:Fredoka,Nunito,sans-serif';
+        var kick = document.createElement('div');
+        kick.textContent = en ? 'NOW LIVE' : 'עכשיו באוויר';
+        kick.style.cssText = 'font-size:12px;letter-spacing:3px;font-weight:700;color:#7fe3df;margin-bottom:14px';
+        var h = document.createElement('div');
+        h.textContent = 'BIRGSOL AXION 4.2';
+        h.style.cssText = 'font-size:30px;font-weight:700;line-height:1.1;background:linear-gradient(100deg,#f4cf94,#7fe3df);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px';
+        var sub = document.createElement('div');
+        sub.textContent = en ? 'A sharper, more powerful mind. Better at code, sharper thinking.' : 'מוח חד וחזק יותר. חזק יותר בקוד, חשיבה חדה יותר.';
+        sub.style.cssText = 'font-size:15px;line-height:1.5;color:#cdd6ea;margin-bottom:24px';
+        var btn = document.createElement('button');
+        btn.textContent = en ? 'Enter →' : 'כניסה →';
+        btn.style.cssText = 'background:linear-gradient(100deg,#f4cf94,#7fe3df);color:#06121a;border:none;border-radius:30px;padding:12px 30px;font-family:inherit;font-weight:600;font-size:16px;cursor:pointer;box-shadow:0 10px 30px rgba(127,227,223,.3)';
+        var close = function () { try { localStorage.setItem('bs_axion42_seen', '1'); } catch (e) {} ov.remove(); };
+        btn.onclick = close;
+        ov.onclick = function (e) { if (e.target === ov) close(); };
+        card.appendChild(kick); card.appendChild(h); card.appendChild(sub); card.appendChild(btn);
+        ov.appendChild(card); document.body.appendChild(ov);
+    } catch (e) {}
+}
+
 function _maybeShowLaunchVideo() {
     try {
         if (!_launched()) return;
@@ -4820,6 +4850,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     applyTheme(currentTheme);
     initSettings();
     setTimeout(_maybeShowLaunchVideo, 1500);
+    setTimeout(_axion42Announce, 2200);
     try { _goStartScheduler(); } catch (e) {} // 🔔 BIRGSOL GO — מנוע תזכורות/התראות
     // 🖥️ מצב "קוד" זמין בכל מקום (ווב + דסקטופ — בקשת דוד). בדסקטופ הוא מריץ את הסוכן המלא; בווב = צ'אט-קוד.
     // shared conversation view (?share=xxx) — read-only, no login needed
