@@ -2994,6 +2994,7 @@ function _modelAllowed(m) {
 function _bestModelForTier() { for (let i = MODELS.length - 1; i >= 0; i--) if (_modelAllowed(MODELS[i])) return MODELS[i].id; return '2.0pro'; }
 function currentModelId() {
     let id = localStorage.getItem('birgsol_model_' + currentUser) || '';
+    if (id === 'axion' && typeof _isAdminUser === 'function' && !_isAdminUser()) { id = 'axion42'; try { localStorage.setItem('birgsol_model_' + currentUser, id); } catch (e) {} }
     const m = MODELS.find(x => x.id === id);
     if (!m || !_modelAllowed(m)) { id = _bestModelForTier(); try { localStorage.setItem('birgsol_model_' + currentUser, id); } catch (e) {} }
     return id;
@@ -3019,23 +3020,61 @@ function _toggleModelMenu(e) {
     if (mn.style.display === 'block') { mn.style.display = 'none'; return; }
     _buildModelMenu(); mn.style.display = 'block';
 }
+function _effRow() {
+    const wrap = document.createElement('div');
+    const raw = (localStorage.getItem('birgsol_axion_effort') || 'medium');
+    const isTeam = (currentTier === 'team') || _isAdminUser();
+    const en = (typeof _resolveLang === 'function' && _resolveLang() === 'en');
+    const levels = [['low','LOW'],['medium','Medium'],['high','High'],['max','MAX']];
+    const curLab = (levels.find(function(l){return l[0]===raw;}) || levels[1])[1];
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text)';
+    head.innerHTML = '<span style="width:11px;display:inline-block"></span><div style="flex:1">' + (en ? 'Effort' : '\u05de\u05d0\u05de\u05e5') + '</div><span style="color:var(--muted);font-size:11px">' + curLab + ' \u203a</span>';
+    const sub = document.createElement('div'); sub.style.cssText = 'display:none;padding:2px 0 4px 22px';
+    levels.forEach(function(lv){
+        if (lv[0] === 'max' && !isTeam) return;
+        const on = (raw === lv[0]);
+        const o = document.createElement('div');
+        o.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 11px;border-radius:8px;cursor:pointer;font-size:12px;' + (on ? 'background:linear-gradient(135deg,rgba(66,133,244,.14),rgba(56,189,248,.14));' : '');
+        o.innerHTML = (on ? '<span style="color:#4285F4;font-weight:800;width:11px">\u2713</span>' : '<span style="width:11px;display:inline-block"></span>') + '<div style="flex:1;font-weight:600">' + lv[1] + '</div>';
+        o.onmouseenter = function(){ if (!on) o.style.background = 'var(--surf2)'; };
+        o.onmouseleave = function(){ if (!on) o.style.background = ''; };
+        o.onclick = function(e){ e.stopPropagation(); try { localStorage.setItem('birgsol_axion_effort', lv[0]); } catch(x){} _buildModelMenu(); };
+        sub.appendChild(o);
+    });
+    head.onclick = function(e){ e.stopPropagation(); sub.style.display = (sub.style.display === 'none') ? 'block' : 'none'; };
+    wrap.appendChild(head); wrap.appendChild(sub);
+    return wrap;
+}
 function _buildModelMenu() {
     const mn = document.getElementById('model-menu'); if (!mn) return;
     const cur = currentModelId(); mn.innerHTML = '';
-    MODELS.forEach(m => {
-        if (m.admin && !_launched() && !_isAdminUser()) return; // לפני ההשקה המודלים החדשים מוסתרים ממשתמשים רגילים; אחרי ההשקה — מוצגים (נעולים אם התוכנית לא מספיקה, לשדרוג)
+    const admin = _isAdminUser();
+    const en = (typeof _resolveLang === 'function' && _resolveLang() === 'en');
+    const row = function(m){
         const allowed = _modelAllowed(m), active = m.id === cur;
         const it = document.createElement('div');
         it.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;cursor:pointer;' + (active ? 'background:linear-gradient(135deg,rgba(66,133,244,.14),rgba(56,189,248,.14));' : '');
-        it.onmouseenter = () => { if (!active) it.style.background = 'var(--surf2)'; };
-        it.onmouseleave = () => { if (!active) it.style.background = ''; };
+        it.onmouseenter = function(){ if (!active) it.style.background = 'var(--surf2)'; };
+        it.onmouseleave = function(){ if (!active) it.style.background = ''; };
         const lock = allowed ? '' : '<span style="margin-inline-start:auto;display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--muted)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' + (TIERS[m.minTier] ? TIERS[m.minTier].badge : m.minTier) + '</span>';
-        const check = active ? '<span style="color:#4285F4;font-weight:800;width:11px">✓</span>' : '<span style="width:11px;display:inline-block"></span>';
-        // שמות קטנים ובלי תיאורים (לבקשת דוד) — רק שם הגרסה, בלי הקידומת "BIRGSOL AI"
+        const check = active ? '<span style="color:#4285F4;font-weight:800;width:11px">\u2713</span>' : '<span style="width:11px;display:inline-block"></span>';
         it.innerHTML = check + '<div style="flex:1;font-weight:600;font-size:12px' + (allowed ? '' : ';opacity:.6') + '">' + m.brand.replace(/^BIRGSOL AI\s*/i, '') + '</div>' + lock;
-        it.onclick = () => { if (allowed) setModelId(m.id); else { _closeModelMenu(); if (typeof openPricingModal === 'function') openPricingModal(); } };
-        mn.appendChild(it);
-    });
+        it.onclick = function(){ if (allowed) setModelId(m.id); else { _closeModelMenu(); if (typeof openPricingModal === 'function') openPricingModal(); } };
+        return it;
+    };
+    const ax42 = MODELS.find(function(m){return m.id === 'axion42';});
+    if (ax42 && (_launched() || admin)) mn.appendChild(row(ax42));
+    if (cur === 'axion42' && _axionAllowed()) mn.appendChild(_effRow());
+    const dv = document.createElement('div'); dv.style.cssText = 'height:1px;background:var(--border);margin:6px 4px'; mn.appendChild(dv);
+    const rest = MODELS.filter(function(m){ return m.id !== 'axion42' && (m.id !== 'axion' || admin) && (!m.admin || _launched() || admin); });
+    const moreHead = document.createElement('div');
+    moreHead.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:9px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text)';
+    moreHead.innerHTML = '<span style="width:11px;display:inline-block"></span><div style="flex:1">' + (en ? 'More models' : '\u05e2\u05d5\u05d3 \u05de\u05d5\u05d3\u05dc\u05d9\u05dd') + '</div><span style="color:var(--muted)">\u203a</span>';
+    const moreSub = document.createElement('div'); moreSub.style.display = 'none';
+    rest.forEach(function(m){ moreSub.appendChild(row(m)); });
+    moreHead.onclick = function(e){ e.stopPropagation(); moreSub.style.display = (moreSub.style.display === 'none') ? 'block' : 'none'; };
+    mn.appendChild(moreHead); mn.appendChild(moreSub);
 }
 document.addEventListener('click', (e) => { const mn = document.getElementById('model-menu'); const ch = document.getElementById('model-chip'); if (mn && mn.style.display === 'block' && !mn.contains(e.target) && ch && !ch.contains(e.target)) mn.style.display = 'none'; });
 
