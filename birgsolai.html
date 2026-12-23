@@ -2983,6 +2983,7 @@ const MODELS = [
 // admin:true → גלוי רק למנהל (בדיקות לפני השקה). שאר המשתמשים לא רואים/בוחרים אותו.
 function _isAx(id){ return id === 'axion' || id === 'axion42'; }
 function _axGen(){ try { return (typeof currentModelId === 'function' && currentModelId() === 'axion42') ? '5-6' : '5-5'; } catch(e){ return '5-5'; } }
+function _axEffort(){ try { var e = localStorage.getItem('birgsol_axion_effort') || 'medium'; if (e === 'max' && !(currentTier === 'team' || (typeof _isAdminUser === 'function' && _isAdminUser()))) e = 'high'; return e; } catch(x){ return 'medium'; } }
 function _modelAllowed(m) {
     if (m.admin) { // מודלי-הלינאפ-החדש (4.1/AXION): לפני ההשקה רק מנהל; אחרי ההשקה — לפי התוכנית
         if (_isAx(m.id)) return _axionAllowed();   // AXION → MAX/TEAM בלבד
@@ -11709,7 +11710,7 @@ async function runNativeAgent(goal, opts) {
         // 🧭 Haiku מסווג את המשימה פעם אחת: קוד → Opus · אחר → Sonnet. (רק כשהמשימה משתמשת ב-Claude.)
         let _agTaskModel = ('claude-sonnet-' + _axGen());
         // 💎 מודל לפי סיווג-Haiku: קוד → Opus · אחר → Sonnet. (מצב-סולו `_solo` כבר הוגדר בראש הפונקציה.)
-        if (_opusTaskOn) { const _cls = await _agClassifyTask(goal).catch(() => 'other'); _agTaskModel = (_cls === 'code') ? ('claude-opus-' + _axGen()) : ('claude-sonnet-' + _axGen()); }
+        // AXION: model is chosen by the user-selected effort level (in the step loop below), not by task classification.
         let _failStreak = 0, _actHist = [], _loopBreaks = 0, _doneChallenges = 0, _consecErr = 0, _lastErrSig = '', _sameErr = 0, _giveupRejects = 0;
         let stepN = 1;
         // ⏱️ מגבלת-זמן קשיחה — מונעת ריצה של שעות: הסוכן עוצר ומדווח כנה אם עבר הזמן (מנהל 25 דק' למשימות גדולות, משתמש 4 דק'). היה 12 למנהל — קצר מדי לעולם-3D/קובץ-ענק.
@@ -11764,10 +11765,10 @@ async function runNativeAgent(goal, opts) {
             let decision = null;
             if (_opusTaskOn) {
                 // 💎 Opus נשאר המוח בסוכן (בקשת דוד). המנהל יכול לכפות סוננט בבורר.
-                let _m = _agTaskModel; // קוד → Opus · אחר → Sonnet (מהמסווג)
+                var _ef42 = (typeof _axEffort === 'function') ? _axEffort() : 'medium'; let _m = (_ef42 === 'high' || _ef42 === 'max') ? ('claude-opus-' + _axGen()) : ('claude-sonnet-' + _axGen()); // קוד → Opus · אחר → Sonnet (מהמסווג)
                 if (_admin) { try { const _bm = localStorage.getItem('birgsol_ag_brain') || 'auto'; if (_bm === 'sonnet') _m = ('claude-sonnet-' + _axGen()); else if (_bm === 'opus') _m = ('claude-opus-' + _axGen()); } catch (e) {} }
                 // 💰 קיצוץ-עלות דרך *רמת-חשיבה* (לא החלפת מודל): ברירת-מחדל LOW; רק 2 מכל 5 צעדים → MEDIUM, וגם כשנתקע/בלולאה (קיצוני). חוסך את רוב עלות החשיבה של Opus בלי להוריד אותו.
-                const _agEffort = (_consecErr >= 2 || _loopBreaks >= 1 || (stepN % 5 === 1 || stepN % 5 === 2)) ? 'medium' : 'low';
+                const _agEffort = (_ef42 === 'max') ? 'medium' : 'low';
                 // 📦 שולח את ההקשר כבלוקים: החלק הקבוע ממומטמן (cache_control) → בצעדים 2..N נקרא ב-10% מהמחיר.
                 const _userBlocks = [{ type: 'text', text: _userStable, cache_control: { type: 'ephemeral' } }, { type: 'text', text: _userGrowing }];
                 decision = await _agDecideClaude(_m, _sysF, _userBlocks, null, _agEffort).catch(() => null);
