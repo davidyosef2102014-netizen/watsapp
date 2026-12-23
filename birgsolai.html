@@ -3073,12 +3073,11 @@ function _buildModelMenu() {
         return it;
     };
     const visible = MODELS.filter(function(m){ if (m.admin && !_launched() && !admin) return false; return true; });
-    const isTop = function(m){ return /\b4\.[12]\b/.test(m.brand); };
-    const top = visible.filter(isTop);
-    const rest = visible.filter(function(m){ return !isTop(m); });
-    const ax42 = top.find(function(m){ return m.id === 'axion42'; });
-    if (ax42) mn.appendChild(row(ax42));
-    top.forEach(function(m){ if (m.id !== 'axion42') mn.appendChild(row(m)); });
+    var _topIds = (currentTier === 'max' || currentTier === 'team' || admin) ? ['axion42','4.1pro','4.1flash','axion'] : (currentTier === 'pro') ? ['pro','4.1flash','4.1pro'] : ['3.0pro','3.0','flash','pro'];
+    const top = _topIds.map(function(id){ return visible.find(function(m){ return m.id === id; }); }).filter(Boolean);
+    const _ts = {}; top.forEach(function(m){ _ts[m.id] = 1; });
+    const rest = visible.filter(function(m){ return !_ts[m.id]; });
+    top.forEach(function(m){ mn.appendChild(row(m)); });
     if (_axionAllowed()) mn.appendChild(_effRow());
     if (rest.length) {
         const dv = document.createElement('div'); dv.style.cssText = 'height:1px;background:var(--border);margin:6px 4px'; mn.appendChild(dv);
@@ -4896,6 +4895,7 @@ function _axion42Announce() {
 function _maybeShowLaunchVideo() {
     try {
         if (!_launched()) return;
+        if (typeof _axionAllowed === 'function' && !_axionAllowed()) return;
         if (localStorage.getItem('bs_seen_launch_video') === '1') return;
         if (document.getElementById('bsLaunchVid')) return;
         var ov = document.createElement('div'); ov.id = 'bsLaunchVid';
