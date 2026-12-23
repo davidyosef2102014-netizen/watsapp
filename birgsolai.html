@@ -7281,15 +7281,14 @@ async function editImage(imgDataUrl, instruction) {
             } catch (e) {}
         }
         // 0. ⭐⭐ BIRGSOL EDIT IMAGE 2 (kie.ai nano-banana-edit) — העורך הנאמן הראשי, נפתח בהשקה. לפני ההשקה מדלג (gate ב-_kieEditWorker).
-        // ⭐ עורך נאמן ראשי: Qwen-Image-Edit (HF ZeroGPU, חינם, אמין) — שומר את התמונה ומשנה רק מה שביקשו.
-        //    הועבר לפני kie: kie (EDIT IMAGE 2) לא יציב כרגע ומבזבז ~דקה עד timeout.
+        // 0. ⭐⭐ BIRGSOL EDIT IMAGE 2 (kie.ai nano-banana-edit) — העורך הנאמן הראשי (מהיר ~15ש׳, אמין).
         if (typeof _launched === 'function' && _launched()) skelTxt.textContent = (typeof _tLang === 'function') ? _tLang('Editing with BIRGSOL EDIT IMAGE 2…', 'עורך עם BIRGSOL EDIT IMAGE 2…') : 'עורך עם BIRGSOL EDIT IMAGE 2…';
-        const qHF = await _qwenImageEditHF(imgDataUrl, eng);
-        if (qHF) { await generateImage(instruction, row, { model: 'flux', suffix: '' }, null, null, qHF); return; }
-        // 1. ⭐⭐ kie.ai nano-banana-edit (BIRGSOL EDIT IMAGE 2) — עורך נאמן, גיבוי ל-Qwen.
-        skelTxt.textContent = 'עורך את התמונה…';
         const kie = await _kieEditWorker(imgDataUrl, eng);
         if (kie) { await generateImage(instruction, row, { model: 'flux', suffix: '' }, null, null, kie); return; }
+        // 1. ⭐ Qwen-Image-Edit דרך HuggingFace ZeroGPU (עורך נאמן חינמי — גיבוי אם kie נכשל/נגמרו קרדיטים).
+        skelTxt.textContent = 'עורך את התמונה…';
+        const qHF = await _qwenImageEditHF(imgDataUrl, eng);
+        if (qHF) { await generateImage(instruction, row, { model: 'flux', suffix: '' }, null, null, qHF); return; }
         // 2. Qwen-Image-Edit דרך DashScope (המפתחות שלך — אם פעיל) — גם נאמן.
         skelTxt.textContent = 'עורך את התמונה…';
         const qDS = await _qwenImageEditDS(imgDataUrl, eng);
