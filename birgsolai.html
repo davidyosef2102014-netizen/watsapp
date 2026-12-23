@@ -10807,13 +10807,7 @@ async function browserLook(q, opts) {
         try { answer = await callAI(messages, () => {}, null); } catch (e) { answer = ''; }
         if (!answer || !answer.trim()) answer = 'הסתכלתי על הדף אבל לא הצלחתי לנתח אותו כרגע. נסה שוב.';
         txt.innerHTML = '';
-        if (resp.screenshot) {
-            const im = document.createElement('img');
-            im.src = resp.screenshot;
-            im.style.cssText = 'max-width:100%;border-radius:12px;margin-bottom:9px;display:block;border:1px solid var(--border);cursor:pointer';
-            im.title = 'הדף שהסתכלתי עליו'; im.onclick = () => window.open(resp.screenshot, '_blank');
-            txt.appendChild(im);
-        }
+        /* תצוגת הדפדפן בצ'אט הוסרה לפי בקשת דוד — לא מציגים צילום דף */
         const ans = document.createElement('div');
         try { ans.innerHTML = mdSafe(answer); } catch (e) { ans.textContent = answer; }
         txt.appendChild(ans);
@@ -12493,8 +12487,7 @@ async function _browserAgent(goal, opts) {
             hist[hist.length - 1].content = _sctx;
         }
         if (!hist[hist.length - 1].content) { const m = 'סיימתי את הצעדים שיכולתי. בדוק את הדף בדפדפן.'; const d = document.createElement('div'); d.textContent = m; txt.appendChild(d); hist[hist.length - 1].content = m; }
-        // צילום מסך אחרון
-        if (state && state.screenshot) { const im = document.createElement('img'); im.src = state.screenshot; im.style.cssText = 'max-width:100%;border-radius:12px;margin-top:9px;display:block;border:1px solid var(--border);cursor:pointer'; im.onclick = () => window.open(state.screenshot, '_blank'); txt.appendChild(im); }
+        /* צילום הדפדפן בצ'אט הוסר לפי בקשת דוד */
     } catch (e) {
         txt.textContent = 'שגיאת סוכן: ' + (e && e.message || e);
     } finally {
