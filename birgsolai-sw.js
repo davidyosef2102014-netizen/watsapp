@@ -1,6 +1,6 @@
 /* BIRGSOL AI service worker — network-first, cache fallback (עובד גם בלי אינטרנט) */
 
-const CACHE = 'birgsol-ai-v288';
+const CACHE = 'birgsol-ai-v289';
 
 const ASSETS = ['./birgsolai.html', './birgsol-icon-192.png', './birgsol-icon-512.png'];
 
@@ -37,7 +37,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
     let d = {}; try { d = e.data.json(); } catch (x) {}
     e.waitUntil(Promise.all([
-        self.registration.showNotification(d.title || 'Opes', { body: d.body || '', icon: './opes-idle.jpg', badge: './birgsol-icon-192.png' }),
+        self.registration.showNotification(d.title || 'Opis', { body: d.body || '', icon: './opes-idle.jpg', badge: './birgsol-icon-192.png' }),
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.forEach(c => c.postMessage('opes-push')))
     ]));
 });

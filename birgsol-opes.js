@@ -2,7 +2,9 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '5';
+const VER = '6';
+const DEF = 'Opis';                                    // שם ברירת המחדל
+const plainName = n => /^\s*op[ei]s\s*$/i.test(n || '') ? '' : (n || '');
 
 /* ═════════ לוגיקה טהורה (נבדקת ב-node) ═════════ */
 // קנייה/הזמנה/תשלום → אישור בכל פעם
@@ -108,7 +110,7 @@ function merge(a, b) {
     o.clearedAt = Math.max(a.clearedAt, b.clearedAt);
     o.chatClearedAt = Math.max(a.chatClearedAt || 0, b.chatClearedAt || 0);
     o.apprClearedAt = Math.max(a.apprClearedAt, b.apprClearedAt);
-    const nm = a.nameTs >= b.nameTs ? a : b; o.name = nm.name; o.nameTs = nm.nameTs;
+    const nm = a.nameTs >= b.nameTs ? a : b; o.name = plainName(nm.name); o.nameTs = nm.nameTs;
     o.onboarded = a.onboarded || b.onboarded;
     const sm = a.sumTs >= b.sumTs ? a : b; if (sm.sumTs > o.clearedAt) { o.summary = sm.summary; o.sumTs = sm.sumTs; }
     o.briefDay = a.briefDay > b.briefDay ? a.briefDay : b.briefDay;
@@ -163,7 +165,7 @@ const allowed = () => { try { return !!currentUser && _isAdminUser(); } catch (e
 let S = blank(), owner = null, rev = 0, saveT = null, syncing = false, syncState = 'local';
 let webShot = '', webCard = null, webState = '', webStep = '';
 let el = null, isOpen = false, busy = false, abort = null, inject = [], pending = null, attach = null, idleT = null, cbId = null, page = null, remT = null;
-const nameOf = () => S.name || 'Opes';
+const nameOf = () => S.name || DEF;
 
 /* אחסון מקומי = IndexedDB (מקום לזיכרון גדול; לא גוזל מה-localStorage של האפליקציה) */
 function idb(mode, fn) { return new Promise((res, rej) => { const o = indexedDB.open('birgsol_opes', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => rej(o.error); o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { res(r && r.result); o.result.close(); }; t.onerror = () => { rej(t.error); o.result.close(); }; }; }); }
@@ -173,7 +175,7 @@ async function api(op, data) {
     const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ op }, data)), signal: AbortSignal.timeout(25000) });
     return r.json();
 }
-function forCloud() { const c = Object.assign({}, S); c.msgs = S.msgs.map(m => { if (!m.img) return m; const x = Object.assign({}, m); delete x.img; x.hadImg = 1; return x; }); return c; }
+function forCloud() { const c = Object.assign({}, S, { name: nameOf() }); c.msgs = S.msgs.map(m => { if (!m.img) return m; const x = Object.assign({}, m); delete x.img; x.hadImg = 1; return x; }); return c; }
 function save() {
     // תמונות מלאות נשמרות רק ל-4 האחרונות, במכשיר בלבד
     const im = S.msgs.filter(m => m.img); im.slice(0, -4).forEach(m => { delete m.img; m.hadImg = 1; });
@@ -340,7 +342,7 @@ schedule {"title","task","type":"once"|"daily"|"weekly"|"every","at":"YYYY-MM-DD
 list_schedules {} | cancel_schedule {"id"}.
 recall {"query"} - search everything you remember and all past conversations. Use it before saying you don't know something about the user.
 forget {"query"} - delete remembered facts, only when the user asks.
-set_name {"name"} - change your own name when the user picks one. {"name":""} keeps Opes.
+set_name {"name"} - change your own name when the user picks one. {"name":""} keeps Opis.
 
 RULES
 - Never write that you are checking, sending or adding something without calling the tool in that same reply. Adding a meeting = add_event directly; no need to check the calendar first.
@@ -434,7 +436,7 @@ const TOOLS = {
     async cancel_schedule(a) { if (!await status()) return { text: 'ERROR: background work is not on yet.' }; if (!srv.jobs.some(j => j.id === a.id)) return { text: 'ERROR: no such id. Use list_schedules.' }; const x = await api('opes-jobdel', { token: token(), id: a.id }); if (x.ok) srv.jobs = x.jobs; return { text: x.ok ? 'CANCELLED' : 'ERROR: ' + x.error }; },
     async recall(a) { return { text: recall(S, a.query, 14).map(h => new Date(h.ts).toLocaleDateString() + ' ' + h.t).join('\n') || 'Nothing found in memory.' }; },
     async forget(a) { const q = [...new Set(words(a.query))]; const hit = S.facts.filter(f => !f.del && score(q, f.t) >= Math.max(1, q.length * .6)); hit.forEach(f => { f.del = 1; f.t = ''; }); save(); return { text: hit.length + ' facts deleted.' }; },
-    async set_name(a) { S.name = String(a.name || '').replace(/[<>\n]/g, '').trim().slice(0, 24); S.nameTs = Date.now(); S.onboarded = true; save(); header(); return { text: 'Your name is now ' + nameOf() }; }
+    async set_name(a) { S.name = plainName(String(a.name || '').replace(/[<>\n]/g, '').trim().slice(0, 24)); S.nameTs = Date.now(); S.onboarded = true; save(); header(); return { text: 'Your name is now ' + nameOf() }; }
 };
 const QUIET = new Set(['set_name', 'recall', 'forget', 'list_schedules']);          // לא "עבודה" — בלי כרטיס משימות
 const stepText = (t, a, d) => String(d.status || '').trim() || ({ search: L('Searching the web', 'מחפש באינטרנט'), read_page: L('Reading a page', 'קורא דף'), web_open: L('Opening a site', 'פותח אתר'), read_email: L('Checking email', 'בודק מיילים'), send_email: L('Sending an email', 'שולח מייל'), read_calendar: L('Checking your calendar', 'בודק ביומן'), add_event: L('Adding to calendar', 'מוסיף ליומן'), whatsapp: 'WhatsApp', remind: L('Setting a reminder', 'שם תזכורת'), schedule: L('Scheduling', 'מתזמן'), cancel_schedule: L('Cancelling', 'מבטל תזמון') }[t] || L('Working on the site', 'עובד באתר'));
@@ -795,9 +797,9 @@ function menu() {
 }
 function hello() {
     if (S.msgs.length) return;
-    post('a', L("Hey, what's up? 👋🐶 I'm Opes. Want to give me a different name?", 'היי, מה נשמע? 👋🐶 אני Opes. תרצה לשנות לי את השם?'));
-    const c = put(mk('op-r op-kn', '<button class="y"></button>')); c.firstChild.textContent = L('Opes is great', 'Opes זה מעולה');
-    c.firstChild.onclick = () => { c.remove(); S.onboarded = true; S.nameTs = Date.now(); post('u', L('Opes is great', 'Opes זה מעולה')); post('a', L('Opes it is 😎 So, what can I do for you?', 'סגור, Opes 😎 אז במה אפשר לעזור?')); };
+    post('a', L("Hey, what's up? 👋🐶 I'm Opis. Want to give me a different name?", 'היי, מה נשמע? 👋🐶 אני Opis. תרצה לשנות לי את השם?'));
+    const c = put(mk('op-r op-kn', '<button class="y"></button>')); c.firstChild.textContent = L('Opis is great', 'Opis זה מעולה');
+    c.firstChild.onclick = () => { c.remove(); S.onboarded = true; S.nameTs = Date.now(); post('u', L('Opis is great', 'Opis זה מעולה')); post('a', L('Opis it is 😎 So, what can I do for you?', 'סגור, Opis 😎 אז במה אפשר לעזור?')); };
 }
 async function open() {
     if (!allowed() || isOpen) return; if (!el) build();
@@ -815,7 +817,7 @@ root.addEventListener('popstate', close);
 function gateUI() {
     const ok = allowed(); let b = document.getElementById('opes-entry');
     if (ok && !b) { const lib = document.querySelector('#sidebar button[onclick="openLibrary()"]'); if (!lib) return; b = document.createElement('button'); b.id = 'opes-entry'; b.className = 'new-btn'; b.style.marginTop = '6px'; b.innerHTML = '<img src="opes-idle.jpg?v=' + VER + '" alt="" style="width:22px;height:22px;border-radius:50%"> <span></span>'; b.onclick = open; lib.after(b); }
-    if (b) { b.style.display = ok ? '' : 'none'; if (ok) b.lastElementChild.textContent = owner === currentUser ? nameOf() : 'Opes'; }
+    if (b) { b.style.display = ok ? '' : 'none'; if (ok) b.lastElementChild.textContent = owner === currentUser ? nameOf() : DEF; }
     if (ok && owner !== currentUser) { stop(); close(); loadUser(currentUser); }
     if (!ok && owner) { stop(); close(); try { const t = token(); localStorage.removeItem(tokKey()); if (t && !currentUser) api('opes-logout', { token: t }).catch(() => {}); } catch (e) {} try { if (nat()) nat().opesStop(); } catch (e) {} clearInterval(remT); clearTimeout(saveT); owner = null; S = blank(); }
 }
