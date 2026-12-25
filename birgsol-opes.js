@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '4';
+const VER = '5';
 
 /* ═════════ לוגיקה טהורה (נבדקת ב-node) ═════════ */
 // קנייה/הזמנה/תשלום → אישור בכל פעם
@@ -54,7 +54,17 @@ function needsFreshOk(tool, a, lastUser, acts) {
 }
 
 /* שולף אובייקט JSON מתשובת מודל — גם אם עטף אותו בטקסט/בלוק קוד */
-function parseDecision(raw) {
+function parseDecision(raw) { return unwrap(parseRaw(raw), 0); }
+function unwrap(d, n) {
+    if (!d || n > 2 || typeof d.say !== 'string' || !/^\s*(```(json)?\s*)?\{\s*"(say|tool|args|status)"\s*:/.test(d.say)) return d;
+    const real = t => t && !/^(null|none)$/i.test(t);
+    let x = parseRaw(d.say);
+    if (!x) { const m = d.say.match(/"say"\s*:\s*"([\s\S]*?)"?\s*\}?\s*$/); if (!m) return d; x = { say: m[1].replace(/\\n/g, '\n').replace(/\\"/g, '"') }; }
+    const o = Object.assign({}, d, { say: typeof x.say === 'string' ? x.say : '' });
+    if (!real(d.tool) && real(x.tool)) { o.tool = x.tool; o.args = x.args || {}; o.status = x.status || d.status; o.sensitive = d.sensitive || x.sensitive; }
+    return unwrap(o, n + 1);
+}
+function parseRaw(raw) {
     if (raw && typeof raw === 'object') return raw;
     const s = String(raw || '').trim(); let empty = null;
     for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i + 1)) {
@@ -85,22 +95,25 @@ function emptyPromise(say) {
     return /(^|[\s,.!])(בודקת?|מחפשת?|שולחת?|פותחת?|מוסיף|מוסיפה|קובעת?|מתזמנת?|מסתכלת?|קוראת?|מכניסה?|רושמת?|מזמינה?)(?=[\s.,!…]|$)|(אני על זה|רק (רגע|שנייה)|(תן|תני) לי (רגע|שנייה)|(אבדוק|אשלח|אוסיף|אקבע|אחפש|אתזמן) (לך|את|עכשיו))/.test(t)
         || /\b(checking|searching|looking (?:it )?up|sending|adding|scheduling|opening|let me|on it|one (?:sec|moment)|i'll (?:check|send|add|look|find|schedule))\b/i.test(t);
 }
+/* "לא הצלחתי לפתוח את האתר" בלי שבכלל ניסה */
+const saysCouldNotOpen = t => /(לא הצלחתי|לא הצליח לי|לא יכולתי) (לפתוח|להיכנס|לגשת|לטעון)|(could ?n[o']t|was ?n[o']t able to|unable to) (open|access|load|reach)/i.test(String(t || ''));
 function falseClaim(say, okTools) { for (const [re, need] of CLAIMS) if (re.test(say) && !need.some(t => okTools.has(t))) return need; return null; }
 
-const blank = () => ({ v: 1, name: '', nameTs: 0, onboarded: false, clearedAt: 0, msgs: [], facts: [], rems: [], appr: {}, apprClearedAt: 0, summary: '', sumTs: 0, briefDay: '' });
+const blank = () => ({ v: 1, name: '', nameTs: 0, onboarded: false, clearedAt: 0, chatClearedAt: 0, msgs: [], facts: [], rems: [], appr: {}, apprClearedAt: 0, summary: '', sumTs: 0, briefDay: '' });
 
 /* מיזוג שני מכשירים בלי לאבד כלום */
 function merge(a, b) {
     a = Object.assign(blank(), a || {}); b = Object.assign(blank(), b || {});
     const o = blank();
     o.clearedAt = Math.max(a.clearedAt, b.clearedAt);
+    o.chatClearedAt = Math.max(a.chatClearedAt || 0, b.chatClearedAt || 0);
     o.apprClearedAt = Math.max(a.apprClearedAt, b.apprClearedAt);
     const nm = a.nameTs >= b.nameTs ? a : b; o.name = nm.name; o.nameTs = nm.nameTs;
     o.onboarded = a.onboarded || b.onboarded;
     const sm = a.sumTs >= b.sumTs ? a : b; if (sm.sumTs > o.clearedAt) { o.summary = sm.summary; o.sumTs = sm.sumTs; }
     o.briefDay = a.briefDay > b.briefDay ? a.briefDay : b.briefDay;
     const uni = (x, y, pick) => { const m = new Map(); for (const it of x.concat(y)) { if (!it || !it.id) continue; const p = m.get(it.id); m.set(it.id, p ? pick(p, it) : it); } return [...m.values()]; };
-    o.msgs = uni(a.msgs, b.msgs, (p, q) => (p.img ? p : (q.img ? q : p))).filter(m => m.ts > o.clearedAt).sort((p, q) => p.ts - q.ts).slice(-3000);
+    o.msgs = uni(a.msgs, b.msgs, (p, q) => (p.img ? p : (q.img ? q : p))).filter(m => m.ts > Math.max(o.clearedAt, o.chatClearedAt)).sort((p, q) => p.ts - q.ts).slice(-3000);
     o.facts = uni(a.facts, b.facts, (p, q) => (p.del ? p : (q.del ? q : p))).filter(f => f.ts > o.clearedAt).sort((p, q) => p.ts - q.ts).slice(-3000);
     o.rems = uni(a.rems, b.rems, (p, q) => (p.done ? p : q)).sort((p, q) => p.at - q.at).slice(-500);
     for (const src of [a.appr, b.appr]) for (const k in src) if (src[k] > o.apprClearedAt) o.appr[k] = Math.max(o.appr[k] || 0, src[k]);
@@ -140,7 +153,7 @@ function pickFacts(st, query) {
 /* "2027-01-03T08:00" = שעת קיר מקומית */
 function parseWhen(w) { const s = String(w || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T09:00'); const t = Date.parse(s); return isNaN(t) ? 0 : t; }
 
-const LOGIC = { badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
+const LOGIC = { saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
 if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
 /* ═════════ מצב ═════════ */
@@ -148,6 +161,7 @@ const L = (en, he) => _tLang(en, he);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const allowed = () => { try { return !!currentUser && _isAdminUser(); } catch (e) { return false; } };
 let S = blank(), owner = null, rev = 0, saveT = null, syncing = false, syncState = 'local';
+let webShot = '', webCard = null, webState = '', webStep = '';
 let el = null, isOpen = false, busy = false, abort = null, inject = [], pending = null, attach = null, idleT = null, cbId = null, page = null, remT = null;
 const nameOf = () => S.name || 'Opes';
 
@@ -210,7 +224,7 @@ function useGoogle(x) {      // אסימון אחד לכל מה שהאפליקצ
     if (/calendar\.events/.test(x.scope || '')) { _gcalToken = x.access; _gcalExp = x.exp; localStorage.setItem('birgsol_gcal_token', t); }
 }
 async function status() {
-    if (!token()) { srv = null; return null; } const o = owner;
+    if (!token()) { srv = null; return null; } const o = owner; try { if (nat()) nat().opesStart(token()); } catch (e) {}
     try { const x = await api('opes-status', { token: token() }); if (o !== owner) return null; srv = x.ok ? x : null; if (srv && srv.google && !_googleConnected()) await freshGoogle(); } catch (e) { srv = null; }
     return srv;
 }
@@ -330,7 +344,9 @@ set_name {"name"} - change your own name when the user picks one. {"name":""} ke
 
 RULES
 - Never write that you are checking, sending or adding something without calling the tool in that same reply. Adding a meeting = add_event directly; no need to check the calendar first.
-- Prefer search/read_page; use the cloud browser only when you must interact with a site.
+- Your cloud browser runs on a server outside Israel. If a page is empty or its picture says access is limited to some countries, or it asks to prove you are human, stop there: tell the user plainly that this site blocks your browser, give them the direct link to open on their own device, and offer what you can still do (search, compare, prepare a list). Never try to get around such a block.
+- When the user asks you to enter, open or use a specific site, or to use your browser, do it with web_open and work inside the site. Otherwise prefer search/read_page. Never say you tried something you did not try.
+- Finish what was asked inside the site: type in its search box, press Enter, open the result, read it.
 - Do the whole task yourself. Ask only when a missing detail really blocks you, and ask everything in one message.
 - Do each action once. "[app log]" lines are actions already completed. Thanks, praise or small talk ("תודה", "יופי", "great") is never a request: just answer warmly, with no tool.
 - Honesty: never say something was sent, booked, saved or found unless a tool result in this conversation shows it. If a tool fails, say so plainly and try another way or say what is needed.
@@ -351,19 +367,25 @@ const clip = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s
 const googleOk = k => { if (k === 'mail') return _googleConnected(); try { const t = JSON.parse(localStorage.getItem('birgsol_gcal_token') || '{}'); return !!(t.token && t.exp > Date.now() + 60000); } catch (e) { return false; } };
 const NEED_GOOGLE = 'NOT CONNECTED: Google is not connected. A connect button ("Connect Google" / "חבר Google") is now shown above your message; tell the user to tap it, naming it in their language. Do not call Google tools again in this turn.';
 function pageText(r) {
-    page = { url: r.url || '', title: r.title || '', fields: r.fields || [] };
-    return { text: 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
+    if (/^data:image/.test(r.screenshot || '')) webShot = r.screenshot;
+    page = { url: r.url || '', title: r.title || '', fields: r.fields || [] }; webUI();
+    const bare = !page.fields.length && String(r.text || '').trim().length < 80;
+    return { text: (bare ? '[This page gave no text and no buttons, only the attached picture. READ THE WORDS IN THE PICTURE now and tell the user what it says. If it says the site is limited to certain countries, or blocks you, say exactly that and give the user this link to open on their own device: ' + page.url + ']\n' : '') + 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
 }
+const nap = ms => new Promise(z => setTimeout(z, ms));
+async function cbCall(path, payload) { let x = await _cbCall(path, payload); if (x && /rate limited/.test(x.error || '')) { await nap(15000); x = await _cbCall(path, payload); } return x; }
 async function cb(path, payload) {
     if (!cbId) {
-        let s = await _cbCall('/session', {}); if (!s || !s.id) s = await _cbCall('/session', {});   // השרת נרדם בין שימושים; ניסיון שני אחרי ההתעוררות
+        let s = await cbCall('/session', {}); if (!s || !s.id) s = await cbCall('/session', {});   // השרת נרדם בין שימושים; ניסיון שני אחרי ההתעוררות
         if (!s || !s.id) return { text: 'ERROR: the cloud browser is not available right now. ' + ((s && s.error) || '') };
         cbId = s.id;
     }
-    const r = await _cbCall(path, Object.assign({ id: cbId }, payload));
+    const r = await cbCall(path, Object.assign({ id: cbId }, payload));
     if (!r || (r.error && !r.fields)) return { text: 'ERROR: ' + ((r && r.error) || 'no response') };
-    if (!r.fields) { const k = await _cbCall('/look', { id: cbId }); if (k && k.fields) return pageText(k); }
-    return pageText(r);
+    if (!r.fields) { const k = await cbCall('/look', { id: cbId }); if (k && k.fields) return pageText(k); }
+    let v = r;
+    for (let k = 0; k < 2 && !(v.fields || []).length && String(v.text || '').length < 80; k++) { await nap(2500); const n = await cbCall('/look', { id: cbId }); if (n && n.fields) v = n; }
+    return pageText(v);
 }
 function decodeBody(p) {
     if (!p) return '';
@@ -399,7 +421,7 @@ const TOOLS = {
         const at = Number(a.in_minutes) > 0 ? Date.now() + Number(a.in_minutes) * 60000 : parseWhen(a.when); if (!at || at < Date.now() - 60000) return { text: 'ERROR: "when" must be a future local time YYYY-MM-DDTHH:MM' };
         const r = { id: 'op' + uid(), text: String(a.text || '').slice(0, 300), at, done: false }; S.rems.push(r); save(); armRem(r);
         if (srv && token() && !nativeRem()) { try { const x = await api('opes-job', { token: token(), job: { id: r.id, kind: 'note', title: r.text, sched: { type: 'once', at }, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }); if (x.ok) { srv.jobs = x.jobs; r.push = 1; subscribe(true).catch(() => {}); } } catch (e) {} }
-        return { text: 'REMINDER SET for ' + new Date(at).toLocaleString() + ': ' + r.text + (nativeRem() || (r.push && Notification.permission === 'granted') ? '' : ' (it will pop up while BIRGSOL is open on a device)') };
+        return { text: 'REMINDER SET for ' + new Date(at).toLocaleString() + ': ' + r.text + (nativeRem() || (r.push && root.Notification && Notification.permission === 'granted') ? '' : ' (it will pop up while BIRGSOL is open on a device)') };
     },
     async schedule(a) {
         if (!token() || !srv) return { text: 'ERROR: background work is not on yet. Tell the user to open the options button (three dots) in this screen and turn on sync there; after that you can schedule.' };
@@ -431,11 +453,12 @@ root.addEventListener('pointerdown', e => {
 }, true);
 /* כמה לשוניות פתוחות → רק אחת מנגנת */
 function chimeOnce(id) { try { const k = 'opes_rang', v = localStorage.getItem(k); if (v === id) return; localStorage.setItem(k, id); } catch (e) {} chime(); }
+const nat = () => { const n = root.BIRGSOL_NOTIFY; return n && n.opesStart ? n : null; };
 const nativeRem = () => !!(root.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule);
 function armRem(r) { try { _goAskNotifyPerm(); if (nativeRem()) BIRGSOL_NOTIFY.schedule('⏰ ' + r.text, nameOf(), String(r.at), r.id); } catch (e) {} }
 function tickRems() {
     if (!allowed() || owner !== currentUser) return; let ch = false;
-    for (const r of S.rems) if (!r.done && r.at <= Date.now()) { r.done = ch = true; if (Date.now() - r.at < 600000) chimeOnce(r.id); if (!nativeRem() && !(r.push && Notification.permission === 'granted')) _goNotify('⏰ ' + nameOf(), r.text); post('a', '⏰ ' + r.text); }
+    for (const r of S.rems) if (!r.done && r.at <= Date.now()) { r.done = ch = true; if (Date.now() - r.at < 600000 && !nat()) chimeOnce(r.id); if (!nativeRem() && !(r.push && Notification.permission === 'granted')) _goNotify('⏰ ' + nameOf(), r.text); post('a', '⏰ ' + r.text); }
     if (ch) save();
 }
 
@@ -451,7 +474,7 @@ async function run(event) {
     if (busy) return; busy = true; abort = new AbortController(); const sig = abort.signal, me = owner;
     const lastU = [...S.msgs].reverse().find(m => m.r === 'u' && !m.act), query = event || (lastU ? lastU.t : '');
     const ctx = history(); if (event) ctx.push({ role: 'user', text: event });
-    let card = null, retried = false, steps = 0, nudges = 0; const okTools = new Set(), before = new Set(S.msgs.slice(-40).filter(m => m.act).map(m => m.tool)), clicked = new Set(); const t0 = Date.now(); inject = [];
+    let card = null, retried = false, steps = 0, nudges = 0; let triedWeb = false; const okTools = new Set(), before = new Set(S.msgs.slice(-40).filter(m => m.act).map(m => m.tool)), clicked = new Set(); const t0 = Date.now(); inject = [];
     composer(); typing(true);
     try {
         for (;;) {
@@ -472,12 +495,15 @@ async function run(event) {
             if (!tool && steps < 24 && nudges < 2 && !okTools.size && !event && emptyPromise(d.say)) {
                 nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message: you said you are doing something but called no tool, so nothing is happening. Call the right tool now. If a detail is really missing, ask for it. If nothing needs doing, just answer.' }); continue;
             }
+            if (!tool && steps < 24 && nudges < 2 && !triedWeb && !event && saysCouldNotOpen(d.say)) {
+                nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. You say a site could not be opened, but you never tried to open one in this turn. Try it now with web_open, or remove that sentence.' }); continue;
+            }
             const fake = !tool && steps < 24 && nudges < 2 && falseClaim(String(d.say || ''), new Set([...okTools, ...before]));
             if (fake) { nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. It says an action was done, but no tool ran successfully for it in this turn. Only if the user asked for it in their LAST message, call the tool now (' + fake.join(' or ') + '). Otherwise do not run anything: rewrite "say" so it is accurate.' }); continue; }
             if (!tool || steps >= 25) {
                 if (!S.onboarded && !event) S.onboarded = true;
                 if (card) card.finish();
-                typing(false); if (d.say) post('a', String(d.say));
+                typing(false); if (d.say) { post('a', String(d.say)); if (document.hidden) tell(d.say); }
                 if (inject.length && steps < 24) { inject.splice(0).forEach(t => ctx.push({ role: 'user', text: t })); typing(true); continue; }
                 break;
             }
@@ -488,8 +514,9 @@ async function run(event) {
             let res;
             if (!TOOLS[tool]) res = { text: 'ERROR: unknown tool ' + tool };
             else {
+                if (tool === 'web_open' || tool === 'read_page') triedWeb = true;
                 const label = stepText(tool, a, d);
-                if (!QUIET.has(tool)) { if (!card) card = taskCard(); card.step(label); work(label); }
+                if (!QUIET.has(tool)) { if (!card) card = taskCard(); card.step(label); work(label); if (/^web_/.test(tool)) webStart(label); }
                 const g = gate(tool, a, page, d.sensitive === true); let ok = true;
                 const fld = page && (page.fields || []).find(x => String(x.ref) === String(a.ref)), sig2 = g.level === 'always' ? hostOf(page && page.url) + '|' + ((fld && fld.label) || a.label || a.key || '') : '';
                 g.again = !!sig2 && clicked.has(sig2);
@@ -523,14 +550,17 @@ async function run(event) {
     } finally {
         if (card) card.finish(true);
         busy = false; typing(false); work(''); composer(); if (owner === me) { save(); compact(); }
+        if (webCard) webEnd();
         if (cbId) { const c = cbId; cbId = null; page = null; _cbCall('/close', { id: c }); }
     }
 }
 const lastUserNow = () => [...S.msgs].reverse().find(m => m.r === 'u' && !m.act);
+/* המשתמש יצא למסך אחר בזמן שהוא עובד → התוצאה מגיעה כהתראה */
+function tell(t) { t = String(t).replace(/[*_#`]/g, ''); try { if (nat()) { nat().opesShow(nameOf(), t); return; } } catch (e) {} _goNotify(nameOf(), t.slice(0, 200)); }
 function stop() { if (abort) abort.abort(); if (pending) pending(false); }
 /* שיחות ישנות → תקציר מתגלגל (המקור נשאר וניתן לחיפוש ב-recall) */
-async function compact() {
-    const old = S.msgs.filter(m => m.ts > S.sumTs && !m.act), cut = old.slice(0, -20); if (cut.length < 24) return; const me = owner;
+async function compact(all) {
+    const old = S.msgs.filter(m => m.ts > S.sumTs && !m.act), cut = all ? old : old.slice(0, -20); if (cut.length < (all ? 4 : 24)) return; const me = owner;
     try {
         const out = await think('Update a running memory summary about a user and their conversations with their assistant. Keep people, plans, decisions, preferences and open tasks. Max 250 words, in the language of the conversation. Reply with the summary text only.', [{ role: 'user', text: 'CURRENT SUMMARY:\n' + (S.summary || '-') + '\n\nNEW MESSAGES:\n' + clip(cut.map(m => (m.r === 'u' ? 'User: ' : 'Assistant: ') + m.t).join('\n'), 14000) }], new AbortController().signal, true);
         if (owner === me && typeof out === 'string') { S.summary = out.trim().slice(0, 3000); S.sumTs = cut[cut.length - 1].ts; save(); }
@@ -577,6 +607,13 @@ const CSS = `
 .op-s{display:flex;gap:9px;align-items:center;padding:3px 0;color:var(--mut)}.op-s svg{flex:none;color:#9aa6b1}.op-s.now{color:inherit;font-weight:600}.op-s.now svg{animation:opspin 1s linear infinite}
 @keyframes opspin{to{transform:rotate(360deg)}}
 .op-r{display:flex;gap:8px;flex-wrap:wrap}.op-r button{min-height:40px;padding:0 17px;border-radius:12px;font-weight:600;font-size:14px;border:1px solid var(--line)}#opes .y{background:linear-gradient(135deg,#38bdf8,#4285F4);color:#fff;border:none}
+.op-w{padding:9px 9px 0}.op-wt{display:flex;gap:12px;align-items:center;background:rgba(66,133,244,.09);border-radius:12px;padding:11px}.op-wt i{width:48px;height:48px;border-radius:11px;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}.op-wt b,.op-wt span{display:block}.op-wt span{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+.op-w>button{width:100%;min-height:46px;color:#1a6fd6!important;font-weight:600;font-size:15px}[data-theme="dark"] .op-w>button{color:#8AB4F8!important}
+.op-br{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;background:var(--top)}.op-br.on{display:flex}
+.op-bh{display:flex;gap:10px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 8px}.op-bh button{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%}.op-bu{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:9px 16px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-bs{text-align:center;font-size:13.5px;color:var(--mut);padding:2px 14px 10px;min-height:30px}.op-br.busy .op-bs{font-weight:600;color:inherit}
+.op-bv{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:0 12px 14px}.op-bv img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}.op-bv img.big{max-width:none;max-height:none;width:auto;cursor:zoom-out;margin:auto}
+.op-bw{align-self:center}.op-bw i{display:block;width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:#4285F4;animation:opspin 1s linear infinite}
 .op-t{display:flex;gap:5px;padding:14px 16px!important}.op-t i{width:7px;height:7px;border-radius:50%;background:#9aa6b1;animation:opdot 1.2s infinite}.op-t i:nth-child(2){animation-delay:.15s}.op-t i:nth-child(3){animation-delay:.3s}
 @keyframes opdot{0%,60%,100%{opacity:.35}30%{opacity:1}}
 .op-f{padding:6px 12px calc(12px + env(safe-area-inset-bottom))}
@@ -606,7 +643,7 @@ function build() {
         + '<div class="op-hd"><div class="op-av">' + vid('idle') + vid('work', true) + '</div><div class="op-nm"><b></b><span aria-live="polite"></span></div></div>'
         + '<div class="op-ch"><div class="op-in"></div></div>'
         + '<div class="op-f"><div class="op-at"><div><img alt=""><button>' + SVG(I.x, 14) + '</button></div></div><div class="op-p"><button class="op-ad">' + SVG(I.plus) + '</button><textarea rows="1" dir="auto"></textarea><button class="op-mc">' + SVG(I.mic) + '</button><button class="op-go">↑</button></div><input type="file" accept="image/*" hidden></div>'
-        + '<div class="op-pn"><div></div></div>';
+        + '<div class="op-br"><div class="op-bh"><button></button><div dir="ltr" class="op-bu"></div></div><div class="op-bs" aria-live="polite"></div><div class="op-bv"><img alt=""><div class="op-bw"><i></i></div></div></div><div class="op-pn"><div></div></div>';
     document.body.appendChild(el);
     $('.op-x').innerHTML = SVG(I.x); $('.op-x').onclick = () => history_back(); $('.op-m').onclick = menu;
     const ta = $('textarea'), fi = $('input[type=file]');
@@ -616,15 +653,15 @@ function build() {
     $('.op-go').onclick = () => (busy && !ta.value.trim() && !attach) ? stop() : submit();
     $('.op-ad').onclick = () => fi.click(); fi.onchange = () => { if (fi.files[0]) setAttach(fi.files[0]); fi.value = ''; };
     $('.op-at button').onclick = () => { attach = null; showAttach(); };
-    $('.op-mc').onclick = mic;
+    $('.op-mc').onclick = mic; $('.op-bh button').innerHTML = SVG(I.x); $('.op-bh button').onclick = () => $('.op-br').classList.remove('on'); $('.op-bv img').onclick = e => e.target.classList.toggle('big');
     $('.op-pn').onclick = e => { if (e.target === $('.op-pn')) $('.op-pn').classList.remove('on'); };
-    el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { if ($('.op-pn').classList.contains('on')) $('.op-pn').classList.remove('on'); else history_back(); } });
+    el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { if ($('.op-pn').classList.contains('on')) $('.op-pn').classList.remove('on'); else if ($('.op-br').classList.contains('on')) $('.op-br').classList.remove('on'); else history_back(); } });
     // הפרצוף זז פעם בדקה כשהוא לא עובד
     $('video.idle').onended = () => { $('video.idle').currentTime = 0; };
 }
 function labels() {
     el.dir = L('ltr', 'rtl'); $('textarea').placeholder = L('Type a message', 'הקלדת הודעה');
-    [['.op-x', L('Close', 'סגור')], ['.op-m', L('Options', 'אפשרויות')], ['.op-ad', L('Add an image', 'הוסף תמונה')], ['.op-mc', L('Dictate', 'הקלדה קולית')], ['.op-at button', L('Remove image', 'הסר תמונה')]].forEach(([s, t]) => { $(s).title = t; $(s).setAttribute('aria-label', t); });
+    [['.op-x', L('Close', 'סגור')], ['.op-m', L('Options', 'אפשרויות')], ['.op-ad', L('Add an image', 'הוסף תמונה')], ['.op-mc', L('Dictate', 'הקלדה קולית')], ['.op-at button', L('Remove image', 'הסר תמונה')], ['.op-bh button', L('Back to chat', 'חזרה לצ\'אט')]].forEach(([s, t]) => { $(s).title = t; $(s).setAttribute('aria-label', t); });
 }
 function header() { if (el) { $('.op-nm b').textContent = nameOf(); el.setAttribute('aria-label', nameOf()); } }
 function blink() { const v = $('video.idle'); if (isOpen && !document.hidden && !calm() && v.classList.contains('on')) v.play().catch(() => {}); }
@@ -654,7 +691,25 @@ function taskCard() {
     const done = bad => { if (cur) { cur.className = 'op-s'; cur.firstChild.outerHTML = SVG(bad ? I.x : I.chk, 16); cur = null; } };
     return { step(t) { done(); const l = c.lastChild.lastChild; if (l && l.dataset.t === t) { cur = l; cur.className = 'op-s now'; cur.firstChild.outerHTML = SVG(I.spin, 16); return; } cur = mk('op-s now', SVG(I.spin, 16) + '<span></span>'); cur.dataset.t = t; cur.lastChild.textContent = t; c.lastChild.appendChild(cur); down(); }, done, finish(bad) { if (over) return; over = true; done(bad); c.firstChild.textContent = bad ? L('Stopped', 'נעצר') : L('Finished', 'סיימתי'); } };
 }
+/* 🌐 כרטיס דפדפן בצ'אט + תצוגה של מה שהוא רואה, מתעדכנת בכל צעד */
+const GLOBE = '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>';
+function webStart(step) {
+    webStep = step; webState = 'on';
+    if (!webCard) { webCard = put(mk('op-c op-w', '<div class="op-wt"><i>' + SVG(GLOBE, 24) + '</i><div><b></b><span></span></div></div><button></button>')); webCard.querySelector('b').textContent = L('Browser', 'דפדפן'); webCard.lastChild.textContent = L('Open the browser', 'פתיחת הדפדפן'); webCard.lastChild.onclick = () => { $('.op-br').classList.add('on'); webUI(); }; webShot = ''; }
+    webUI();
+}
+function webEnd() { webState = 'done'; webUI(); webCard = null; }
+function webUI() {
+    if (!el) return; const h = hostOf(page && page.url), on = webState === 'on', st = on ? L('Working', 'עובד') : L('Finished', 'סיים');
+    if (webCard) webCard.querySelector('span').textContent = st + (h ? ' · ' + h : '');
+    const b = $('.op-br'); if (!b.classList.contains('on')) return;
+    b.querySelector('.op-bu').textContent = (page && page.url) || webLast || L('Opening…', 'נפתח…'); if (page && page.url) webLast = page.url;
+    b.querySelector('.op-bs').textContent = on ? webStep : st; b.classList.toggle('busy', on);
+    const im = b.querySelector('img'); if (webShot) im.src = webShot; im.style.display = webShot ? '' : 'none'; im.alt = L('What the browser shows now', 'מה שהדפדפן מציג עכשיו'); b.querySelector('.op-bw').style.display = webShot ? 'none' : '';
+}
+let webLast = '';
 function askApproval(tool, a, g, label) {
+    if (el) $('.op-br').classList.remove('on');
     return new Promise(res => {
         const always = g.level === 'always', c = mk('op-c', '<b></b><pre dir="auto"></pre><div class="op-r"><button class="y"></button><button class="n"></button></div>');
         const f = page && (page.fields || []).find(x => String(x.ref) === String(a.ref));
@@ -668,7 +723,7 @@ function askApproval(tool, a, g, label) {
         pending = v => { pending = null; c.querySelector('.op-r').textContent = v === true ? L('Approved', 'אושר') : L('Not approved', 'לא אושר'); composer(); res(v); };
         y.onclick = () => pending && pending(true); n.onclick = () => pending && pending(false);
         put(c); work(L('waiting for your OK', 'מחכה לאישור שלך'));
-        if (!isOpen || document.hidden) _goNotify(nameOf(), L('I need your OK to continue', 'צריך את האישור שלך כדי להמשיך'));
+        if (!isOpen || document.hidden) tell(L('I need your OK to continue', 'צריך את האישור שלך כדי להמשיך'));
     });
 }
 function googleCard(kind) {
@@ -718,7 +773,7 @@ function menu() {
     if (token() && srv) {
         const q = sec(srv.google ? L('Google is connected for background work ✓', 'Google מחובר גם לעבודה ברקע ✓') : srv.secret ? L('Let me check email and calendar while the app is closed.', 'תן לי לבדוק מייל ויומן גם כשהאפליקציה סגורה.') : L('Background email and calendar need GOOGLE_CLIENT_SECRET in the Worker.', 'כדי לבדוק מייל ויומן ברקע צריך להוסיף GOOGLE_CLIENT_SECRET ב-Worker.'));
         if (srv.google) btn(q, L('Disconnect', 'נתק'), async () => { await api('opes-goff', { token: token() }); await status(); menu(); }); else if (srv.secret) btn(q, L('Connect Google', 'חבר Google'), async x => { try { await connectBg(); menu(); } catch (e) { x.textContent = L('Did not connect, try again', 'לא התחבר, נסה שוב'); } }, true);
-        if ('Notification' in root && Notification.permission !== 'granted') { const n = sec(Notification.permission === 'denied' ? L('Notifications are blocked in this browser. Allow them from the icon next to the address bar, then refresh.', 'ההתראות חסומות בדפדפן הזה. אפשר אותן מהסמל שליד שורת הכתובת ורענן.') : L('Turn on notifications so I can reach you when the app is closed.', 'הפעל התראות כדי שאוכל להגיע אליך כשהאפליקציה סגורה.')); if (Notification.permission === 'default') btn(n, L('Turn on notifications', 'הפעל התראות'), async () => { await subscribe(true); menu(); }, true); }
+        if (!nat() && 'Notification' in root && Notification.permission !== 'granted') { const n = sec(Notification.permission === 'denied' ? L('Notifications are blocked in this browser. Allow them from the icon next to the address bar, then refresh.', 'ההתראות חסומות בדפדפן הזה. אפשר אותן מהסמל שליד שורת הכתובת ורענן.') : L('Turn on notifications so I can reach you when the app is closed.', 'הפעל התראות כדי שאוכל להגיע אליך כשהאפליקציה סגורה.')); if (Notification.permission === 'default') btn(n, L('Turn on notifications', 'הפעל התראות'), async () => { await subscribe(true); menu(); }, true); }
         const tj = srv.jobs.filter(j => j.kind === 'task'); if (tj.length) { const t = sec(L('Scheduled tasks', 'משימות מתוזמנות')); tj.forEach(j => { const w = mk('op-fc', '<span dir="auto"></span>'); w.firstChild.textContent = j.title + ' · ' + schedText(j); btn(w, L('Cancel', 'בטל'), async () => { const x = await api('opes-jobdel', { token: token(), id: j.id }); if (x.ok) { srv.jobs = x.jobs; w.remove(); } }); t.appendChild(w); }); }
     }
     const cs = sec(L('Reminder sound: the BIRGSOL launch music', 'צליל לתזכורות: מוזיקת ההשקה של BIRGSOL')), cr = mk('op-r'); cs.appendChild(cr);
@@ -728,6 +783,13 @@ function menu() {
     live.slice(-60).reverse().forEach(f => { const r = mk('op-fc', '<span dir="auto"></span>'); r.firstChild.textContent = f.t; btn(r, L('Delete', 'מחק'), () => { f.del = 1; f.t = ''; save(); r.remove(); }); m.appendChild(r); });
     const ap = Object.keys(S.appr); if (ap.length) { const s = sec(L('One-time approvals you gave: ', 'אישורים חד-פעמיים שנתת: ') + ap.length); btn(s, L('Reset approvals', 'אפס אישורים'), () => { S.appr = {}; S.apprClearedAt = Date.now(); save(); menu(); }); }
     const bs = sec(L('Test a brain (admins only)', 'בחינת מוח (מנהלים בלבד)')), sl = document.createElement('select'); [['', L('Automatic, by plan', 'אוטומטי, לפי תוכנית')], ['free', 'FREE'], ['pro', 'PRO'], ['max', 'MAX / TEAM']].forEach(([v, t]) => { const o = new Option(t, v); sl.add(o); }); sl.value = localStorage.getItem('opes_brain') || ''; sl.onchange = () => localStorage.setItem('opes_brain', sl.value); sl.setAttribute('aria-label', bs.textContent); bs.appendChild(sl);
+    const cc = sec(L('Clear the chat. I will still remember you.', 'ניקוי הצ\'אט. אני עדיין אזכור אותך.'));
+    btn(cc, L('Clear chat', 'נקה צ\'אט'), async x => {
+        if (busy) { x.textContent = L('Wait until I finish', 'חכה שאסיים'); return; }
+        if (!x.dataset.s) { x.dataset.s = 1; x.textContent = L('Tap again to clear', 'לחץ שוב כדי לנקות'); return; }
+        x.disabled = true; x.textContent = L('Saving what matters…', 'שומר את מה שחשוב…'); await compact(true);
+        S.chatClearedAt = Date.now(); S.msgs = []; save(); render(); p.classList.remove('on'); post('a', L('Fresh start ✨ What shall we do?', 'התחלנו דף חדש ✨ מה עושים?'));
+    });
     const cl = sec(); btn(cl, L('Erase all chat and memory', 'מחק את כל השיחה והזיכרון'), x => { if (!x.dataset.s) { x.dataset.s = 1; x.textContent = L('Sure? This cannot be undone', 'בטוח? אי אפשר לשחזר'); return; } stop(); const n = Date.now(), rems = S.rems, ac = S.apprClearedAt; S = blank(); S.clearedAt = n; S.nameTs = n; S.rems = rems; S.apprClearedAt = Math.max(ac, n); save(); render(); p.classList.remove('on'); hello(); });
     const c = sec(); btn(c, L('Close', 'סגור'), () => p.classList.remove('on')).focus({ preventScroll: true }); b.scrollTop = 0;
 }
@@ -755,7 +817,7 @@ function gateUI() {
     if (ok && !b) { const lib = document.querySelector('#sidebar button[onclick="openLibrary()"]'); if (!lib) return; b = document.createElement('button'); b.id = 'opes-entry'; b.className = 'new-btn'; b.style.marginTop = '6px'; b.innerHTML = '<img src="opes-idle.jpg?v=' + VER + '" alt="" style="width:22px;height:22px;border-radius:50%"> <span></span>'; b.onclick = open; lib.after(b); }
     if (b) { b.style.display = ok ? '' : 'none'; if (ok) b.lastElementChild.textContent = owner === currentUser ? nameOf() : 'Opes'; }
     if (ok && owner !== currentUser) { stop(); close(); loadUser(currentUser); }
-    if (!ok && owner) { stop(); close(); try { const t = token(); localStorage.removeItem(tokKey()); if (t && !currentUser) api('opes-logout', { token: t }).catch(() => {}); } catch (e) {} clearInterval(remT); clearTimeout(saveT); owner = null; S = blank(); }
+    if (!ok && owner) { stop(); close(); try { const t = token(); localStorage.removeItem(tokKey()); if (t && !currentUser) api('opes-logout', { token: t }).catch(() => {}); } catch (e) {} try { if (nat()) nat().opesStop(); } catch (e) {} clearInterval(remT); clearTimeout(saveT); owner = null; S = blank(); }
 }
 /* התחברות רגילה עם סיסמה → הסנכרון נדלק לבד */
 if (typeof _authWorker === 'function') { const orig = _authWorker; root._authWorker = async function (op, d) { const r = await orig(op, d); if (op === 'auth-login' && r && r.ok && ADMIN_USERS.includes(d.user)) api('opes-login', { user: d.user, pass: d.pass }).then(x => { if (x.ok) { localStorage.setItem('opes_tok_' + d.user, x.token); if (owner === d.user) sync(); } }).catch(() => {}); return r; }; }
