@@ -18,6 +18,7 @@ Endpoints (all JSON):
 look() = {ok, fields:[{ref,kind,label,value?,checked?}], screenshot, url, title, text}
 `screenshot` is a JPEG data-URL of the current 1280x800 viewport.
 """
+import re
 import base64
 import time
 import uuid
@@ -253,7 +254,7 @@ class IdReq(BaseModel):
 
 @app.get("/")
 async def health():
-    return {"ok": True, "service": "birgsol-cloud-browser", "v": 6, "sessions": len(SESSIONS)}
+    return {"ok": True, "service": "birgsol-cloud-browser", "v": 7, "sessions": len(SESSIONS)}
 
 
 @app.post("/session")
@@ -396,6 +397,65 @@ async def read(r: IdReq):
     except Exception:
         pass
     return {"text": txt, "url": page.url, "title": title}
+
+
+class StaysReq(BaseModel):
+    q: str
+    checkin: str
+    checkout: str
+
+
+@app.post("/stays")
+async def stays(r: StaysReq):
+    """Places to stay with real prices for exact dates, from Google's public travel search."""
+    from datetime import date
+    from urllib.parse import quote
+    a, b = date.fromisoformat(r.checkin), date.fromisoformat(r.checkout)
+    sid = (await session())["id"]
+    page = SESSIONS[sid]["page"]
+    try:
+        await page.route("**/*", lambda x: x.abort() if x.request.resource_type in ("image", "media", "font") else x.continue_())
+        await page.goto("https://www.google.com/travel/search?hl=en&gl=IL&curr=ILS&q=" + quote(r.q[:120]), wait_until="domcontentloaded", timeout=40000)
+        sel = 'input[placeholder="%s"]:visible'
+        await page.locator(sel % "Check-in").first.wait_for(state="visible", timeout=30000)
+        await _settle(page, 8)
+        before = await page.evaluate("() => document.body.innerText")
+        await page.locator(sel % "Check-in").first.click(timeout=15000)
+        await page.wait_for_timeout(1000)
+        for name, d in (("Check-in", a), ("Check-out", b)):          # the open calendar has its own pair of inputs, the last ones on the page
+            await page.locator(sel % name).last.click(timeout=15000)
+            await page.keyboard.press("Control+A")
+            await page.keyboard.type("%s %d, %d" % (d.strftime("%b"), d.day, d.year), delay=20)
+            await page.keyboard.press("Tab")
+            await page.wait_for_timeout(700)
+        done = page.locator('[role="dialog"] button:visible, button:visible').filter(has_text="Done")
+        if await done.count():
+            await done.last.click(timeout=8000)
+        else:
+            await page.locator(sel % "Check-out").last.press("Enter")
+        want = ["%s %d" % (d.strftime("%a, %b"), d.day) for d in (a, b)]
+        shown, text, last = [], "", None
+        for _ in range(16):
+            await page.wait_for_timeout(900)
+            await _settle(page, 4)
+            shown = [await page.locator(sel % n).first.input_value() for n in ("Check-in", "Check-out")]
+            text = await page.evaluate("() => document.body.innerText")
+            fresh = shown == want and "Loading results" not in text and "View prices" in text and text != before
+            if fresh and text == last:                               # finished loading for the new dates, and stable
+                break
+            last = text if fresh else None
+        if shown != want:                                            # a price for other dates is worse than no price
+            return {"ok": False, "error": "the site kept other dates: %s instead of %s" % (shown, want)}
+        if last is None:
+            return {"ok": False, "error": "the prices for these dates did not finish loading"}
+        k = max(text.find("Sort by"), 0)
+        end = text.find("Update list when map moves", k)             # after this come only the price bubbles of the map
+        text = "\n".join(l for l in text[k:end if end > 0 else None].split("\n") if l.strip() and not l.startswith("Amenities for"))
+        return {"ok": True, "dates": shown, "nights": (b - a).days, "url": page.url, "text": text[:7000]}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
+    finally:
+        await close(IdReq(id=sid))
 
 
 class PricesReq(BaseModel):
