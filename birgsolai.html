@@ -614,6 +614,9 @@
 
         /* action buttons (Gemini style — appear on hover) */
         .ai-acts { display: flex; gap: 4px; margin-top: 10px; opacity: .7; transition: opacity .2s; }
+        .msg-time { font-size: 10.5px; color: var(--muted); opacity: .55; margin-top: 5px; font-weight: 500; letter-spacing: .02em; }
+        .msg-row.user .msg-time { text-align: left; padding: 0 4px; }
+        .msg-row.ai .msg-time { padding-right: 2px; }
         .msg-row:hover .ai-acts { opacity: 1; }
         .ai-act {
             background: none; border: none; cursor: pointer;
@@ -2269,7 +2272,7 @@ function openConversation(convId) {
     const cw = document.getElementById('chat-window');
     cw.innerHTML = '';
     showChat();
-    hist.forEach((m, i) => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content, i));
+    hist.forEach((m, i) => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content, i, m.ts));
     cw.scrollTo({ top: cw.scrollHeight });
     renderConvList(); // סמן פעיל
     _updateCtxBar();
@@ -2277,7 +2280,22 @@ function openConversation(convId) {
 }
 
 /* רנדר הודעה בלי להוסיף להיסטוריה (ה-hist כבר מוגדר מראש) */
-function renderMsgOnly(role, text, histIdx) {
+function renderMsgOnly(role, text, histIdx, ts) {
+    const _cw = document.getElementById('chat-window');
+    const _before = _cw ? _cw.childElementCount : 0;
+    _renderMsgOnlyCore(role, text, histIdx);
+    try {
+        if (_cw && _cw.childElementCount > _before && typeof ts === 'number' && ts > 0) {
+            const _row = _cw.lastElementChild;
+            if (_row && !_row.querySelector('.msg-time')) {
+                const _t = document.createElement('div'); _t.className = 'msg-time'; _t.textContent = _fmtTime(ts);
+                const _h = _row.querySelector('.ai-body') || _row.querySelector('.user-bub-wrap') || _row;
+                _h.appendChild(_t);
+            }
+        }
+    } catch (e) {}
+}
+function _renderMsgOnlyCore(role, text, histIdx) {
     const cw  = document.getElementById('chat-window');
     // 🛡️ תוכן לא-טקסטואלי (מערך מולטימודלי/אובייקט) עלול להגיע משיחה שמורה — נחלץ טקסט כדי ש-text.match לא יקרוס ותירנדר את השיחה חלקית
     if (typeof text !== 'string') {
@@ -5659,7 +5677,7 @@ async function loadSharedView(id) {
     showChat();
     const cw = document.getElementById('chat-window');
     cw.innerHTML = '';
-    data.msgs.forEach(m => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content));
+    data.msgs.forEach(m => renderMsgOnly(m.role === 'user' ? 'user' : 'ai', m.content, undefined, m.ts));
     cw.scrollTo({ top: 0 });
     const _lblView = _tLang('Shared project — view only', 'פרויקט משותף — צפייה בלבד');
     const _lblLearn = _tLang('✨ How was it built? Build similar', '✨ איך זה נבנה? בנה דומה');
@@ -6469,8 +6487,10 @@ function showChat() {
 }
 
 /* ── add message ── */
+function _fmtTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
 function addMsg(role, text, img = null, md = false, fileLabel = '') {
     showChat();
+    const _ts = Date.now();
     const cw = document.getElementById('chat-window');
     const row = document.createElement('div');
 
@@ -6497,8 +6517,9 @@ function addMsg(role, text, img = null, md = false, fileLabel = '') {
     }
 
     cw.appendChild(row);
+    try { const _t = document.createElement('div'); _t.className = 'msg-time'; _t.textContent = _fmtTime(_ts); const _h = row.querySelector('.ai-body') || row.querySelector('.user-bub-wrap') || row; _h.appendChild(_t); } catch (e) {}
     cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
-    hist.push({ role: role === 'ai' ? 'assistant' : 'user', content: text });
+    hist.push({ role: role === 'ai' ? 'assistant' : 'user', content: text, ts: _ts });
     return row;
 }
 
@@ -14742,5 +14763,6 @@ async function _speakWithBrowserTTS(text) {
 
 </script>
 
+<script defer src="birgsol-opes.js?v=1"></script>
 </body>
 </html>

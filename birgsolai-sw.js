@@ -1,6 +1,6 @@
 /* BIRGSOL AI service worker — network-first, cache fallback (עובד גם בלי אינטרנט) */
 
-const CACHE = 'birgsol-ai-v282';
+const CACHE = 'birgsol-ai-v283';
 
 const ASSETS = ['./birgsolai.html', './birgsol-icon-192.png', './birgsol-icon-512.png'];
 
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
     const _isDoc = e.request.mode === 'navigate' || /birgsolai\.html$|\/$/.test(url.pathname);
     e.respondWith(
         fetch(e.request, _isDoc ? { cache: 'no-store' } : {}).then(res => {
-            if (res.ok) {
+            if (res.status === 200) {
                 const copy = res.clone();
                 caches.open(CACHE).then(c => c.put(e.request, copy));
             }

@@ -371,6 +371,48 @@ export default {
         }
       }
 
+      // ── 🐶 OPES — זיכרון פרטי לכל משתמש ב-KV (לא ב-db הציבורי!). נפתח רק עם אסימון שניתן אחרי סיסמה נכונה. מנהלים בלבד (AUTH_ADMINS) עד ההשקה. ──
+      if (op === 'opes-login' || op === 'opes-load' || op === 'opes-save' || op === 'opes-logout') {
+        const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: jsonHead });
+        if (!env.OTP_KV) return J({ ok: false, error: 'no OTP_KV' }, 500);
+        const isAdm = (u) => String(env.AUTH_ADMINS || '').split(',').map(s => s.trim()).filter(Boolean).includes(u);
+        const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (op === 'opes-login') {
+          const U = String(body.user || '').trim(), pass = String(body.pass || '');
+          if (!U || !pass) return J({ ok: false, error: 'missing' });
+          const rl = 'pwrl:' + U, cnt = parseInt((await env.OTP_KV.get(rl)) || '0', 10);
+          if (cnt >= 10) return J({ ok: false, error: 'locked' });
+          const stored = await env.OTP_KV.get('pw:' + U);
+          const rec = stored ? JSON.parse(stored) : null;
+          if (!rec || !(await _pwVerify(pass, rec.salt, rec.hash))) {
+            await env.OTP_KV.put(rl, String(cnt + 1), { expirationTtl: 600 });
+            return J({ ok: false, error: rec ? 'bad' : 'no-password' });
+          }
+          await env.OTP_KV.delete(rl);
+          if (!isAdm(U)) return J({ ok: false, error: 'not-admin' });
+          const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+          // נשמר רק ה-hash של האסימון; salt קושר אותו לסיסמה הנוכחית, כך ששינוי סיסמה מנתק את כל המכשירים
+          await env.OTP_KV.put('opestok:' + (await sha(token)), JSON.stringify({ u: U, s: rec.salt }), { expirationTtl: 90 * 86400 });
+          return J({ ok: true, token });
+        }
+        const tok = String(body.token || '');
+        if (!/^[0-9a-f]{64}$/.test(tok)) return J({ ok: false, error: 'auth' }, 401);
+        const tk = 'opestok:' + (await sha(tok)), raw = await env.OTP_KV.get(tk);
+        const sess = raw ? JSON.parse(raw) : null;
+        const pw = sess ? await env.OTP_KV.get('pw:' + sess.u) : null;
+        if (!sess || !pw || JSON.stringify(JSON.parse(pw).salt) !== JSON.stringify(sess.s) || !isAdm(sess.u)) return J({ ok: false, error: 'auth' }, 401);
+        if (op === 'opes-logout') { await env.OTP_KV.delete(tk); return J({ ok: true }); }
+        const key = 'opes:' + sess.u, cur = await env.OTP_KV.get(key), curDoc = cur ? JSON.parse(cur) : { rev: 0, data: null };
+        if (op === 'opes-load') return J({ ok: true, rev: curDoc.rev, data: curDoc.data });
+        if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) return J({ ok: false, error: 'bad data' }, 400);
+        // מכשיר אחר שמר בינתיים → מחזירים את הגרסה שלו כדי שהאפליקציה תמזג, במקום לדרוס
+        if (Number(body.rev || 0) !== curDoc.rev) return J({ ok: false, error: 'conflict', rev: curDoc.rev, data: curDoc.data });
+        const out = JSON.stringify({ rev: curDoc.rev + 1, data: body.data });
+        if (out.length > 8000000) return J({ ok: false, error: 'too big' }, 413);
+        await env.OTP_KV.put(key, out);
+        return J({ ok: true, rev: curDoc.rev + 1 });
+      }
+
       if (op === 'qwen-image') {
         const pick = (csv) => { const a = String(csv || '').split(',').map(s => s.trim()).filter(Boolean); return a.length ? a[Math.floor(Math.random() * a.length)] : ''; };
         const key = pick(env.QWEN_KEYS);
