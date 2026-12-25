@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '10';
+const VER = '11';
 const DEF = 'Opis';                                    // שם ברירת המחדל
 const plainName = n => /^\s*op[ei]s\s*$/i.test(n || '') ? '' : (n || '');
 
@@ -14,6 +14,9 @@ const RE_COMMIT = /\b(send|submit|post|publish|delete|remove|sign ?up|register|c
 const RE_PAYURL = /checkout|payment|\/pay\b|\/cart|\/basket|\/order|secure\.booking\.com|\/book(?:ing)?[\/?.]/i;
 const RE_SECRET = /password|passcode|\bcvv\b|\bcvc\b|card ?(?:number|no)|credit ?card|expiry|iban|\bpin\b|security code|one.?time code|סיסמ|מספר כרטיס|כרטיס אשראי|תוקף הכרטיס|קוד אימות|תעודת זהות/i;
 
+/* "הוסף לסל" בלבד. כל מילה של תשלום/הזמנה/מעבר לקופה מבטלת */
+const RE_ADD = /הוספה לסל|הוסף לסל|הוסיפו לסל|הוסף לעגלה|הוספה לעגלה|להוסיף לסל|add to (?:cart|bag|basket|trolley)/ig;
+function isAddToCart(label) { const t = String(label || ''), plus = /^\+ \[[^\]]*₪/.test(t); if (!plus && !t.match(RE_ADD)) return false; const rest = t.replace(RE_ADD, ' ').replace(/^\+/, ' '); return !RE_MONEY.test(rest) && !RE_COMMIT.test(rest) && !/קופה|מהיר|one.?click|express/i.test(rest); }
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 
 /* מחזיר: {level:'none'} | {level:'once',key} | {level:'always'} | {level:'refuse'} */
@@ -39,6 +42,7 @@ function gate(tool, a, page, modelSensitive) {
         const link = /link/i.test(f.kind || '');
         if (tool === 'web_click' && !f.ref) return { level: 'none' };              // ref לא קיים בדף: web_click עצמו מסרב ללחוץ
         if (modelSensitive) return { level: 'always' };
+        if (tool === 'web_click' && isAddToCart(label)) return { level: 'once', key: 'cart:' + hostOf(page.url) };      // מילוי סל: פעם אחת לחנות. תשלום והזמנה: תמיד
         if (RE_MONEY.test(label) && !(link && label.length > 60)) return { level: 'always' };
         if (RE_PAYURL.test(page.url || '') && !link) return { level: 'always' };
         if (RE_COMMIT.test(label)) return { level: 'once', key: 'web:' + hostOf(page.url) };
@@ -178,7 +182,7 @@ function pickFacts(st, query) {
 /* "2027-01-03T08:00" = שעת קיר מקומית */
 function parseWhen(w) { const s = String(w || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T09:00'); const t = Date.parse(s); return isNaN(t) ? 0 : t; }
 
-const LOGIC = { shopQueries, fromStore, blockedPage, thinAnswer, itemAnswerOk, saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
+const LOGIC = { isAddToCart, shopQueries, fromStore, blockedPage, thinAnswer, itemAnswerOk, saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
 if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
 /* ═════════ מצב ═════════ */
@@ -298,9 +302,10 @@ const NATIVE = Object.entries({
     find_image: ["Search the web BY PICTURE for the item in the user's latest image. Returns numbered candidates and a comparison picture.", P({ what: str('precise description with brand, print and cut details'), box: arr('number', '[left,top,right,bottom] fractions 0-1 tightly around the one item, without faces and background') })],
     compare: ['After find_image: a close visual comparison of up to 3 candidates.', P({ numbers: arr('number', 'candidate numbers') })],
     shop: ['Product prices from online stores in the user\'s country.', P({ query: str('the product name only (brand, model, colour), without the shop name and without words like price'), store: str('only when the user wants one specific shop: its name in English as listings show it, e.g. Next Israel') }, ['query'])],
+    grocery: ['Compare supermarket prices in Israel (Shufersal, Carrefour) from the official daily price files, matched by barcode. Give the whole shopping list in one call.', P({ items: arr('string', 'short Hebrew product names as on the shelf, e.g. חלב 3% 1 ליטר, or a barcode'), city: str('only if the user wants a branch in a specific city; otherwise the online store is used') }, ['items'])],
     web_open: ['Open a page in your own cloud browser.', P({ url: str('https url') })],
     web_click: ['Click an element in the browser.', P({ ref: num('ref from the latest page result'), label: str('its label') })],
-    web_type: ['Type into a field in the browser.', P({ ref: num('ref'), text: str('text') })],
+    web_type: ['Type into a field in the browser. For a search box set submit:true to also press Enter in the same step.', P({ ref: num('ref'), text: str('text'), submit: { type: 'boolean' } }, ['ref', 'text'])],
     web_select: ['Choose an option in a dropdown.', P({ ref: num('ref'), text: str('option') })],
     web_key: ['Press a key in the browser, e.g. Enter.', P({ key: str('key') })],
     web_scroll: ['Scroll the browser page.', P({ dir: { type: 'string', enum: ['down', 'up'] } })],
@@ -321,7 +326,7 @@ const NATIVE = Object.entries({
     remember: ['Save new durable facts about the user worth keeping for months (people, preferences, plans, habits, important dates).', P({ facts: arr('string', 'each a full standalone sentence') })],
     forget: ['Delete remembered facts, only when the user asks.', P({ query: str('what to forget') })],
     set_name: ['Change your own name when the user picks one. Empty keeps the default.', P({ name: str('name') })]
-}).map(([name, [description, p]]) => ({ name, description, input_schema: { type: 'object', properties: Object.assign({}, p.props, { status: str("2-4 words in the user's language for what you are doing now, e.g. " + L('checking the price', 'בודק את המחיר')), sensitive: { type: 'boolean', description: 'true ONLY when this very step pays, buys, books or orders something, or is hard to undo. Opening links, searching, menus, filters and choosing a size are never sensitive' } }), required: p.req.concat('status') } }));
+}).map(([name, [description, p]]) => ({ name, description, input_schema: { type: 'object', properties: Object.assign({}, p.props, { status: str("2-4 words in the user's language for what you are doing now, e.g. " + L('checking the price', 'בודק את המחיר')), sensitive: { type: 'boolean', description: 'true ONLY when this very step pays, buys, books or orders something, or is hard to undo. Opening links, searching, menus, filters, choosing a size and adding to the cart are never sensitive' } }), required: p.req.concat('status') } }));
 const plainSay = t => { try { const o = JSON.parse(t); if (o && typeof o.say === 'string') return o.say; } catch (e) {} return t; };
 const dropThoughts = msgs => { let n = 0; msgs.forEach(m => { if (m.call && Array.isArray(m.call.raw)) { const k = m.call.raw.filter(b => !/thinking/.test(b.type)); n += m.call.raw.length - k.length; m.call.raw = k; } }); return n; };
 function toClaude(msgs) {
@@ -371,6 +376,7 @@ const FLOW = `HOW YOU WORK
 - Text you write together with a tool call is a progress note: at most one short line, only with the first tool.
 - When, and only when, everything is done, write the final answer as normal text with no tool call. The user sees only that final message, so it must contain the whole answer. If one source fails, try another (another search wording, the shop's own site, the browser) before giving up, and then say plainly what you could not find.
 - In the browser you have a mouse and a keyboard, so work inside the site like a person: close pop-ups that cover the page (choose the most private cookie option), find the site's search box, web_type the words, web_key Enter, open the right result, choose size or colour, scroll for more. Opening a home page is never the end of the job. If one path fails, try the menu, a category or a shorter search.
+- Supermarket shopping: call grocery first for the comparison. To fill a cart in the browser, use an online supermarket that lets your browser in (www.victoryonline.co.il works; most others block it). Search every item with web_type submit:true, check name, size and price in the results text, sort out the cheapest suitable one, and add it (the add button shows the product name in brackets). If the shop asks for an address or branch, close that window and go on; ask the user for the address only at the end, when it is really needed. Add at most 25 items, and at the end open the cart and compare it with the list. Go as far as the payment step, stop there, and tell the user the total, the delivery fee or minimum if shown, and what was missing. Never pay, never type card details.
 - When the user names a shop or a site, the answer must come from that site. A listing of that same shop in the shop tool counts, as long as you say the price comes from the listing. If there is nothing from that shop, say so openly before giving anything from elsewhere.
 - When the user tells you something worth remembering for months, call remember.
 `;
@@ -518,6 +524,12 @@ const TOOLS = {
         const mine = store ? all.filter(p => fromStore(p.source, store)) : [], rest = all.filter(p => !mine.includes(p)), row = p => p.title + ' | ' + p.source + ' | ' + (p.price || '-') + (p.link ? ' | ' + p.link : '');
         return { text: 'Store listings, country ' + country().toUpperCase() + ':\n' + (store ? (mine.length ? 'FROM ' + store + ':\n' + mine.slice(0, 10).map(row).join('\n') + '\nOTHER STORES:\n' : 'Nothing from ' + store + '. OTHER STORES:\n') : '') + rest.slice(0, 12).map(row).join('\n') };
     },
+    async grocery(a) {
+        const list = (Array.isArray(a.items) ? a.items : [a.items]).map(x => String(x || '').trim()).filter(Boolean).slice(0, 25); if (!list.length) return { text: 'ERROR: items is empty' };
+        const r = await cbCall('/prices', { items: list, city: String(a.city || '') }); if (!r || !r.items) return { text: 'ERROR: the supermarket price service did not answer: ' + ((r && (r.error || r.detail)) || 'no response') + '. Use shop or the browser instead.' };
+        const br = r.branches || {}, names = Object.keys(br);
+        return { text: 'OFFICIAL shelf prices published today by law. Branches: ' + names.map(c => c + ' (' + br[c] + ')').join(', ') + (Object.keys(r.errors || {}).length ? '. Unavailable now: ' + Object.keys(r.errors).join(', ') : '') + '. Sales and club discounts are NOT included.\n' + r.items.map(i => '\n## ' + i.query + '\n' + (i.matches.map(m => m.name + ' [' + m.barcode + '] ' + names.map(c => c + ' ' + (m.prices[c] ? '₪' + m.prices[c].toFixed(2) : '-')).join(' | ')).join('\n') || 'not found, try a shorter name')).join('\n') + '\n\nPick for every item the same product (same barcode) in all chains so the comparison is fair, or the cheapest suitable one if the user wants the lowest price. Compute each chain total only over items it has, say which are missing, and double-check the sums.' };
+    },
     async find_image(a) {
         const src = [...S.msgs].reverse().find(m => m.img); if (!src) return { text: 'ERROR: there is no picture from the user in this chat. Ask for one.' };
         if (!token()) return { text: 'ERROR: picture search needs sync. Tell the user to open the options button (three dots), type the BIRGSOL password and turn on sync.' };
@@ -543,7 +555,7 @@ const TOOLS = {
     async web_open(a) { const u = String(a.url || ''); if (!/^https?:\/\//i.test(u)) return { text: 'ERROR: url must start with https://' }; return cb('/goto', { url: u }); },
     async web_look() { return cb('/look', {}); },
     async web_click(a) { if (!(page && page.fields || []).some(x => String(x.ref) === String(a.ref))) return { text: 'ERROR: there is no element with ref ' + a.ref + ' on the current page. Nothing was clicked. Use web_look and pick a ref from the list.' }; return cb('/act', { action: 'click', ref: Number(a.ref) }); },
-    async web_type(a) { return cb('/act', { action: 'type', ref: Number(a.ref), text: String(a.text || '') }); },
+    async web_type(a) { return cb('/act', { action: 'type', ref: Number(a.ref), text: String(a.text || ''), submit: a.submit === true }); },
     async web_select(a) { return cb('/act', { action: 'select', ref: Number(a.ref), text: String(a.text || '') }); },
     async web_key(a) { return cb('/act', { action: 'key', key: String(a.key || 'Enter') }); },
     async web_hover(a) { return cb('/act', { action: 'hover', ref: Number(a.ref) }); },
@@ -628,7 +640,7 @@ async function run(event) {
     composer(); typing(true);
     try {
         for (;;) {
-            if (steps >= 24 || Date.now() - t0 > 420000) ctx.push({ role: 'user', text: '[system] Step limit reached. Finish now with tool:null: say honestly what was done and what is left.' });
+            if (steps >= 60 || Date.now() - t0 > 1080000) ctx.push({ role: 'user', text: '[system] Step limit reached. Finish now with tool:null: say honestly what was done and what is left.' });
             const raw = await think(sysRun, ctx, sig);
             if (sig.aborted || owner !== me) return;
             let d = parseDecision(raw);
@@ -642,14 +654,14 @@ async function run(event) {
                 if (nudges++ < 2) { ctx.push({ role: 'user', text: '[system] Your reply was empty. The user is waiting. From the results above, answer now in "say" with everything they asked for (names, links, prices you really saw), or call the next tool.' }); continue; }
                 d.say = L('Sorry, I lost my train of thought 😅 Say that again?', 'סליחה, התבלבלתי לרגע 😅 תגיד לי שוב?');
             }
-            if (!tool && (emptyPromise(d.say) || thinAnswer(d.say, okTools)) && steps < 24) {                    // "בודק את המחיר" ואז עצירה — גם אחרי שכבר הופעל כלי
+            if (!tool && (emptyPromise(d.say) || thinAnswer(d.say, okTools)) && steps < 60) {                    // "בודק את המחיר" ואז עצירה — גם אחרי שכבר הופעל כלי
                 if (promises++ < 2) {
                     ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. You say you are still doing something, but you called no tool, so the work would stop here. Continue now: call the next tool. If you already have everything, write the complete final answer. If a detail is really missing, ask for it.' }); continue;
                 }
                 const res = ctx.filter(m => m.role === 'user' && /^<tool_result /.test(m.text)).slice(-6).map(m => clip(m.text, 4000)).join('\n\n');
                 if (res) { let full = ''; try { full = String(await think(FINISH(nameOf()), [{ role: 'user', text: 'THE USER SAID: ' + query + '\n\nRESULTS:\n' + res }], sig, true) || '').trim(); } catch (e) { if (sig.aborted) throw e; } if (sig.aborted || owner !== me) return; if (full) d.say = full; }
             }
-            if (!tool && steps < 24 && nudges < 2 && !triedWeb && !event && saysCouldNotOpen(d.say)) {
+            if (!tool && steps < 60 && nudges < 2 && !triedWeb && !event && saysCouldNotOpen(d.say)) {
                 nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. You say a site could not be opened, but you never tried to open one in this turn. Try it now with web_open, or remove that sentence.' }); continue;
             }
             if (!tool && okTools.has('find_image') && lens && !itemAnswerOk(d.say, lens.list)) {   // תשובה חלקית → כותבים אותה במלואה מתוך הממצאים
@@ -658,13 +670,13 @@ async function run(event) {
                 if (sig.aborted || owner !== me) return;
                 d.say = itemAnswerOk(full, lens.list) ? full : L('These are the closest matches I found 🔎', 'אלה ההתאמות הכי קרובות שמצאתי 🔎') + '\n' + lens.list.slice(0, 4).map(o => '- [' + o.title.replace(/[\[\]]/g, '') + '](' + o.link + ') · ' + o.source).join('\n');
             }
-            const fake = !tool && steps < 24 && nudges < 2 && falseClaim(String(d.say || ''), new Set([...okTools, ...before]));
+            const fake = !tool && steps < 60 && nudges < 2 && falseClaim(String(d.say || ''), new Set([...okTools, ...before]));
             if (fake) { nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. It says an action was done, but no tool ran successfully for it in this turn. Only if the user asked for it in their LAST message, call the tool now (' + fake.join(' or ') + '). Otherwise do not run anything: rewrite "say" so it is accurate.' }); continue; }
             if (!tool || steps >= 25) {
                 if (!S.onboarded && !event) S.onboarded = true;
                 if (card) card.finish();
                 typing(false); if (d.say) { post('a', String(d.say)); if (document.hidden) tell(d.say); }
-                if (inject.length && steps < 24) { inject.splice(0).forEach(t => ctx.push({ role: 'user', text: t })); typing(true); continue; }
+                if (inject.length && steps < 60) { inject.splice(0).forEach(t => ctx.push({ role: 'user', text: t })); typing(true); continue; }
                 break;
             }
             steps++;
