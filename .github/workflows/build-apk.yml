@@ -47,7 +47,7 @@ jobs:
           KS_B64: ${{ secrets.BIRGSOL_KEYSTORE_B64 }}
           BIRGSOL_STORE_PASS: ${{ secrets.BIRGSOL_STORE_PASS }}
           BIRGSOL_KEY_PASS: ${{ secrets.BIRGSOL_KEY_PASS }}
-          BIRGSOL_KEY_ALIAS: ${{ secrets.BIRGSOL_KEY_ALIAS }}
+          BIRGSOL_KEY_ALIAS: ${{ secrets.BIRGSOL_KEY_ALIAS || 'birgsol' }}
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/k.keystore"; export BIRGSOL_KEYSTORE="$RUNNER_TEMP/k.keystore"

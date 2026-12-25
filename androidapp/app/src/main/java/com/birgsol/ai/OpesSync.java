@@ -79,7 +79,7 @@ public class OpesSync extends BroadcastReceiver {
             if (code != 200) return;
             StringBuilder sb = new StringBuilder(); BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8")); String l; while ((l = br.readLine()) != null) sb.append(l); br.close();
             JSONObject j = new JSONObject(sb.toString()); if (!j.optBoolean("ok")) return;
-            String name = j.optString("name", "Opes");
+            String name = j.optString("name", "Opis");
             JSONArray ms = j.optJSONArray("msgs"); long max = last;
             if (ms != null) for (int n = 0; n < ms.length(); n++) {
                 JSONObject m = ms.getJSONObject(n); long ts = m.optLong("ts"); if (ts <= last) continue; max = Math.max(max, ts);
@@ -98,8 +98,8 @@ public class OpesSync extends BroadcastReceiver {
     static void channels(Context ctx) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
-        NotificationChannel m = new NotificationChannel(CH_MSG, "Opes", NotificationManager.IMPORTANCE_HIGH); m.setDescription("הודעות מ-Opes"); nm.createNotificationChannel(m);
-        NotificationChannel r = new NotificationChannel(CH_REM, "Opes · תזכורות", NotificationManager.IMPORTANCE_HIGH); r.setDescription("תזכורות עם מוזיקת BIRGSOL");
+        NotificationChannel m = new NotificationChannel(CH_MSG, "Opis", NotificationManager.IMPORTANCE_HIGH); m.setDescription("הודעות מ-Opis"); nm.createNotificationChannel(m);
+        NotificationChannel r = new NotificationChannel(CH_REM, "Opis · תזכורות", NotificationManager.IMPORTANCE_HIGH); r.setDescription("תזכורות עם מוזיקת BIRGSOL");
         r.setSound(chime(ctx), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()); r.enableVibration(true); nm.createNotificationChannel(r);
     }
     static Uri chime(Context ctx) { return Uri.parse("android.resource://" + ctx.getPackageName() + "/" + R.raw.opes_chime); }
