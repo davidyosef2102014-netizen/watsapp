@@ -3,7 +3,7 @@ import concurrent.futures as cf, gzip, html, io, re, time, urllib.request
 import xml.etree.ElementTree as ET
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-CACHE, TTL = {}, 6 * 3600
+CACHE, TTL, DOWN = {}, 6 * 3600, {}
 
 
 def _get(url, data=None, opener=None, timeout=20, tries=2):
@@ -59,7 +59,7 @@ def shufersal(city):
 
 def carrefour(city):
     base = "https://prices.carrefour.co.il"
-    h = _get(base + "/", timeout=15, tries=3).decode("utf-8", "ignore")
+    h = _get(base + "/", timeout=9, tries=2).decode("utf-8", "ignore")
     opts = [(m[0], html.unescape(m[1]).strip()) for m in re.findall(r'<option[^>]*value="(\d{1,4})"[^>]*>([^<]+)<', h)]
     day = re.search(r"const path = '(\d+)'", h).group(1)
     files = {f.split("-")[2]: f for f in re.findall(r"PriceFull\d+-\d+-\d+-\d+-\d+\.gz", h)}
@@ -76,7 +76,13 @@ def load(chain, city):
     c = CACHE.get(k)
     if c and time.time() - c[0] < TTL:
         return c[1], c[2]
-    name, blob = CHAINS[chain](city)
+    if time.time() - DOWN.get(chain, 0) < 1800:                 # just failed: do not make the user wait for it again
+        raise RuntimeError('unreachable')
+    try:
+        name, blob = CHAINS[chain](city)
+    except Exception:
+        DOWN[chain] = time.time()
+        raise
     items = _parse(blob)
     if len(CACHE) > 8:
         CACHE.pop(next(iter(CACHE)))

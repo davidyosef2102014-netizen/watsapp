@@ -74,6 +74,10 @@ _LOOK_JS = r"""
     if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
     const st = getComputedStyle(el);
     if (st.visibility === 'hidden' || st.display === 'none' || +st.opacity === 0) continue;
+    // covered by a pop-up or another layer -> a person could not click it now, so do not offer it
+    const cx = Math.min(Math.max((Math.max(r.left, 0) + Math.min(r.right, vw)) / 2, 1), vw - 2), cy = Math.min(Math.max((Math.max(r.top, 0) + Math.min(r.bottom, vh)) / 2, 1), vh - 2);
+    const top = document.elementFromPoint(cx, cy);
+    if (top && top !== el && !el.contains(top) && !top.contains(el) && !(el.labels && [...el.labels].some(l => l.contains(top)))) continue;
     n++;
     el.setAttribute('data-bref', String(n));
     const tag = el.tagName.toLowerCase();
@@ -83,10 +87,17 @@ _LOOK_JS = r"""
     else if (tag === 'input') kind = (el.type || 'text');
     else if (tag === 'textarea') kind = 'textbox';
     else if (tag === 'select') kind = 'select';
-    const label = (el.innerText || el.value || el.getAttribute('aria-label') ||
+    const vis = (el.innerText || '').trim(), aria = el.getAttribute('aria-label') || '';
+    const label = ((vis.length < 4 && aria.length > vis.length ? aria : vis) || el.value || el.getAttribute('aria-label') ||
                    el.getAttribute('placeholder') || el.getAttribute('title') ||
                    el.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
     const f = { ref: n, kind: kind, label: label };
+    if (kind === 'button' && label.length < 14 && /^(\+|-|הוספה|הוסף|הפחתת|add)/i.test(label)) {
+      for (let p = el.parentElement, k = 0; p && k < 6; p = p.parentElement, k++) {
+        const t = (p.innerText || '').trim().replace(/\s+/g, ' ');
+        if (t.length > label.length + 12) { if (t.length < 220) f.label = label + ' [' + t.slice(0, 90) + ']'; break; }
+      }
+    }
     if (tag === 'input' || tag === 'textarea' || tag === 'select') f.value = (el.value || '').slice(0, 80);
     if (el.type === 'checkbox' || el.type === 'radio') f.checked = !!el.checked;
     fields.push(f);
@@ -98,12 +109,31 @@ _LOOK_JS = r"""
 """
 
 
+# The free server has a tenth of a CPU: skip what a shopper never needs (video, fonts, ad/analytics scripts) and stop endless animations.
+_SKIP = ("google-analytics", "googletagmanager", "doubleclick", "googlesyndication", "facebook.net", "connect.facebook", "hotjar", "clarity.ms",
+         "tiktok", "criteo", "taboola", "outbrain", "segment.io", "mixpanel", "sentry.io", "newrelic", "nr-data", "bing.com/bat", "bat.bing")
+_CALM = """(() => { const s = document.createElement('style'); s.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}';
+  const add = () => (document.head || document.documentElement) && (document.head || document.documentElement).appendChild(s);
+  if (document.head) add(); else document.addEventListener('DOMContentLoaded', add); })()"""
+
+
+async def _light(route):
+    q = route.request
+    try:
+        if q.resource_type in ("media", "font") or any(h in q.url for h in _SKIP):
+            await route.abort()
+        else:
+            await route.continue_()
+    except Exception:
+        pass
+
+
 async def _ensure_browser():
     global _pw, _browser
     if _browser is None:
         _pw = await async_playwright().start()
         _browser = await _pw.chromium.launch(
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
+            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-extensions", "--disable-background-networking", "--mute-audio"]
         )
     return _browser
 
@@ -125,7 +155,7 @@ def _touch(sid):
 
 async def _shot(page) -> str:
     try:
-        b = await page.screenshot(type="jpeg", quality=55, full_page=False)
+        b = await page.screenshot(type="jpeg", quality=50, full_page=False, animations="disabled", caret="hide", timeout=12000)
         return "data:image/jpeg;base64," + base64.b64encode(b).decode()
     except Exception:
         return ""
@@ -176,6 +206,7 @@ class ActReq(BaseModel):
     y: Optional[float] = None
     dx: Optional[float] = None
     dy: Optional[float] = None
+    submit: Optional[bool] = False
 
 
 class IdReq(BaseModel):
@@ -193,7 +224,9 @@ async def session():
     if len(SESSIONS) >= MAX_SESSIONS:
         raise HTTPException(429, "Too many live sessions, try again shortly")
     br = await _ensure_browser()
-    ctx = await br.new_context(viewport=VIEWPORT, locale="he-IL", user_agent=_UA)
+    ctx = await br.new_context(viewport=VIEWPORT, locale="he-IL", user_agent=_UA, reduced_motion="reduce", service_workers="block")
+    await ctx.route("**/*", _light)
+    await ctx.add_init_script(_CALM)
     page = await ctx.new_page()
     sid = uuid.uuid4().hex[:12]
     SESSIONS[sid] = {"page": page, "context": ctx, "ts": time.time()}
@@ -254,6 +287,9 @@ async def act(r: ActReq):
             except Exception:
                 await loc.click(timeout=4000)
                 await page.keyboard.type(r.text or "", delay=20)
+            if r.submit:
+                await page.keyboard.press("Enter")
+                await page.wait_for_timeout(1200)
         elif a == "select":
             loc = _el(page, r.ref)
             try:
