@@ -90,14 +90,25 @@ def load(chain, city):
     return name, items
 
 
-_n = lambda s: re.sub(r"[^\w%.]+", " ", re.sub(r"[\"'״׳]", "", s.lower())).split()
+UNITS = {"גרם", "גר", "ג", "ליטר", "ל", "מל", "יח", "יחידות", "יחידה", "קג", "קילו", "של", "עם"}
+
+
+def _n(s):
+    s = re.sub(r"[\"'״׳`]", "", s.lower())
+    s = re.sub(r"(?<=\d)(?=[א-ת])|(?<=[א-ת])(?=\d)", " ", s)          # "500גרם" -> "500 גרם"
+    return re.sub(r"[^\w%.]+", " ", s).split()
 
 
 def _hit(words, name):
     toks = _n(name)
-    if not all(any(t == w or (len(w) > 2 and t.startswith(w)) for t in toks) for w in words):
+    if not words or not all(any(t == w or (len(w) > 2 and not w[0].isdigit() and t.startswith(w)) for t in toks) for w in words):
         return 0
     return 3 if toks and toks[0].startswith(words[0]) else 1
+
+
+def _words(q):
+    w = [x for x in _n(q) if x not in UNITS]
+    return [x for x in w if x != "1"] or w
 
 
 def compare(items, city=""):
@@ -110,7 +121,9 @@ def compare(items, city=""):
             except Exception as e:
                 errors[c] = str(e)[:100] or type(e).__name__
     for q in items[:25]:
-        w, found = _n(str(q)), {}
+        w, found = _words(str(q)), {}
+        while len(w) > 1 and not any(_hit(w, x[1]) for _, lst in stores.values() for x in lst):
+            w = w[:-1]                                             # nothing fits: loosen from the end ("... 500" goes first)
         for c, (_, lst) in stores.items():
             for code, name, price, up, unit in lst:
                 s = (4 if str(q).strip().lstrip("0") == code else 0) or (_hit(w, name) if w else 0)
@@ -132,7 +145,7 @@ def compare(items, city=""):
 
 if __name__ == "__main__":
     t = time.time()
-    r = compare(["חלב טרי 3% 1 ליטר", "ביצים L", "במבה 80", "פסטה ברילה", "קוטג 5% 250"])
+    r = compare(["חלב 3% 1 ליטר", "ביצים L", "במבה 80 גרם", "פסטה ברילה 500 גרם", "קוטג' 5% 250 גרם", "אורז בסמטי 1 ק״ג", "שמן זית"])
     print("%.1fs" % (time.time() - t), r["branches"], r["errors"], {c: len(v[2]) for c, v in CACHE.items()})
     for i in r["items"]:
         print("\n#", i["query"])

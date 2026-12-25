@@ -253,7 +253,7 @@ class IdReq(BaseModel):
 
 @app.get("/")
 async def health():
-    return {"ok": True, "service": "birgsol-cloud-browser", "v": 5, "sessions": len(SESSIONS)}
+    return {"ok": True, "service": "birgsol-cloud-browser", "v": 6, "sessions": len(SESSIONS)}
 
 
 @app.post("/session")
