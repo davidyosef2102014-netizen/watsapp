@@ -254,7 +254,7 @@ class IdReq(BaseModel):
 
 @app.get("/")
 async def health():
-    return {"ok": True, "service": "birgsol-cloud-browser", "v": 8, "sessions": len(SESSIONS)}
+    return {"ok": True, "service": "birgsol-cloud-browser", "v": 9, "sessions": len(SESSIONS)}
 
 
 @app.post("/session")
@@ -406,6 +406,16 @@ class StaysReq(BaseModel):
     currency: str = "ILS"
 
 
+def _stay_q(q):
+    """Google finds no cabins under 'bungalow' or 'cabin'; it lists them as camping villages."""
+    q = re.sub(r"\s+", " ", q).strip()
+    if re.search(r"\b(bungalows?|cabins?|huts?|chalets?|glamping|camp(ing|site)?s?)\b", q, re.I):
+        m = re.search(r"\b(?:in|near|around)\s+(.+)$", q, re.I)
+        place = m.group(1) if m else re.sub(r"\b(bungalows?|cabins?|huts?|chalets?|glamping|camp(ing|site)?s?|villages?|cheap(est)?|resorts?|lodges?)\b", " ", q, flags=re.I)
+        q = "camping village in " + re.sub(r"\s+", " ", place).strip(" ,")
+    return q[:120]
+
+
 def _stay_ts(a, b, cur):
     """The part of a Google travel link that holds the dates and the currency (a small protobuf)."""
     vi = lambda n: (bytes([n & 127 | 128]) + vi(n >> 7)) if n > 127 else bytes([n])
@@ -430,7 +440,7 @@ async def stays(r: StaysReq):
     page = SESSIONS[sid]["page"]
     try:
         await page.route("**/*", lambda x: x.abort() if x.request.resource_type in ("image", "media", "font") else x.continue_())
-        await page.goto("https://www.google.com/travel/search?hl=en&curr=%s&q=%s&ts=%s" % (cur, quote(r.q[:120]), _stay_ts(a, b, cur)), wait_until="commit", timeout=40000)
+        await page.goto("https://www.google.com/travel/search?hl=en&curr=%s&q=%s&ts=%s" % (cur, quote(_stay_q(r.q)), _stay_ts(a, b, cur)), wait_until="commit", timeout=40000)
         t0, text, shown, last = time.time(), "", [], None
         while time.time() - t0 < 75:
             await page.wait_for_timeout(700)
@@ -438,6 +448,8 @@ async def stays(r: StaysReq):
                 text = await page.evaluate("() => document.body ? document.body.innerText : ''")
             except Exception:
                 continue
+            if "No results" in text and "Loading results" not in text and time.time() - t0 > 30:
+                break
             if "Loading results" in text or not re.search(r"\n(View prices|View deal)", text):
                 continue
             if text == last:                                         # finished loading, and stable
@@ -445,6 +457,8 @@ async def stays(r: StaysReq):
             last = text
         else:
             return {"ok": False, "error": "the prices for these dates did not finish loading"}
+        if "No results" in text:
+            return {"ok": False, "error": "nothing found, use a simpler query such as 'cheap hotels in <city>, <country>'"}
         for n in ("Check-in", "Check-out"):
             shown.append(await page.locator('input[placeholder="%s"]:visible' % n).first.input_value())
         if shown != want:                                            # a price for other dates is worse than no price
