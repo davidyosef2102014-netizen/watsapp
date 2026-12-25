@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '3';
+const VER = '4';
 
 /* ═════════ לוגיקה טהורה (נבדקת ב-node) ═════════ */
 // קנייה/הזמנה/תשלום → אישור בכל פעם
@@ -193,7 +193,7 @@ async function sync() {
 async function loadUser(u) {
     owner = u; S = blank(); rev = 0; page = null; syncState = token() ? 'cloud' : 'local';
     try { const d = await idb('readonly', s => s.get(u)); if (owner !== u) return; if (d) S = merge(d, null); } catch (e) { console.warn('[opes] load', e); }
-    clearInterval(remT); remT = setInterval(tickRems, 20000); tickRems();
+    clearInterval(remT); remT = setInterval(tickRems, 5000); tickRems();
     sync(); status().then(() => { if (srv) subscribe(false).catch(() => {}); });
 }
 async function connectSync(pass) {
@@ -321,7 +321,7 @@ web_open {"url"} - open a page in your own cloud browser. web_click {"ref","labe
 read_email {"query"} - Gmail search syntax, e.g. "is:unread". send_email {"to","subject","body"}.
 read_calendar {} | add_event {"title","start","end","location"} - local time YYYY-MM-DDTHH:MM.
 whatsapp {"to","message"} - contact name or phone number.
-remind {"text","when"} - when = local YYYY-MM-DDTHH:MM. Reminders are yours to set freely: if you see one would help, just set it and tell the user. Never ask permission for it.
+remind {"text","when"} - when = local YYYY-MM-DDTHH:MM, or {"text","in_minutes":N} for "in N minutes". Reminders are yours to set freely: if you see one would help, just set it and tell the user. Never ask permission for it.
 schedule {"title","task","type":"once"|"daily"|"weekly"|"every","at":"YYYY-MM-DDTHH:MM" (once) or "in_minutes":N (once, "in 10 minutes"),"time":"HH:MM" (daily/weekly),"days":[0-6, 0=Sunday] (weekly),"minutes":30-1440 (every),"send_to":["email"],"can_add_events":false} - work you do LATER or REPEATEDLY on your own, even when the app is closed: check email or calendar, search the web, and send the result. Use it whenever the user gives a time or a repetition ("every morning", "at 5 send...", "keep an eye on my mail"). "task" = complete standalone instructions for your future self, including who, what and in which language. Put every address you will need to email in "send_to". The result also appears here in the chat with a notification. For a simple nudge use remind instead. WhatsApp and booking cannot be scheduled.
 list_schedules {} | cancel_schedule {"id"}.
 recall {"query"} - search everything you remember and all past conversations. Use it before saying you don't know something about the user.
@@ -396,7 +396,7 @@ const TOOLS = {
         return { text: ok === true ? 'SENT on WhatsApp to ' + r.name : 'WhatsApp was opened with the message ready for ' + r.name + '. NOT sent yet: the user must press send there.' };
     },
     async remind(a) {
-        const at = parseWhen(a.when); if (!at || at < Date.now() - 60000) return { text: 'ERROR: "when" must be a future local time YYYY-MM-DDTHH:MM' };
+        const at = Number(a.in_minutes) > 0 ? Date.now() + Number(a.in_minutes) * 60000 : parseWhen(a.when); if (!at || at < Date.now() - 60000) return { text: 'ERROR: "when" must be a future local time YYYY-MM-DDTHH:MM' };
         const r = { id: 'op' + uid(), text: String(a.text || '').slice(0, 300), at, done: false }; S.rems.push(r); save(); armRem(r);
         if (srv && token() && !nativeRem()) { try { const x = await api('opes-job', { token: token(), job: { id: r.id, kind: 'note', title: r.text, sched: { type: 'once', at }, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }); if (x.ok) { srv.jobs = x.jobs; r.push = 1; subscribe(true).catch(() => {}); } } catch (e) {} }
         return { text: 'REMINDER SET for ' + new Date(at).toLocaleString() + ': ' + r.text + (nativeRem() || (r.push && Notification.permission === 'granted') ? '' : ' (it will pop up while BIRGSOL is open on a device)') };
@@ -418,11 +418,24 @@ const QUIET = new Set(['set_name', 'recall', 'forget', 'list_schedules']);      
 const stepText = (t, a, d) => String(d.status || '').trim() || ({ search: L('Searching the web', 'מחפש באינטרנט'), read_page: L('Reading a page', 'קורא דף'), web_open: L('Opening a site', 'פותח אתר'), read_email: L('Checking email', 'בודק מיילים'), send_email: L('Sending an email', 'שולח מייל'), read_calendar: L('Checking your calendar', 'בודק ביומן'), add_event: L('Adding to calendar', 'מוסיף ליומן'), whatsapp: 'WhatsApp', remind: L('Setting a reminder', 'שם תזכורת'), schedule: L('Scheduling', 'מתזמן'), cancel_schedule: L('Cancelling', 'מבטל תזמון') }[t] || L('Working on the site', 'עובד באתר'));
 
 /* ═════════ תזכורות ═════════ */
+/* 🎵 פתיחת מוזיקת ההשקה. מתנגן כשהאפליקציה פתוחה (הדפדפן מרשה רק אחרי לחיצה אחת בדף); נגיעה עוצרת. */
+let chimeEl = null, primed = false;
+const chimeOn = () => localStorage.getItem('opes_chime') !== '0';
+function chimeAudio() { if (!chimeEl) { chimeEl = new Audio('opes-chime.mp3?v=' + VER); chimeEl.preload = 'auto'; } return chimeEl; }
+async function chime(force) { if (!force && !chimeOn()) return false; const a = chimeAudio(); try { a.pause(); a.currentTime = 0; a.volume = 1; a.muted = false; await a.play(); return true; } catch (e) { return false; } }
+function chimeStop() { if (chimeEl && !chimeEl.paused) chimeEl.pause(); }
+root.addEventListener('pointerdown', e => {
+    const own = e.target.closest && e.target.closest('.op-chime');
+    if (chimeEl && !chimeEl.paused && !chimeEl.muted && !own) return chimeStop();
+    if (!primed && !own && allowed()) { primed = true; const a = chimeAudio(); a.muted = true; a.play().then(() => { if (a.muted) { a.pause(); a.currentTime = 0; a.muted = false; } }).catch(() => { a.muted = false; primed = false; }); }
+}, true);
+/* כמה לשוניות פתוחות → רק אחת מנגנת */
+function chimeOnce(id) { try { const k = 'opes_rang', v = localStorage.getItem(k); if (v === id) return; localStorage.setItem(k, id); } catch (e) {} chime(); }
 const nativeRem = () => !!(root.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule);
 function armRem(r) { try { _goAskNotifyPerm(); if (nativeRem()) BIRGSOL_NOTIFY.schedule('⏰ ' + r.text, nameOf(), String(r.at), r.id); } catch (e) {} }
 function tickRems() {
     if (!allowed() || owner !== currentUser) return; let ch = false;
-    for (const r of S.rems) if (!r.done && r.at <= Date.now()) { r.done = ch = true; if (!nativeRem() && !(r.push && Notification.permission === 'granted')) _goNotify('⏰ ' + nameOf(), r.text); post('a', '⏰ ' + r.text); }
+    for (const r of S.rems) if (!r.done && r.at <= Date.now()) { r.done = ch = true; if (Date.now() - r.at < 600000) chimeOnce(r.id); if (!nativeRem() && !(r.push && Notification.permission === 'granted')) _goNotify('⏰ ' + nameOf(), r.text); post('a', '⏰ ' + r.text); }
     if (ch) save();
 }
 
@@ -696,9 +709,10 @@ function menu() {
         const s = sec(token() ? L('Sync is not working right now. Everything is still saved on this device.', 'הסנכרון לא עובד כרגע. הכול עדיין שמור במכשיר הזה.') : L('To remember you on every device, enter your BIRGSOL password once.', 'כדי שאזכור אותך בכל מכשיר, הקלד פעם אחת את סיסמת BIRGSOL שלך.'));
         const i = document.createElement('input'); i.type = 'password'; i.autocomplete = 'current-password'; i.setAttribute('aria-label', L('BIRGSOL password', 'סיסמת BIRGSOL')); if (!token()) s.appendChild(i);
         btn(s, token() ? L('Try again', 'נסה שוב') : L('Turn on sync', 'הפעל סנכרון'), async x => {
+            if (!token() && !i.value) { s.firstChild.textContent = L('Type your BIRGSOL password in the field first.', 'קודם הקלד את סיסמת BIRGSOL שלך בשדה.'); i.focus(); return; }
             x.disabled = true; let r; try { if (token()) { await sync(); menu(); return; } r = await connectSync(i.value); } catch (e) { r = { error: 'network' }; }
             if (r.ok) { menu(); return; } x.disabled = false;
-            s.firstChild.textContent = { bad: L('Wrong password.', 'הסיסמה לא נכונה.'), locked: L('Too many attempts. Try again in 10 minutes.', 'יותר מדי ניסיונות. נסה שוב בעוד 10 דקות.'), 'no-password': L('This account has no BIRGSOL password (Google sign-in).', 'לחשבון הזה אין סיסמת BIRGSOL (כניסה עם Google).'), 'not-admin': L('This account is not in the server admin list (AUTH_ADMINS).', 'החשבון הזה לא ברשימת המנהלים בשרת (AUTH_ADMINS).'), 'unknown op': L('The Worker has not been updated yet.', 'ה-Worker עוד לא עודכן.') }[r.error] || L('Could not connect. Try again.', 'לא הצלחתי להתחבר. נסה שוב.');
+            s.firstChild.textContent = { bad: L('Wrong password.', 'הסיסמה לא נכונה.'), locked: L('Too many attempts. Try again in 10 minutes.', 'יותר מדי ניסיונות. נסה שוב בעוד 10 דקות.'), 'no-password': L('This account has no BIRGSOL password. Accounts that sign in with Google cannot sync yet.', 'לחשבון הזה אין סיסמת BIRGSOL. חשבון שנכנס עם Google עוד לא יכול להסתנכרן.'), 'not-admin': L('This account is not in the server admin list (AUTH_ADMINS).', 'החשבון הזה לא ברשימת המנהלים בשרת (AUTH_ADMINS).'), 'unknown op': L('The Worker has not been updated yet.', 'ה-Worker עוד לא עודכן.') }[r.error] || L('Could not connect. Try again.', 'לא הצלחתי להתחבר. נסה שוב.');
         }, true);
     }
     if (token() && srv) {
@@ -707,12 +721,15 @@ function menu() {
         if ('Notification' in root && Notification.permission !== 'granted') { const n = sec(Notification.permission === 'denied' ? L('Notifications are blocked in this browser. Allow them from the icon next to the address bar, then refresh.', 'ההתראות חסומות בדפדפן הזה. אפשר אותן מהסמל שליד שורת הכתובת ורענן.') : L('Turn on notifications so I can reach you when the app is closed.', 'הפעל התראות כדי שאוכל להגיע אליך כשהאפליקציה סגורה.')); if (Notification.permission === 'default') btn(n, L('Turn on notifications', 'הפעל התראות'), async () => { await subscribe(true); menu(); }, true); }
         const tj = srv.jobs.filter(j => j.kind === 'task'); if (tj.length) { const t = sec(L('Scheduled tasks', 'משימות מתוזמנות')); tj.forEach(j => { const w = mk('op-fc', '<span dir="auto"></span>'); w.firstChild.textContent = j.title + ' · ' + schedText(j); btn(w, L('Cancel', 'בטל'), async () => { const x = await api('opes-jobdel', { token: token(), id: j.id }); if (x.ok) { srv.jobs = x.jobs; w.remove(); } }); t.appendChild(w); }); }
     }
+    const cs = sec(L('Reminder sound: the BIRGSOL launch music', 'צליל לתזכורות: מוזיקת ההשקה של BIRGSOL')), cr = mk('op-r'); cs.appendChild(cr);
+    btn(cr, L('Play', 'השמע'), async x => { if (chimeEl && !chimeEl.paused && !chimeEl.muted) { chimeStop(); return; } if (!await chime(true)) x.textContent = L('The browser blocked the sound', 'הדפדפן חסם את הצליל'); }).className = 'op-chime';
+    btn(cr, chimeOn() ? L('Turn off', 'כבה') : L('Turn on', 'הפעל'), () => { localStorage.setItem('opes_chime', chimeOn() ? '0' : '1'); chimeStop(); menu(); }).className = 'op-chime';
     const live = S.facts.filter(f => !f.del), m = sec(live.length ? L('What I remember about you', 'מה אני זוכר עליך') : L('I have not saved anything about you yet.', 'עוד לא שמרתי עליך כלום.'));
     live.slice(-60).reverse().forEach(f => { const r = mk('op-fc', '<span dir="auto"></span>'); r.firstChild.textContent = f.t; btn(r, L('Delete', 'מחק'), () => { f.del = 1; f.t = ''; save(); r.remove(); }); m.appendChild(r); });
     const ap = Object.keys(S.appr); if (ap.length) { const s = sec(L('One-time approvals you gave: ', 'אישורים חד-פעמיים שנתת: ') + ap.length); btn(s, L('Reset approvals', 'אפס אישורים'), () => { S.appr = {}; S.apprClearedAt = Date.now(); save(); menu(); }); }
     const bs = sec(L('Test a brain (admins only)', 'בחינת מוח (מנהלים בלבד)')), sl = document.createElement('select'); [['', L('Automatic, by plan', 'אוטומטי, לפי תוכנית')], ['free', 'FREE'], ['pro', 'PRO'], ['max', 'MAX / TEAM']].forEach(([v, t]) => { const o = new Option(t, v); sl.add(o); }); sl.value = localStorage.getItem('opes_brain') || ''; sl.onchange = () => localStorage.setItem('opes_brain', sl.value); sl.setAttribute('aria-label', bs.textContent); bs.appendChild(sl);
     const cl = sec(); btn(cl, L('Erase all chat and memory', 'מחק את כל השיחה והזיכרון'), x => { if (!x.dataset.s) { x.dataset.s = 1; x.textContent = L('Sure? This cannot be undone', 'בטוח? אי אפשר לשחזר'); return; } stop(); const n = Date.now(), rems = S.rems, ac = S.apprClearedAt; S = blank(); S.clearedAt = n; S.nameTs = n; S.rems = rems; S.apprClearedAt = Math.max(ac, n); save(); render(); p.classList.remove('on'); hello(); });
-    const c = sec(); btn(c, L('Close', 'סגור'), () => p.classList.remove('on')).focus();
+    const c = sec(); btn(c, L('Close', 'סגור'), () => p.classList.remove('on')).focus({ preventScroll: true }); b.scrollTop = 0;
 }
 function hello() {
     if (S.msgs.length) return;
