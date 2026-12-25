@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '2';
+const VER = '3';
 
 /* ═════════ לוגיקה טהורה (נבדקת ב-node) ═════════ */
 // קנייה/הזמנה/תשלום → אישור בכל פעם
@@ -22,6 +22,7 @@ function gate(tool, a, page, modelSensitive) {
     if (tool === 'send_email') return { level: 'once', key: 'email:' + String(a.to || '').trim().toLowerCase() };
     if (tool === 'whatsapp') return { level: 'once', key: 'wa:' + String(a.to || '').trim().toLowerCase() };
     if (tool === 'add_event') return { level: 'once', key: 'calendar' };
+    if (tool === 'schedule') return [].concat(a.send_to || []).filter(Boolean).length || a.can_add_events ? { level: 'always' } : { level: 'none' };
     if (tool === 'web_type') {
         if (RE_SECRET.test(label) || /password/i.test(f.kind || '')) return { level: 'refuse' };
         const digits = String(a.text || '').replace(/[\s-]/g, '');
@@ -78,6 +79,12 @@ const CLAIMS = [
     [/(הוספתי|הכנסתי|קבעתי)[^.!?\n]{0,25}(ל|ב)יומן|added[^.!?\n]{0,30}calendar/i, ['add_event']],
     [/(?<!לא )(הזמנתי|שילמתי|קניתי|שריינתי)(?![\u05d0-\u05ea])|\bI(?:'ve| have)? (?:booked|reserved|ordered|paid|purchased|bought)\b/i, ['web_click', 'web_key']]
 ];
+/* "בודק את היומן" / "שולח עכשיו" בלי להפעיל כלי = הבטחה ריקה */
+function emptyPromise(say) {
+    const t = String(say || '').trim(); if (!t || t.length > 140 || /[?؟]/.test(t)) return false;
+    return /(^|[\s,.!])(בודקת?|מחפשת?|שולחת?|פותחת?|מוסיף|מוסיפה|קובעת?|מתזמנת?|מסתכלת?|קוראת?|מכניסה?|רושמת?|מזמינה?)(?=[\s.,!…]|$)|(אני על זה|רק (רגע|שנייה)|(תן|תני) לי (רגע|שנייה)|(אבדוק|אשלח|אוסיף|אקבע|אחפש|אתזמן) (לך|את|עכשיו))/.test(t)
+        || /\b(checking|searching|looking (?:it )?up|sending|adding|scheduling|opening|let me|on it|one (?:sec|moment)|i'll (?:check|send|add|look|find|schedule))\b/i.test(t);
+}
 function falseClaim(say, okTools) { for (const [re, need] of CLAIMS) if (re.test(say) && !need.some(t => okTools.has(t))) return need; return null; }
 
 const blank = () => ({ v: 1, name: '', nameTs: 0, onboarded: false, clearedAt: 0, msgs: [], facts: [], rems: [], appr: {}, apprClearedAt: 0, summary: '', sumTs: 0, briefDay: '' });
@@ -100,6 +107,18 @@ function merge(a, b) {
     return o;
 }
 
+/* תאריך שכבר עבר (למשל שנה שגויה) נעצר לפני שמבקשים אישור */
+function badDate(tool, a, now) { if (tool !== 'add_event') return ''; const t = parseWhen(a && a.start); return !t ? 'ERROR: "start" must be YYYY-MM-DDTHH:MM' : t < now - 3600000 ? 'ERROR: ' + a.start + ' is in the past. Today is ' + new Date(now).toDateString() + '. Fix the date (check the YEAR) and call add_event again.' : ''; }
+/* מה שהמוח ביקש → לוח זמנים לשרת */
+function schedSpec(a) {
+    const time = String(a.time || '').trim(), type = String(a.type || '').toLowerCase();
+    if (type === 'once' || (!type && (a.at || a.in_minutes))) { const at = Number(a.in_minutes) > 0 ? Date.now() + Number(a.in_minutes) * 60000 : parseWhen(a.at || a.when || (/T/.test(a.time || '') ? a.time : '')); return at > Date.now() - 60000 ? { type: 'once', at } : null; }
+    if (type === 'every') { const m = Math.round(Number(a.minutes)); return m >= 30 && m <= 1440 ? { type, minutes: m } : null; }
+    if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+    if (type === 'daily') return { type, time };
+    if (type === 'weekly') { const days = [...new Set([].concat(a.days || []).map(Number))].filter(d => d >= 0 && d <= 6); return days.length ? { type, time, days } : null; }
+    return null;
+}
 const STOP = new Set('את של לי אני זה זו לא כן מה על עם גם הוא היא אבל או יש אין הם כל רק אז לך שלי שלך אתה כמו the and for you with this that are was what can'.split(' '));
 function words(s) { return (String(s || '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []).filter(w => !STOP.has(w)).map(w => /[א-ת]/.test(w) && w.length > 3 ? w.replace(/^[הבלומכש]/, '') : w); }
 function score(q, t) { const l = String(t).toLowerCase(); let s = 0; for (const w of q) if (l.includes(w)) s += 1; else if (w.length >= 5 && l.includes(w.slice(0, 4))) s += .4; return s; }
@@ -121,7 +140,7 @@ function pickFacts(st, query) {
 /* "2027-01-03T08:00" = שעת קיר מקומית */
 function parseWhen(w) { const s = String(w || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T09:00'); const t = Date.parse(s); return isNaN(t) ? 0 : t; }
 
-const LOGIC = { needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
+const LOGIC = { badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
 if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
 /* ═════════ מצב ═════════ */
@@ -175,12 +194,53 @@ async function loadUser(u) {
     owner = u; S = blank(); rev = 0; page = null; syncState = token() ? 'cloud' : 'local';
     try { const d = await idb('readonly', s => s.get(u)); if (owner !== u) return; if (d) S = merge(d, null); } catch (e) { console.warn('[opes] load', e); }
     clearInterval(remT); remT = setInterval(tickRems, 20000); tickRems();
-    sync();
+    sync(); status().then(() => { if (srv) subscribe(false).catch(() => {}); });
 }
 async function connectSync(pass) {
     const r = await api('opes-login', { user: owner, pass });
-    if (r.ok) { localStorage.setItem(tokKey(), r.token); await sync(); }
+    if (r.ok) { localStorage.setItem(tokKey(), r.token); await sync(); await status(); subscribe(false).catch(() => {}); }
     return r;
+}
+
+/* ═════════ עבודה ברקע (Worker) ═════════ */
+let srv = null, bgT = null, bgSeen = 0;
+const GSCOPES = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
+function useGoogle(x) {      // אסימון אחד לכל מה שהאפליקציה צריכה, מתחדש לבד מהשרת
+    const t = JSON.stringify({ token: x.access, exp: x.exp }); _gToken = x.access; _gTokenExp = x.exp; localStorage.setItem('birgsol_gtoken', t);
+    if (/calendar\.events/.test(x.scope || '')) { _gcalToken = x.access; _gcalExp = x.exp; localStorage.setItem('birgsol_gcal_token', t); }
+}
+async function status() {
+    if (!token()) { srv = null; return null; } const o = owner;
+    try { const x = await api('opes-status', { token: token() }); if (o !== owner) return null; srv = x.ok ? x : null; if (srv && srv.google && !_googleConnected()) await freshGoogle(); } catch (e) { srv = null; }
+    return srv;
+}
+async function freshGoogle() { try { const g = await api('opes-gtoken', { token: token() }); if (g.ok) { useGoogle(g); return true; } } catch (e) {} return false; }
+/* חיבור Google קבוע: קוד חד-פעמי → השרת שומר הרשאה מתחדשת */
+async function connectBg() {
+    await _gLoadGis();
+    const code = await new Promise((res, rej) => google.accounts.oauth2.initCodeClient({ client_id: GOOGLE_API_CLIENT_ID, scope: GSCOPES, ux_mode: 'popup', callback: x => x && x.code ? res(x.code) : rej(new Error((x && x.error) || 'cancelled')), error_callback: e => rej(new Error((e && e.type) || 'popup')) }).requestCode());
+    const x = await api('opes-google', { token: token(), code }); if (!x.ok) throw new Error(x.error); useGoogle(x); await status();
+}
+async function subscribe(ask) {
+    if (!srv || !('PushManager' in root) || !('Notification' in root)) return 'unsupported';
+    if (Notification.permission === 'default' && ask) await Notification.requestPermission();
+    if (Notification.permission !== 'granted') return Notification.permission;
+    const reg = await navigator.serviceWorker.ready, key = Uint8Array.from(atob(srv.vapid.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const x = await api('opes-push', { token: token(), sub: sub.toJSON() }); return x.ok ? 'on' : 'error';
+}
+function schedText(j) {
+    const s = j.sched, D = L(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']);
+    return s.type === 'once' ? new Date(s.at).toLocaleString([], { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : s.type === 'every' ? L('every ' + s.minutes + ' min', 'כל ' + s.minutes + ' דקות') : s.type === 'daily' ? L('every day at ', 'כל יום ב-') + s.time : s.days.map(d => D[d]).join(', ') + L(' at ', ' ב-') + s.time;
+}
+/* כשמשימה מתוזמנת רצה עכשיו בשרת והמסך פתוח — רואים אותו עובד, גם בלי הודעה */
+function bgTick() {
+    if (!isOpen || document.hidden || !token() || owner !== currentUser) return; const now = Date.now();
+    const j = srv && srv.jobs.find(x => x.kind === 'task' && x.next && x.next <= now && now - x.next < 100000);
+    if (j && bgSeen !== j.id + j.next && !busy) { const n = S.msgs.length; if (!j.n0) j.n0 = n; if (n > j.n0) { bgSeen = j.id + j.next; work(''); status(); } else work(j.title); }
+    else if (!busy && $('.op-nm').dataset.bg) work('');
+    $('.op-nm').dataset.bg = j && bgSeen !== j.id + j.next ? '1' : '';
+    if (!busy && now - (bgTick.last || 0) > (j ? 12000 : 60000)) { bgTick.last = now; sync(); if (!j) status(); }
 }
 
 /* ═════════ מוחות ═════════ */
@@ -240,10 +300,11 @@ function systemPrompt(query) {
     const p = n => String(n).padStart(2, '0');
     const local = now.getFullYear() + '-' + p(now.getMonth() + 1) + '-' + p(now.getDate()) + 'T' + p(now.getHours()) + ':' + p(now.getMinutes());
     let base = []; try { base = (_relevantMemory(query, 14) || []).map(_memText); } catch (e) {}
+    const tm = new Date(now.getTime() + 86400000), tom = tm.getFullYear() + '-' + p(tm.getMonth() + 1) + '-' + p(tm.getDate());
     const facts = pickFacts(S, query), rems = S.rems.filter(r => !r.done).slice(0, 15).map(r => new Date(r.at).toLocaleString() + ' - ' + r.text);
     return `You are ${nameOf()}, the user's personal agent inside BIRGSOL. You are a cool, warm little blue dog with sunglasses: friendly, sharp, a bit playful, never childish or long-winded. You text like a close friend: short messages, natural emoji, no lectures. You get real things done with your tools.
 Always write to the user in the language they write in (default ${L('English', 'Hebrew')}). Never say which AI model or company is behind you; you are ${nameOf()} by BIRGSOL.
-NOW: ${now.toLocaleDateString('en-US', { weekday: 'long' })} ${local} (${tz}). User account: ${currentUser}.
+NOW: ${now.toLocaleDateString('en-US', { weekday: 'long' })} ${local} (${tz}). The year is ${now.getFullYear()}. Tomorrow is ${tm.toLocaleDateString('en-US', { weekday: 'long' })} ${tom}. User account: ${currentUser}.
 
 EVERY reply is ONE JSON object and nothing else:
 {"say":"<your message>","tool":<null or "tool name">,"args":{...},"status":"<short>","sensitive":false,"remember":[]}
@@ -261,11 +322,14 @@ read_email {"query"} - Gmail search syntax, e.g. "is:unread". send_email {"to","
 read_calendar {} | add_event {"title","start","end","location"} - local time YYYY-MM-DDTHH:MM.
 whatsapp {"to","message"} - contact name or phone number.
 remind {"text","when"} - when = local YYYY-MM-DDTHH:MM. Reminders are yours to set freely: if you see one would help, just set it and tell the user. Never ask permission for it.
+schedule {"title","task","type":"once"|"daily"|"weekly"|"every","at":"YYYY-MM-DDTHH:MM" (once) or "in_minutes":N (once, "in 10 minutes"),"time":"HH:MM" (daily/weekly),"days":[0-6, 0=Sunday] (weekly),"minutes":30-1440 (every),"send_to":["email"],"can_add_events":false} - work you do LATER or REPEATEDLY on your own, even when the app is closed: check email or calendar, search the web, and send the result. Use it whenever the user gives a time or a repetition ("every morning", "at 5 send...", "keep an eye on my mail"). "task" = complete standalone instructions for your future self, including who, what and in which language. Put every address you will need to email in "send_to". The result also appears here in the chat with a notification. For a simple nudge use remind instead. WhatsApp and booking cannot be scheduled.
+list_schedules {} | cancel_schedule {"id"}.
 recall {"query"} - search everything you remember and all past conversations. Use it before saying you don't know something about the user.
 forget {"query"} - delete remembered facts, only when the user asks.
 set_name {"name"} - change your own name when the user picks one. {"name":""} keeps Opes.
 
 RULES
+- Never write that you are checking, sending or adding something without calling the tool in that same reply. Adding a meeting = add_event directly; no need to check the calendar first.
 - Prefer search/read_page; use the cloud browser only when you must interact with a site.
 - Do the whole task yourself. Ask only when a missing detail really blocks you, and ask everything in one message.
 - Do each action once. "[app log]" lines are actions already completed. Thanks, praise or small talk ("תודה", "יופי", "great") is never a request: just answer warmly, with no tool.
@@ -334,21 +398,31 @@ const TOOLS = {
     async remind(a) {
         const at = parseWhen(a.when); if (!at || at < Date.now() - 60000) return { text: 'ERROR: "when" must be a future local time YYYY-MM-DDTHH:MM' };
         const r = { id: 'op' + uid(), text: String(a.text || '').slice(0, 300), at, done: false }; S.rems.push(r); save(); armRem(r);
-        return { text: 'REMINDER SET for ' + new Date(at).toLocaleString() + ': ' + r.text + (nativeRem() ? '' : ' (it will pop up while BIRGSOL is open on a device)') };
+        if (srv && token() && !nativeRem()) { try { const x = await api('opes-job', { token: token(), job: { id: r.id, kind: 'note', title: r.text, sched: { type: 'once', at }, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }); if (x.ok) { srv.jobs = x.jobs; r.push = 1; subscribe(true).catch(() => {}); } } catch (e) {} }
+        return { text: 'REMINDER SET for ' + new Date(at).toLocaleString() + ': ' + r.text + (nativeRem() || (r.push && Notification.permission === 'granted') ? '' : ' (it will pop up while BIRGSOL is open on a device)') };
     },
+    async schedule(a) {
+        if (!token() || !srv) return { text: 'ERROR: background work is not on yet. Tell the user to open the options button (three dots) in this screen and turn on sync there; after that you can schedule.' };
+        const sched = schedSpec(a); if (!sched) return { text: 'ERROR: NOT scheduled, bad time (got ' + JSON.stringify({ type: a.type, at: a.at, time: a.time, days: a.days, minutes: a.minutes }) + '). Fix it and call schedule again; do not run the task now instead. once needs a future "at"; daily/weekly need "time" HH:MM; weekly needs "days"; every needs "minutes" 30-1440.' };
+        const x = await api('opes-job', { token: token(), job: { id: 'j' + uid(), title: a.title, task: a.task, sched, to: [].concat(a.send_to || []), events: !!a.can_add_events, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, he: L(0, 1) === 1 || /[א-ת]/.test(a.task || '') } });
+        if (!x.ok) return { text: 'ERROR: ' + x.error }; srv.jobs = x.jobs; const j = x.jobs[x.jobs.length - 1]; subscribe(true).catch(() => {});
+        return { text: 'SCHEDULED "' + j.title + '" ' + schedText(j) + '. First run: ' + new Date(j.next).toLocaleString() + '. It runs even when the app is closed.' };
+    },
+    async list_schedules() { if (!await status()) return { text: 'ERROR: background work is not on yet.' }; return { text: srv.jobs.filter(j => j.kind === 'task').map(j => 'id ' + j.id + ' | ' + j.title + ' | ' + schedText(j) + ' | next ' + new Date(j.next).toLocaleString() + (j.to.length ? ' | emails ' + j.to.join(', ') : '')).join('\n') || 'No scheduled tasks.' }; },
+    async cancel_schedule(a) { if (!await status()) return { text: 'ERROR: background work is not on yet.' }; if (!srv.jobs.some(j => j.id === a.id)) return { text: 'ERROR: no such id. Use list_schedules.' }; const x = await api('opes-jobdel', { token: token(), id: a.id }); if (x.ok) srv.jobs = x.jobs; return { text: x.ok ? 'CANCELLED' : 'ERROR: ' + x.error }; },
     async recall(a) { return { text: recall(S, a.query, 14).map(h => new Date(h.ts).toLocaleDateString() + ' ' + h.t).join('\n') || 'Nothing found in memory.' }; },
     async forget(a) { const q = [...new Set(words(a.query))]; const hit = S.facts.filter(f => !f.del && score(q, f.t) >= Math.max(1, q.length * .6)); hit.forEach(f => { f.del = 1; f.t = ''; }); save(); return { text: hit.length + ' facts deleted.' }; },
     async set_name(a) { S.name = String(a.name || '').replace(/[<>\n]/g, '').trim().slice(0, 24); S.nameTs = Date.now(); S.onboarded = true; save(); header(); return { text: 'Your name is now ' + nameOf() }; }
 };
-const QUIET = new Set(['set_name', 'recall', 'forget']);          // לא "עבודה" — בלי כרטיס משימות
-const stepText = (t, a, d) => String(d.status || '').trim() || ({ search: L('Searching the web', 'מחפש באינטרנט'), read_page: L('Reading a page', 'קורא דף'), web_open: L('Opening a site', 'פותח אתר'), read_email: L('Checking email', 'בודק מיילים'), send_email: L('Sending an email', 'שולח מייל'), read_calendar: L('Checking your calendar', 'בודק ביומן'), add_event: L('Adding to calendar', 'מוסיף ליומן'), whatsapp: 'WhatsApp', remind: L('Setting a reminder', 'שם תזכורת') }[t] || L('Working on the site', 'עובד באתר'));
+const QUIET = new Set(['set_name', 'recall', 'forget', 'list_schedules']);          // לא "עבודה" — בלי כרטיס משימות
+const stepText = (t, a, d) => String(d.status || '').trim() || ({ search: L('Searching the web', 'מחפש באינטרנט'), read_page: L('Reading a page', 'קורא דף'), web_open: L('Opening a site', 'פותח אתר'), read_email: L('Checking email', 'בודק מיילים'), send_email: L('Sending an email', 'שולח מייל'), read_calendar: L('Checking your calendar', 'בודק ביומן'), add_event: L('Adding to calendar', 'מוסיף ליומן'), whatsapp: 'WhatsApp', remind: L('Setting a reminder', 'שם תזכורת'), schedule: L('Scheduling', 'מתזמן'), cancel_schedule: L('Cancelling', 'מבטל תזמון') }[t] || L('Working on the site', 'עובד באתר'));
 
 /* ═════════ תזכורות ═════════ */
 const nativeRem = () => !!(root.BIRGSOL_NOTIFY && BIRGSOL_NOTIFY.schedule);
 function armRem(r) { try { _goAskNotifyPerm(); if (nativeRem()) BIRGSOL_NOTIFY.schedule('⏰ ' + r.text, nameOf(), String(r.at), r.id); } catch (e) {} }
 function tickRems() {
     if (!allowed() || owner !== currentUser) return; let ch = false;
-    for (const r of S.rems) if (!r.done && r.at <= Date.now()) { r.done = ch = true; if (!nativeRem()) _goNotify('⏰ ' + nameOf(), r.text); post('a', '⏰ ' + r.text); }
+    for (const r of S.rems) if (!r.done && r.at <= Date.now()) { r.done = ch = true; if (!nativeRem() && !(r.push && Notification.permission === 'granted')) _goNotify('⏰ ' + nameOf(), r.text); post('a', '⏰ ' + r.text); }
     if (ch) save();
 }
 
@@ -382,6 +456,9 @@ async function run(event) {
                 if (nudges++ < 2) { ctx.push({ role: 'user', text: '[system] Your reply was empty. Answer the user now: one JSON object with a real "say", or a tool call.' }); continue; }
                 d.say = L('Sorry, I lost my train of thought 😅 Say that again?', 'סליחה, התבלבלתי לרגע 😅 תגיד לי שוב?');
             }
+            if (!tool && steps < 24 && nudges < 2 && !okTools.size && !event && emptyPromise(d.say)) {
+                nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message: you said you are doing something but called no tool, so nothing is happening. Call the right tool now. If a detail is really missing, ask for it. If nothing needs doing, just answer.' }); continue;
+            }
             const fake = !tool && steps < 24 && nudges < 2 && falseClaim(String(d.say || ''), new Set([...okTools, ...before]));
             if (fake) { nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. It says an action was done, but no tool ran successfully for it in this turn. Only if the user asked for it in their LAST message, call the tool now (' + fake.join(' or ') + '). Otherwise do not run anything: rewrite "say" so it is accurate.' }); continue; }
             if (!tool || steps >= 25) {
@@ -404,7 +481,13 @@ async function run(event) {
                 const fld = page && (page.fields || []).find(x => String(x.ref) === String(a.ref)), sig2 = g.level === 'always' ? hostOf(page && page.url) + '|' + ((fld && fld.label) || a.label || a.key || '') : '';
                 g.again = !!sig2 && clicked.has(sig2);
                 const gk = { read_email: 'mail', send_email: 'mail', read_calendar: 'mail', add_event: 'cal' }[tool];
-                if (gk && !googleOk(gk)) { ok = false; googleCard(gk); res = { text: NEED_GOOGLE }; }
+                const wrong = badDate(tool, a, Date.now());
+                if (gk && !googleOk(gk) && srv && srv.google) await freshGoogle();
+                const bgNeed = tool === 'schedule' && srv && token() && !srv.google && /מייל|דואר|יומן|פגיש|mail|inbox|calendar|meeting/i.test(a.task + ' ' + a.title + [].concat(a.send_to || []).join());
+                if (wrong) { ok = false; res = { text: wrong }; }
+                else if (bgNeed && !srv.secret) { ok = false; res = { text: 'ERROR: background email/calendar is not set up on the server yet (GOOGLE_CLIENT_SECRET is missing in the Worker). Tell the user that this one setup step is needed.' }; }
+                else if (bgNeed) { ok = false; googleCard('bg'); res = { text: NEED_GOOGLE }; }
+                else if (gk && !googleOk(gk)) { ok = false; googleCard(gk); res = { text: NEED_GOOGLE }; }
                 else if (g.level === 'refuse') { ok = false; res = { text: 'REFUSED by the app: passwords, card numbers and codes are typed only by the user. Give the user the link ' + (page ? page.url : '') + ' to finish.' }; }
                 else if (g.level === 'always' || (g.level === 'once' && (!S.appr[g.key] || (g.again = needsFreshOk(tool, a, (lastUserNow() || {}).t, S.msgs.filter(m => m.act)))))) {
                     typing(false); const ans = await askApproval(tool, a, g, label); if (sig.aborted || owner !== me) return; typing(true);
@@ -445,7 +528,8 @@ async function daily() {
     const day = _localDateStr(); if (!S.onboarded || S.briefDay === day || busy) return; S.briefDay = day; save();
     const end = new Date(); end.setHours(23, 59, 59); let info = '';
     const r = S.rems.filter(x => !x.done && x.at <= end.getTime()); if (r.length) info += 'Reminders today:\n' + r.map(x => new Date(x.at).toLocaleTimeString() + ' ' + x.text).join('\n') + '\n';
-    if (_googleConnected()) { try { info += 'Calendar:\n' + await _calendarRead(5) + '\n'; } catch (e) {} try { info += 'Unread email:\n' + (await TOOLS.read_email({ query: 'is:unread newer_than:1d' })).text; } catch (e) {} }
+    if (_googleConnected()) { work(L('checking calendar and email', 'בודק יומן ומיילים')); try { info += 'Calendar:\n' + await _calendarRead(5) + '\n'; } catch (e) {} try { info += 'Unread email:\n' + (await TOOLS.read_email({ query: 'is:unread newer_than:1d' })).text; } catch (e) {} }
+    if (!busy) work('');
     if (info && !busy && isOpen) run('[daily check-in - the user just opened the chat. Greet them in 1-3 short lines and mention only what matters from this. Do not use tools.]\n<tool_result name="daily">\n' + clip(info, 5000) + '\n</tool_result>');
 }
 
@@ -561,8 +645,9 @@ function askApproval(tool, a, g, label) {
     return new Promise(res => {
         const always = g.level === 'always', c = mk('op-c', '<b></b><pre dir="auto"></pre><div class="op-r"><button class="y"></button><button class="n"></button></div>');
         const f = page && (page.fields || []).find(x => String(x.ref) === String(a.ref));
-        c.querySelector('b').textContent = g.again ? (OUT[tool] ? L('Just checking: do you want me to do this now?', 'רק מוודא: לעשות את זה עכשיו?') : L('Careful: I already pressed this once. Press again?', 'רגע, כבר לחצתי על זה פעם אחת. ללחוץ שוב?')) : always ? L('This one needs your OK every time', 'על זה אני שואל כל פעם') : L('Just need your OK once', 'צריך אישור חד-פעמי');
+        c.querySelector('b').textContent = g.again ? (OUT[tool] ? L('Just checking: do you want me to do this now?', 'רק מוודא: לעשות את זה עכשיו?') : L('Careful: I already pressed this once. Press again?', 'רגע, כבר לחצתי על זה פעם אחת. ללחוץ שוב?')) : tool === 'schedule' ? L('OK to do this on my own, on schedule?', 'לאשר לי לעשות את זה לבד, לפי הלוח?') : always ? L('This one needs your OK every time', 'על זה אני שואל כל פעם') : L('Just need your OK once', 'צריך אישור חד-פעמי');
         c.querySelector('pre').textContent = tool === 'send_email' ? L('Email to ', 'מייל אל ') + a.to + '\n' + (a.subject || '') + '\n\n' + (a.body || '')
+            : tool === 'schedule' ? a.title + '\n' + (schedSpec(a) ? schedText({ sched: schedSpec(a) }) : '') + '\n' + ([].concat(a.send_to || []).length ? L('Will email: ', 'ישלח מייל אל: ') + [].concat(a.send_to).join(', ') + '\n' : '') + (a.can_add_events ? L('Can add to your calendar', 'יוכל להוסיף ליומן') + '\n' : '') + '\n' + (a.task || '')
             : tool === 'whatsapp' ? L('WhatsApp to ', 'וואטסאפ אל ') + a.to + '\n\n' + (a.message || '')
             : tool === 'add_event' ? L('Calendar: ', 'ליומן: ') + a.title + '\n' + String(a.start || '').replace('T', ' ') + (a.location ? '\n' + a.location : '')
             : label + '\n' + L('Button: ', 'כפתור: ') + ((f && f.label) || a.label || a.key || '?') + '\n' + L('Site: ', 'אתר: ') + hostOf(page && page.url) + '\n' + ((page && page.title) || '');
@@ -575,9 +660,9 @@ function askApproval(tool, a, g, label) {
 }
 function googleCard(kind) {
     const old = $('.op-gg'); if (old) old.remove(); const c = put(mk('op-c op-gg', '<b></b><div class="op-r"><button class="y"></button></div>'));
-    c.firstChild.textContent = kind === 'cal' ? L('To add to your calendar, connect Google Calendar', 'כדי להוסיף ליומן צריך לחבר את יומן Google') : L('To reach your email and calendar, connect Google', 'כדי להגיע למייל וליומן צריך לחבר Google');
+    c.firstChild.textContent = kind === 'bg' ? L('To check email and calendar while the app is closed, connect Google', 'כדי לבדוק מייל ויומן גם כשהאפליקציה סגורה, צריך לחבר Google') : kind === 'cal' ? L('To add to your calendar, connect Google Calendar', 'כדי להוסיף ליומן צריך לחבר את יומן Google') : L('To reach your email and calendar, connect Google', 'כדי להגיע למייל וליומן צריך לחבר Google');
     const y = c.querySelector('.y'); y.textContent = L('Connect Google', 'חבר Google');
-    y.onclick = async () => { try { await (kind === 'cal' ? _gcalConnect(true) : _googleConnect(true)); c.remove(); const go = () => busy ? setTimeout(go, 500) : run('[system] Google is connected now. Continue with what the user last asked for.'); go(); } catch (e) { y.textContent = L('Did not connect, try again', 'לא התחבר, נסה שוב'); } };
+    y.onclick = async () => { try { await (srv && srv.secret ? connectBg() : kind === 'cal' ? _gcalConnect(true) : _googleConnect(true)); c.remove(); const go = () => busy ? setTimeout(go, 500) : run('[system] Google is connected now. Continue with what the user last asked for.'); go(); } catch (e) { y.textContent = L('Did not connect, try again', 'לא התחבר, נסה שוב'); if (e.message === 'no-refresh') { const q = document.createElement('pre'); q.textContent = L('Google did not give a permanent permission. Remove BIRGSOL at myaccount.google.com/permissions and connect again.', 'Google לא נתן הרשאה קבועה. הסר את BIRGSOL ב-myaccount.google.com/permissions וחבר שוב.'); c.insertBefore(q, c.lastChild); } } };
 }
 function composer() { if (!el) return; const g = $('.op-go'), has = $('textarea').value.trim() || attach, st = busy && !has; g.textContent = st ? '■' : '↑'; g.disabled = !st && !has; const t = st ? L('Stop', 'עצור') : L('Send', 'שלח'); g.title = t; g.setAttribute('aria-label', t); }
 function showAttach() { $('.op-at').classList.toggle('on', !!attach); if (attach) $('.op-at img').src = attach; composer(); }
@@ -616,6 +701,12 @@ function menu() {
             s.firstChild.textContent = { bad: L('Wrong password.', 'הסיסמה לא נכונה.'), locked: L('Too many attempts. Try again in 10 minutes.', 'יותר מדי ניסיונות. נסה שוב בעוד 10 דקות.'), 'no-password': L('This account has no BIRGSOL password (Google sign-in).', 'לחשבון הזה אין סיסמת BIRGSOL (כניסה עם Google).'), 'not-admin': L('This account is not in the server admin list (AUTH_ADMINS).', 'החשבון הזה לא ברשימת המנהלים בשרת (AUTH_ADMINS).'), 'unknown op': L('The Worker has not been updated yet.', 'ה-Worker עוד לא עודכן.') }[r.error] || L('Could not connect. Try again.', 'לא הצלחתי להתחבר. נסה שוב.');
         }, true);
     }
+    if (token() && srv) {
+        const q = sec(srv.google ? L('Google is connected for background work ✓', 'Google מחובר גם לעבודה ברקע ✓') : srv.secret ? L('Let me check email and calendar while the app is closed.', 'תן לי לבדוק מייל ויומן גם כשהאפליקציה סגורה.') : L('Background email and calendar need GOOGLE_CLIENT_SECRET in the Worker.', 'כדי לבדוק מייל ויומן ברקע צריך להוסיף GOOGLE_CLIENT_SECRET ב-Worker.'));
+        if (srv.google) btn(q, L('Disconnect', 'נתק'), async () => { await api('opes-goff', { token: token() }); await status(); menu(); }); else if (srv.secret) btn(q, L('Connect Google', 'חבר Google'), async x => { try { await connectBg(); menu(); } catch (e) { x.textContent = L('Did not connect, try again', 'לא התחבר, נסה שוב'); } }, true);
+        if ('Notification' in root && Notification.permission !== 'granted') { const n = sec(Notification.permission === 'denied' ? L('Notifications are blocked in this browser. Allow them from the icon next to the address bar, then refresh.', 'ההתראות חסומות בדפדפן הזה. אפשר אותן מהסמל שליד שורת הכתובת ורענן.') : L('Turn on notifications so I can reach you when the app is closed.', 'הפעל התראות כדי שאוכל להגיע אליך כשהאפליקציה סגורה.')); if (Notification.permission === 'default') btn(n, L('Turn on notifications', 'הפעל התראות'), async () => { await subscribe(true); menu(); }, true); }
+        const tj = srv.jobs.filter(j => j.kind === 'task'); if (tj.length) { const t = sec(L('Scheduled tasks', 'משימות מתוזמנות')); tj.forEach(j => { const w = mk('op-fc', '<span dir="auto"></span>'); w.firstChild.textContent = j.title + ' · ' + schedText(j); btn(w, L('Cancel', 'בטל'), async () => { const x = await api('opes-jobdel', { token: token(), id: j.id }); if (x.ok) { srv.jobs = x.jobs; w.remove(); } }); t.appendChild(w); }); }
+    }
     const live = S.facts.filter(f => !f.del), m = sec(live.length ? L('What I remember about you', 'מה אני זוכר עליך') : L('I have not saved anything about you yet.', 'עוד לא שמרתי עליך כלום.'));
     live.slice(-60).reverse().forEach(f => { const r = mk('op-fc', '<span dir="auto"></span>'); r.firstChild.textContent = f.t; btn(r, L('Delete', 'מחק'), () => { f.del = 1; f.t = ''; save(); r.remove(); }); m.appendChild(r); });
     const ap = Object.keys(S.appr); if (ap.length) { const s = sec(L('One-time approvals you gave: ', 'אישורים חד-פעמיים שנתת: ') + ap.length); btn(s, L('Reset approvals', 'אפס אישורים'), () => { S.appr = {}; S.apprClearedAt = Date.now(); save(); menu(); }); }
@@ -633,11 +724,11 @@ async function open() {
     if (!allowed() || isOpen) return; if (!el) build();
     if (owner !== currentUser) await loadUser(currentUser); else sync();
     isOpen = true; el.classList.add('on'); try { root.history.pushState({ opes: 1 }, ''); } catch (e) {}
-    render(); work(''); if (busy) typing(true); hello(); blink(); clearInterval(idleT); idleT = setInterval(blink, 60000);
+    render(); work(''); if (busy) typing(true); hello(); blink(); clearInterval(idleT); idleT = setInterval(blink, 60000); clearInterval(bgT); bgT = setInterval(bgTick, 3000);
     if (matchMedia('(pointer:fine)').matches) $('textarea').focus();
     setTimeout(() => daily().catch(() => {}), 1500);
 }
-function close() { if (!isOpen) return; isOpen = false; el.classList.remove('on'); clearInterval(idleT); if (sr) sr.stop(); el.querySelectorAll('video').forEach(v => v.pause()); }
+function close() { if (!isOpen) return; isOpen = false; el.classList.remove('on'); clearInterval(idleT); clearInterval(bgT); if (sr) sr.stop(); el.querySelectorAll('video').forEach(v => v.pause()); }
 function history_back() { if (root.history.state && root.history.state.opes) root.history.back(); else close(); }
 root.addEventListener('popstate', close);
 
@@ -652,5 +743,8 @@ function gateUI() {
 /* התחברות רגילה עם סיסמה → הסנכרון נדלק לבד */
 if (typeof _authWorker === 'function') { const orig = _authWorker; root._authWorker = async function (op, d) { const r = await orig(op, d); if (op === 'auth-login' && r && r.ok && ADMIN_USERS.includes(d.user)) api('opes-login', { user: d.user, pass: d.pass }).then(x => { if (x.ok) { localStorage.setItem('opes_tok_' + d.user, x.token); if (owner === d.user) sync(); } }).catch(() => {}); return r; }; }
 setInterval(gateUI, 1500); gateUI();
+/* לחיצה על התראה פותחת את Opes; הודעת דחיפה כשהאפליקציה פתוחה מושכת מיד את התוצאה */
+try { navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'opes-push') setTimeout(sync, 1500); if (e.data === 'opes-open') open(); }); } catch (e) {}
+if (location.hash === '#opes') { const t = setInterval(() => { if (allowed()) { clearInterval(t); root.history.replaceState(null, '', location.pathname + location.search); open(); } }, 400); setTimeout(() => clearInterval(t), 20000); }
 root.OPES = { open, close };
 })(typeof window !== 'undefined' ? window : globalThis);
