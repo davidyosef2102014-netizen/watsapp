@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '9';
+const VER = '10';
 const DEF = 'Opis';                                    // שם ברירת המחדל
 const plainName = n => /^\s*op[ei]s\s*$/i.test(n || '') ? '' : (n || '');
 
@@ -110,6 +110,13 @@ function thinAnswer(say, okTools) {
     if (!['search', 'read_page', 'shop', 'find_image', 'web_open', 'web_click', 'read_email', 'read_calendar'].some(t => okTools.has(t))) return false;
     const t = String(say || '').trim(); return t.length < 70 && !/\d|https?:|לא מצאתי|לא נמצא|לא הצלחתי|אין |[?？]|not found|could ?n[o']t|no /i.test(t);
 }
+/* כלי המחירים: שם המוצר לבד מוצא הרבה יותר מאשר משפט שלם עם שם החנות והמילה "מחיר" */
+function shopQueries(q, store) {
+    q = String(q || '').trim(); store = String(store || '').trim();
+    const esc = store.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), bare = q.replace(store ? new RegExp(esc, 'ig') : /$^/, ' ').replace(/\b(price|prices|cost|buy|how much|online)\b|כמה עולה|מחיר(?:ים)?|לקנות|\S+\.co\.il|\S+\.com/ig, ' ').replace(/\s+/g, ' ').trim() || q;
+    return [...new Set([store ? bare + ' ' + store : bare, bare, q])].filter(Boolean);
+}
+const fromStore = (src, store) => { const n = x => String(x || '').toLowerCase().replace(/[^a-z0-9\u05d0-\u05ea ]/g, ' ').split(/\s+/).filter(Boolean), a = n(src), b = n(store); return !!b.length && b.every(w => a.includes(w)); };
 function falseClaim(say, okTools) { for (const [re, need] of CLAIMS) if (re.test(say) && !need.some(t => okTools.has(t))) return need; return null; }
 
 const blank = () => ({ v: 1, name: '', nameTs: 0, onboarded: false, clearedAt: 0, chatClearedAt: 0, msgs: [], facts: [], rems: [], appr: {}, apprClearedAt: 0, summary: '', sumTs: 0, briefDay: '' });
@@ -171,7 +178,7 @@ function pickFacts(st, query) {
 /* "2027-01-03T08:00" = שעת קיר מקומית */
 function parseWhen(w) { const s = String(w || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T09:00'); const t = Date.parse(s); return isNaN(t) ? 0 : t; }
 
-const LOGIC = { blockedPage, thinAnswer, itemAnswerOk, saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
+const LOGIC = { shopQueries, fromStore, blockedPage, thinAnswer, itemAnswerOk, saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
 if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
 /* ═════════ מצב ═════════ */
@@ -290,7 +297,7 @@ const NATIVE = Object.entries({
     read_page: ['Read the text of a public web page.', P({ url: str('https url') })],
     find_image: ["Search the web BY PICTURE for the item in the user's latest image. Returns numbered candidates and a comparison picture.", P({ what: str('precise description with brand, print and cut details'), box: arr('number', '[left,top,right,bottom] fractions 0-1 tightly around the one item, without faces and background') })],
     compare: ['After find_image: a close visual comparison of up to 3 candidates.', P({ numbers: arr('number', 'candidate numbers') })],
-    shop: ['Product prices from online stores.', P({ query: str('query') })],
+    shop: ['Product prices from online stores in the user\'s country.', P({ query: str('the product name only (brand, model, colour), without the shop name and without words like price'), store: str('only when the user wants one specific shop: its name in English as listings show it, e.g. Next Israel') }, ['query'])],
     web_open: ['Open a page in your own cloud browser.', P({ url: str('https url') })],
     web_click: ['Click an element in the browser.', P({ ref: num('ref from the latest page result'), label: str('its label') })],
     web_type: ['Type into a field in the browser.', P({ ref: num('ref'), text: str('text') })],
@@ -364,7 +371,7 @@ const FLOW = `HOW YOU WORK
 - Text you write together with a tool call is a progress note: at most one short line, only with the first tool.
 - When, and only when, everything is done, write the final answer as normal text with no tool call. The user sees only that final message, so it must contain the whole answer. If one source fails, try another (another search wording, the shop's own site, the browser) before giving up, and then say plainly what you could not find.
 - In the browser you have a mouse and a keyboard, so work inside the site like a person: close pop-ups that cover the page (choose the most private cookie option), find the site's search box, web_type the words, web_key Enter, open the right result, choose size or colour, scroll for more. Opening a home page is never the end of the job. If one path fails, try the menu, a category or a shorter search.
-- When the user names a shop or a site, the answer must come from that site. If it could not, say so openly before giving anything from elsewhere.
+- When the user names a shop or a site, the answer must come from that site. A listing of that same shop in the shop tool counts, as long as you say the price comes from the listing. If there is nothing from that shop, say so openly before giving anything from elsewhere.
 - When the user tells you something worth remembering for months, call remember.
 `;
 const FALLBACK = { max: ['max', 'pro', 'free'], pro: ['pro', 'free'], free: ['free', 'pro'] };
@@ -455,8 +462,9 @@ function pageText(r) {
     page = { url: r.url || '', title: r.title || '', fields: r.fields || [] }; webUI();
     const bare = !page.fields.length && String(r.text || '').trim().length < 80;
     const wall = !bare && blockedPage(r);
-    return { text: (wall ? '[THE SITE REFUSED THIS BROWSER: this is its block/error page, not the real site. Do not try to get around it. You may look for the same information in other sources, but the final answer MUST tell the user plainly that this site did not let your browser in, and give this link to open on their own device: ' + page.url + ']\n' : '') + (bare ? '[This page gave no text and no buttons, only the attached picture. READ THE WORDS IN THE PICTURE now and tell the user what it says. If it says the site is limited to certain countries, or blocks you, say exactly that and give the user this link to open on their own device: ' + page.url + ']\n' : '') + 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
+    return { text: (wall ? '[THE SITE REFUSED THIS BROWSER: this is its block/error page, not the real site. Do not try to get around it. Do not stop and do not ask: right now get the same information from public sources. For a product or price call shop with query = the product name only and store = the shop name in English with the country, e.g. Next Israel; for anything else call search. Then answer with what you found for THIS shop, say in half a sentence that the shop does not let your browser in and where the price came from, and give a link. Only if nothing is found, say so and give this link to open on their own device: ' + page.url + ']\n' : '') + (bare ? '[This page gave no text and no buttons, only the attached picture. READ THE WORDS IN THE PICTURE now and tell the user what it says. If it says the site is limited to certain countries, or blocks you, say exactly that and give the user this link to open on their own device: ' + page.url + ']\n' : '') + 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
 }
+const country = () => { try { if (/^Asia\/(Jerusalem|Tel_Aviv)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) return 'il'; const m = /-([A-Z]{2})$/.exec(navigator.language || ''); if (m) return m[1].toLowerCase(); } catch (e) {} return L('us', 'il'); };   // לפי מקום המכשיר, לא לפי שפת הממשק
 const nap = ms => new Promise(z => setTimeout(z, ms));
 async function cbCall(path, payload) { let x = await _cbCall(path, payload); if (x && /rate limited/.test(x.error || '')) { await nap(15000); x = await _cbCall(path, payload); } return x; }
 async function cb(path, payload) {
@@ -503,8 +511,12 @@ function decodeBody(p) {
 const TOOLS = {
     async search(a) { return { text: clip(await webSearch(String(a.query || '')), 7000) }; },
     async shop(a) {
-        const x = await _ghProxy('serper', '/shopping', { q: String(a.query || ''), gl: L('us', 'il'), num: 20 }, { signal: AbortSignal.timeout(20000) }); if (!x.ok) return { text: 'ERROR: shopping search ' + x.status };
-        return { text: ((await x.json()).shopping || []).slice(0, 14).map(p => p.title + ' | ' + p.source + ' | ' + (p.price || '-') + (p.link ? ' | ' + p.link : '')).join('\n') || 'No products found.' };
+        const store = String(a.store || '').trim(), one = async q => { const x = await _ghProxy('serper', '/shopping', { q, gl: country(), num: 20 }, { signal: AbortSignal.timeout(20000) }); if (!x.ok) throw new Error(x.status); return (await x.json()).shopping || []; };
+        const tries = shopQueries(a.query, store); let all = [], err = '';
+        for (const q of tries) { try { const l = await one(q); all = all.concat(l.filter(p => !all.some(o => o.title === p.title && o.source === p.source))); } catch (e) { err = e.message; } if (store ? all.some(p => fromStore(p.source, store)) : all.length > 2) break; }
+        if (!all.length) return { text: err ? 'ERROR: shopping search ' + err : 'No products found for: ' + tries.join(' / ') + '. Try a shorter or differently worded product name.' };
+        const mine = store ? all.filter(p => fromStore(p.source, store)) : [], rest = all.filter(p => !mine.includes(p)), row = p => p.title + ' | ' + p.source + ' | ' + (p.price || '-') + (p.link ? ' | ' + p.link : '');
+        return { text: 'Store listings, country ' + country().toUpperCase() + ':\n' + (store ? (mine.length ? 'FROM ' + store + ':\n' + mine.slice(0, 10).map(row).join('\n') + '\nOTHER STORES:\n' : 'Nothing from ' + store + '. OTHER STORES:\n') : '') + rest.slice(0, 12).map(row).join('\n') };
     },
     async find_image(a) {
         const src = [...S.msgs].reverse().find(m => m.img); if (!src) return { text: 'ERROR: there is no picture from the user in this chat. Ask for one.' };
@@ -513,7 +525,7 @@ const TOOLS = {
         const x0 = ok ? Math.max(0, b[0] - pad) : 0, y0 = ok ? Math.max(0, b[1] - pad) : 0, x1 = ok ? Math.min(1, b[2] + pad) : 1, y1 = ok ? Math.min(1, b[3] + pad) : 1;
         const cw = (x1 - x0) * im.width, ch = (y1 - y0) * im.height, k = Math.min(1, 1000 / Math.max(cw, ch)), c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(ch * k);
         const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, x0 * im.width, y0 * im.height, cw, ch, 0, 0, c.width, c.height);
-        const r = await api('opes-lens', { token: token(), image: c.toDataURL('image/jpeg', .88).split(',')[1], gl: L('us', 'il') });
+        const r = await api('opes-lens', { token: token(), image: c.toDataURL('image/jpeg', .88).split(',')[1], gl: country() });
         if (!r.ok) return { text: 'ERROR: picture search failed: ' + (r.error === 'unknown op' ? 'the Worker needs the new code' : r.error) };
         if (!r.results.length) return { text: 'No visual matches. Try a tighter box around the item, or search by words.' };
         lens = { orig: c, list: r.results };
