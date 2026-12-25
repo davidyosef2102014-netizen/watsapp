@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
 
         setContentView(_swipe);
         if (savedInstanceState == null) {
-            web.loadUrl(URL + "?t=" + System.currentTimeMillis()); // cache-bust — גרסה אחרונה בכל פתיחה
+            web.loadUrl(URL + "?t=" + System.currentTimeMillis() + (getIntent() != null && getIntent().getBooleanExtra("opes", false) ? "#opes" : "")); // cache-bust — גרסה אחרונה בכל פתיחה
             _notify("BIRGSOL AI", "מוכן לעזור לך — סוכן, קוד ותמונות"); // התראת-פתיחה (יכולת נייטיב גלויה)
         }
         _checkForUpdate(); // 🔄 מעדכן-פנימי — בודק אם יש APK חדש ומציע להתקין (בלי Play Store)
@@ -244,7 +244,19 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public boolean canSchedule() { return true; }
+        // 🐶 Opes: הודעה עם הפנים שלו, והפעלת/כיבוי הבדיקה ברקע (מקבל אסימון, אף פעם לא סיסמה)
+        @JavascriptInterface
+        public void opesShow(String title, String body) { OpesSync.notify(MainActivity.this, OpesSync.CH_MSG, title, body, (int) (System.currentTimeMillis() % 1000000)); }
+        @JavascriptInterface
+        public void opesStart(String token) { OpesSync.start(getApplicationContext(), token); }
+        @JavascriptInterface
+        public void opesStop() { OpesSync.stop(getApplicationContext()); }
     }
+
+    @Override protected void onResume() { super.onResume(); OpesSync.visible = true; }
+    @Override protected void onPause() { OpesSync.visible = false; super.onPause(); }
+    // לחיצה על התראה של Opes כשהאפליקציה כבר פתוחה
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (i != null && i.getBooleanExtra("opes", false) && web != null) web.evaluateJavascript("window.OPES&&OPES.open()", null); }
 
     // 📴 מסך-אופליין נייטיב עם כפתור "נסה שוב" — תכונה נייטיב אמיתית (לא webview-מעטפת)
     private void showOfflineScreen() {

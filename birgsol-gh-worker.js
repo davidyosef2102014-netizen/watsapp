@@ -1103,6 +1103,14 @@ async function opesTick(env, now) {
 /* פעולות מהאפליקציה — אחרי שהאסימון נבדק. u = המשתמש המאומת */
 async function opesOps(env, u, op, body) {
   if (op === 'opes-status') return { ok: true, secret: !!env.GOOGLE_CLIENT_SECRET, google: !!(await env.OTP_KV.get('opesg:' + u)), vapid: (await opVapid(env)).pub, jobs: await opJson(env, 'opesjobs:' + u, []) };
+  // 📱 בדיקה קלה מהטלפון: רק תוצאות של עבודת רקע, תזכורות קרובות ומתי לבדוק שוב
+  if (op === 'opes-peek') {
+    const d = (await opJson(env, 'opes:' + u, { data: null })).data || {}, now = Date.now(), since = Number(body.since) || now, jobs = await opJson(env, 'opesjobs:' + u, []);
+    return { ok: true, name: d.name || 'Opes',
+      msgs: (d.msgs || []).filter(m => m.r === 'a' && String(m.id).startsWith('bg') && m.ts > since).slice(-5).map(m => ({ id: m.id, ts: m.ts, t: String(m.t).replace(/[*_#`]/g, '').slice(0, 600) })),
+      rems: (d.rems || []).filter(r => !r.done && r.at > now && r.at < now + 30 * 86400000).sort((x, y) => x.at - y.at).slice(0, 20).map(r => ({ id: r.id, text: r.text, at: r.at })),
+      next: jobs.filter(j => j.kind === 'task' && j.next > now).map(j => j.next).sort((x, y) => x - y).slice(0, 3) };
+  }
   if (op === 'opes-google') {
     if (!env.GOOGLE_CLIENT_SECRET) return { ok: false, error: 'no-secret' };
     const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(body.code || ''), client_id: OPES_GCID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: 'postmessage', grant_type: 'authorization_code' }) }), j = await r.json().catch(() => ({}));

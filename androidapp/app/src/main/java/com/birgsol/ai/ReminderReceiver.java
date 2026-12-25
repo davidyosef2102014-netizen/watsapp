@@ -38,6 +38,8 @@ public class ReminderReceiver extends BroadcastReceiver {
             String id    = intent.getStringExtra("id");
             if (title == null) title = "BIRGSOL GO";
             if (body == null) body = "";
+            // 🐶 תזכורת של Opes → הפנים שלו + מוזיקת BIRGSOL
+            if (id != null && id.startsWith("op")) { OpesSync.notify(ctx, OpesSync.CH_REM, title, body, id.hashCode()); removePref(ctx, id); return; }
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
                 // יוצרים את הערוץ שוב ליתר ביטחון (התהליך עלול להיות מת כשהאזעקה יורה)

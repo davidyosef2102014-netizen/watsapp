@@ -10,17 +10,30 @@ android {
         applicationId 'com.birgsol.ai'
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName '4.1'
+        versionCode 8
+        versionName '4.2'
     }
 
     buildFeatures {
         buildConfig true
     }
 
+    // חתימה קבועה (מ-GitHub Secrets) → עדכונים מותקנים בלי להסיר את האפליקציה. בלי הסודות: בנייה לבדיקה בלבד.
+    signingConfigs {
+        birgsol {
+            if (System.getenv('BIRGSOL_KEYSTORE')) {
+                storeFile file(System.getenv('BIRGSOL_KEYSTORE'))
+                storePassword System.getenv('BIRGSOL_STORE_PASS')
+                keyAlias System.getenv('BIRGSOL_KEY_ALIAS')
+                keyPassword System.getenv('BIRGSOL_KEY_PASS') ?: System.getenv('BIRGSOL_STORE_PASS')
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.birgsol
         }
     }
 
