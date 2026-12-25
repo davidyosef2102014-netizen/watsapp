@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '8';
+const VER = '9';
 const DEF = 'Opis';                                    // שם ברירת המחדל
 const plainName = n => /^\s*op[ei]s\s*$/i.test(n || '') ? '' : (n || '');
 
@@ -32,12 +32,13 @@ function gate(tool, a, page, modelSensitive) {
         if (/^\d{13,19}$/.test(digits)) return { level: 'refuse' };
         return { level: 'none' };
     }
+    if (tool === 'web_drag') return modelSensitive || RE_MONEY.test(label) || RE_PAYURL.test(page.url || '') ? { level: 'always' } : { level: 'none' };
     if (tool === 'web_click' || tool === 'web_key') {
         const enter = tool === 'web_key' && /enter/i.test(a.key || '');
         if (tool === 'web_key' && !enter) return { level: 'none' };
         const link = /link/i.test(f.kind || '');
+        if (tool === 'web_click' && !f.ref) return { level: 'none' };              // ref לא קיים בדף: web_click עצמו מסרב ללחוץ
         if (modelSensitive) return { level: 'always' };
-        if (tool === 'web_click' && !f.ref) return { level: 'always' };            // לחיצה על משהו לא מזוהה — לא מנחשים
         if (RE_MONEY.test(label) && !(link && label.length > 60)) return { level: 'always' };
         if (RE_PAYURL.test(page.url || '') && !link) return { level: 'always' };
         if (RE_COMMIT.test(label)) return { level: 'once', key: 'web:' + hostOf(page.url) };
@@ -104,6 +105,11 @@ function emptyPromise(say) {
 }
 /* "לא הצלחתי לפתוח את האתר" בלי שבכלל ניסה */
 const saysCouldNotOpen = t => /(לא הצלחתי|לא הצליח לי|לא יכולתי) (לפתוח|להיכנס|לגשת|לטעון)|(could ?n[o']t|was ?n[o']t able to|unable to) (open|access|load|reach)/i.test(String(t || ''));
+/* חיפש/קרא דף, וחזר עם שורה קצרה בלי מספר, קישור או "לא מצאתי" → זו לא תשובה */
+function thinAnswer(say, okTools) {
+    if (!['search', 'read_page', 'shop', 'find_image', 'web_open', 'web_click', 'read_email', 'read_calendar'].some(t => okTools.has(t))) return false;
+    const t = String(say || '').trim(); return t.length < 70 && !/\d|https?:|לא מצאתי|לא נמצא|לא הצלחתי|אין |[?？]|not found|could ?n[o']t|no /i.test(t);
+}
 function falseClaim(say, okTools) { for (const [re, need] of CLAIMS) if (re.test(say) && !need.some(t => okTools.has(t))) return need; return null; }
 
 const blank = () => ({ v: 1, name: '', nameTs: 0, onboarded: false, clearedAt: 0, chatClearedAt: 0, msgs: [], facts: [], rems: [], appr: {}, apprClearedAt: 0, summary: '', sumTs: 0, briefDay: '' });
@@ -165,7 +171,7 @@ function pickFacts(st, query) {
 /* "2027-01-03T08:00" = שעת קיר מקומית */
 function parseWhen(w) { const s = String(w || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T09:00'); const t = Date.parse(s); return isNaN(t) ? 0 : t; }
 
-const LOGIC = { itemAnswerOk, saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
+const LOGIC = { blockedPage, thinAnswer, itemAnswerOk, saysCouldNotOpen, badDate, emptyPromise, schedSpec, needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
 if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
 /* ═════════ מצב ═════════ */
@@ -277,20 +283,65 @@ function brainId() {
     return currentTier === 'pro' ? 'pro' : 'free';
 }
 const splitUrl = u => { const m = String(u).match(/^data:([^;]+);base64,(.+)$/); return m ? { mime: m[1], b64: m[2] } : null; };
-// תשובה מובנית ל-Claude: חובה למלא שדות (בטקסט חופשי עם חשיבה הוא שלח לפעמים תבנית ריקה)
-const ACT = { name: 'act', description: 'Your one and only way to respond: talk to the user and/or run one tool.', input_schema: { type: 'object', properties: { say: { type: 'string', description: 'Message shown to the user. Must not be empty when tool is "none".' }, tool: { type: 'string', description: 'Tool name to run now, or "none" when say is the final answer.' }, args: { type: 'object', description: 'Arguments for the tool', additionalProperties: true }, status: { type: 'string' }, sensitive: { type: 'boolean' }, remember: { type: 'array', items: { type: 'string' } } }, required: ['say', 'tool'] } };
+/* כלים בפורמט הטבעי של Claude: הוא ממשיך לבד מכלי לכלי, ומסיים רק כשהוא כותב תשובה */
+const P = (props, req) => ({ props, req: req || Object.keys(props) }), str = d => ({ type: 'string', description: d }), num = d => ({ type: 'number', description: d }), arr = (t, d) => ({ type: 'array', items: { type: t }, description: d });
+const NATIVE = Object.entries({
+    search: ['Live web search. For anything current: weather, prices, news, opening hours, shops.', P({ query: str('query') })],
+    read_page: ['Read the text of a public web page.', P({ url: str('https url') })],
+    find_image: ["Search the web BY PICTURE for the item in the user's latest image. Returns numbered candidates and a comparison picture.", P({ what: str('precise description with brand, print and cut details'), box: arr('number', '[left,top,right,bottom] fractions 0-1 tightly around the one item, without faces and background') })],
+    compare: ['After find_image: a close visual comparison of up to 3 candidates.', P({ numbers: arr('number', 'candidate numbers') })],
+    shop: ['Product prices from online stores.', P({ query: str('query') })],
+    web_open: ['Open a page in your own cloud browser.', P({ url: str('https url') })],
+    web_click: ['Click an element in the browser.', P({ ref: num('ref from the latest page result'), label: str('its label') })],
+    web_type: ['Type into a field in the browser.', P({ ref: num('ref'), text: str('text') })],
+    web_select: ['Choose an option in a dropdown.', P({ ref: num('ref'), text: str('option') })],
+    web_key: ['Press a key in the browser, e.g. Enter.', P({ key: str('key') })],
+    web_scroll: ['Scroll the browser page.', P({ dir: { type: 'string', enum: ['down', 'up'] } })],
+    web_hover: ['Move the mouse over an element without clicking, e.g. to open a menu.', P({ ref: num('ref') })],
+    web_drag: ['Press, move and release the mouse: move a slider, drag an item, pan a map. Start from a ref, or from x,y pixels in the 1280x800 picture.', P({ ref: num('ref to start from'), x: num('start x'), y: num('start y'), dx: num('pixels right, negative = left'), dy: num('pixels down, negative = up') }, ['dx', 'dy'])],
+    web_back: ['Go back to the previous page.', P({})],
+    web_look: ['Look at the current browser page again.', P({})],
+    read_email: ['Read Gmail messages.', P({ query: str('Gmail search syntax, e.g. is:unread') })],
+    send_email: ['Send an email. The app asks the user for approval by itself.', P({ to: str('address'), subject: str('subject'), body: str('body') })],
+    read_calendar: ['Read upcoming calendar events.', P({})],
+    add_event: ['Add a calendar event.', P({ title: str('title'), start: str('local YYYY-MM-DDTHH:MM'), end: str('local YYYY-MM-DDTHH:MM'), location: str('place') }, ['title', 'start'])],
+    whatsapp: ['Send a WhatsApp message.', P({ to: str('contact name or phone'), message: str('message') })],
+    remind: ['Set a reminder. Yours to set freely when it helps.', P({ text: str('what'), when: str('local YYYY-MM-DDTHH:MM'), in_minutes: num('instead of when: minutes from now') }, ['text'])],
+    schedule: ['Work to do later or repeatedly on your own, even when the app is closed.', P({ title: str('short title'), task: str('complete standalone instructions for your future self'), type: { type: 'string', enum: ['once', 'daily', 'weekly', 'every'] }, at: str('once: local YYYY-MM-DDTHH:MM'), in_minutes: num('once: minutes from now'), time: str('daily/weekly: HH:MM'), days: arr('number', 'weekly: 0=Sunday..6'), minutes: num('every: 30-1440'), send_to: arr('string', 'every email address the task must write to'), can_add_events: { type: 'boolean' } }, ['title', 'task', 'type'])],
+    list_schedules: ['List scheduled tasks.', P({})],
+    cancel_schedule: ['Cancel a scheduled task.', P({ id: str('id from list_schedules') })],
+    recall: ['Search everything you remember and all past conversations.', P({ query: str('query') })],
+    remember: ['Save new durable facts about the user worth keeping for months (people, preferences, plans, habits, important dates).', P({ facts: arr('string', 'each a full standalone sentence') })],
+    forget: ['Delete remembered facts, only when the user asks.', P({ query: str('what to forget') })],
+    set_name: ['Change your own name when the user picks one. Empty keeps the default.', P({ name: str('name') })]
+}).map(([name, [description, p]]) => ({ name, description, input_schema: { type: 'object', properties: Object.assign({}, p.props, { status: str("2-4 words in the user's language for what you are doing now, e.g. " + L('checking the price', 'בודק את המחיר')), sensitive: { type: 'boolean', description: 'true ONLY when this very step pays, buys, books or orders something, or is hard to undo. Opening links, searching, menus, filters and choosing a size are never sensitive' } }), required: p.req.concat('status') } }));
+const plainSay = t => { try { const o = JSON.parse(t); if (o && typeof o.say === 'string') return o.say; } catch (e) {} return t; };
+const dropThoughts = msgs => { let n = 0; msgs.forEach(m => { if (m.call && Array.isArray(m.call.raw)) { const k = m.call.raw.filter(b => !/thinking/.test(b.type)); n += m.call.raw.length - k.length; m.call.raw = k; } }); return n; };
+function toClaude(msgs) {
+    const out = [];
+    msgs.forEach((m, k) => {
+        const i = m.img && splitUrl(m.img), pic = i ? [{ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.b64 } }] : [];
+        const answered = m.call && msgs[k + 1] && msgs[k + 1].res === m.call.id, isRes = m.res && msgs[k - 1] && msgs[k - 1].call && msgs[k - 1].call.id === m.res;
+        if (answered) out.push({ role: 'assistant', content: m.call.raw });
+        else if (isRes) out.push({ role: 'user', content: [{ type: 'tool_result', tool_use_id: m.res, content: pic.concat([{ type: 'text', text: m.text || '.' }]) }] });
+        else { const t = (m.role === 'assistant' ? plainSay(m.text) : m.text) || ''; if (t.trim() || pic.length) out.push({ role: m.role, content: pic.concat([{ type: 'text', text: t.trim() ? t : '.' }]) }); }
+    });
+    return out;
+}
 /* msgs: [{role, text, img?}] */
 const BRAINS = {
     async max(sys, msgs, signal, plain) {
         const r = await _ghProxy('anthropic', '/v1/messages', {
-            model: 'claude-haiku-5-5', max_tokens: 4000, output_config: { effort: 'medium' }, ...(plain ? {} : { tools: [ACT], tool_choice: { type: 'tool', name: 'act' } }),
-            system: [{ type: 'text', text: sys }],
-            messages: msgs.map(m => { const i = m.img && splitUrl(m.img); return { role: m.role, content: i ? [{ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.b64 } }, { type: 'text', text: m.text || '.' }] : (m.text || '.') }; })
+            model: 'claude-haiku-5-5', max_tokens: 6000, output_config: { effort: 'medium' }, ...(plain ? {} : { tools: NATIVE, tool_choice: { type: 'auto', disable_parallel_tool_use: true } }),
+            system: [{ type: 'text', text: plain ? sys : sys.replace(/EVERY reply is ONE JSON[\s\S]*?\n(?=- "sensitive")/, FLOW).replace(/- "sensitive": true when[^\n]*\n/, '').replace(/\nTOOLS\n[\s\S]*?\nRULES\n/, '\nRULES\n').replace(/- One action per JSON\.[^\n]*\n/, '') }],
+            messages: toClaude(msgs)
         }, { signal });
+        if (r.status === 400 && dropThoughts(msgs)) return BRAINS.max(sys, msgs, signal, plain);      // רשת ביטחון: ממשיכים באותו מוח בלי המחשבות הישנות
         if (!r.ok) throw new Error('max ' + r.status);
         const j = await r.json(); try { _claudeTrack('claude-haiku-5-5', j.usage); } catch (e) {}
-        const act = (j.content || []).find(b => b.type === 'tool_use'); if (act && act.input) return act.input;
-        return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+        const say = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim(); if (plain) return say;
+        const u = (j.content || []).find(b => b.type === 'tool_use'); if (!u) return { say, tool: 'none' };
+        const { status, sensitive, ...args } = u.input || {}; return { say, tool: u.name, args, status, sensitive: sensitive === true, call: { id: u.id, name: u.name, input: u.input || {}, say, raw: j.content } };
     },
     async pro(sys, msgs, signal) {
         const r = await _ghProxy('gemini', '/v1beta/models/gemini-4-hydrogen:generateContent', {
@@ -308,15 +359,26 @@ const BRAINS = {
         return (await r.json()).choices?.[0]?.message?.content;      // לפעמים חוזר כאובייקט JSON מפוענח
     }
 };
+const FLOW = `HOW YOU WORK
+- Use your tools for anything you do or look up. After each result, keep going with the next tool until the request is completely done. Do not stop to say what should be checked next: check it.
+- Text you write together with a tool call is a progress note: at most one short line, only with the first tool.
+- When, and only when, everything is done, write the final answer as normal text with no tool call. The user sees only that final message, so it must contain the whole answer. If one source fails, try another (another search wording, the shop's own site, the browser) before giving up, and then say plainly what you could not find.
+- In the browser you have a mouse and a keyboard, so work inside the site like a person: close pop-ups that cover the page (choose the most private cookie option), find the site's search box, web_type the words, web_key Enter, open the right result, choose size or colour, scroll for more. Opening a home page is never the end of the job. If one path fails, try the menu, a category or a shorter search.
+- When the user names a shop or a site, the answer must come from that site. If it could not, say so openly before giving anything from elsewhere.
+- When the user tells you something worth remembering for months, call remember.
+`;
 const FALLBACK = { max: ['max', 'pro', 'free'], pro: ['pro', 'free'], free: ['free', 'pro'] };
 async function think(sys, msgs, signal, plain) {
     let last;
-    for (const b of FALLBACK[brainId()]) {
+    const chain = FALLBACK[brainId()]; let waits = 0;
+    for (let k = 0; k < chain.length; k++) { const b = chain[k];
         try {
             const out = await BRAINS[b](sys, msgs, AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(b === 'pro' ? 35000 : 50000)]) : signal, plain);
             if (out && (typeof out === 'object' || String(out).trim())) { try { quotaUse('token', _estTokens(typeof out === 'string' ? out : JSON.stringify(out)) + _estTokens(msgs[msgs.length - 1].text)); } catch (e) {} return out; }
             last = new Error(b + ' empty');
-        } catch (e) { if (signal.aborted) throw e; last = e; console.warn('[opes] brain', e.message); }
+        } catch (e) { if (signal.aborted) throw e; last = e;
+            if (/ 429$/.test(e.message) && waits++ < 4) { await nap(9000); if (signal.aborted) throw e; k--; continue; }
+            console.warn('[opes] brain', e.message); }
     }
     throw last || new Error('no brain');
 }
@@ -346,7 +408,7 @@ read_page {"url"} - read a public page.
 find_image {"what","box":[left,top,right,bottom]} - search the web BY PICTURE for the item in the user's latest image (clothes, shoes, furniture, product, place, artwork). "what" = precise description with brand/print/cut details you can see. "box" = fractions 0-1 tightly around the one item to find, leaving out faces and background. Returns numbered candidates plus one comparison picture: the ORIGINAL on top, candidates below by number.
 compare {"numbers":[1,4,7]} - after find_image: up to 3 candidates enlarged beside the original, to check the details.
 shop {"query"} - product prices from online stores.
-web_open {"url"} - open a page in your own cloud browser. web_click {"ref","label"} | web_type {"ref","text"} | web_select {"ref","text"} (dropdowns) | web_key {"key"} | web_scroll {"dir":"down"|"up"} | web_look {} - act there. ref numbers come from the latest page result.
+web_open {"url"} - open a page in your own cloud browser. web_click {"ref","label"} | web_type {"ref","text"} | web_select {"ref","text"} (dropdowns) | web_key {"key"} | web_scroll {"dir":"down"|"up"} | web_hover {"ref"} | web_drag {"ref","dx","dy"} | web_back {} | web_look {} - act there. ref numbers come from the latest page result.
 read_email {"query"} - Gmail search syntax, e.g. "is:unread". send_email {"to","subject","body"}.
 read_calendar {} | add_event {"title","start","end","location"} - local time YYYY-MM-DDTHH:MM.
 whatsapp {"to","message"} - contact name or phone number.
@@ -383,11 +445,17 @@ ${rems.length ? 'UPCOMING REMINDERS:\n' + rems.join('\n') : ''}${S.onboarded ? '
 const clip = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '\n…[cut]' : s; };
 const googleOk = k => { if (k === 'mail') return _googleConnected(); try { const t = JSON.parse(localStorage.getItem('birgsol_gcal_token') || '{}'); return !!(t.token && t.exp > Date.now() + 60000); } catch (e) { return false; } };
 const NEED_GOOGLE = 'NOT CONNECTED: Google is not connected. A connect button ("Connect Google" / "חבר Google") is now shown above your message; tell the user to tap it, naming it in their language. Do not call Google tools again in this turn.';
+/* דף חסימה/שגיאה של האתר עצמו: לא עוקפים, אומרים למשתמש */
+function blockedPage(r) {
+    const t = String((r && r.title) || '') + ' ' + String((r && r.text) || ''); if (t.trim().length > 1500 || ((r && r.fields) || []).length > 12) return false;
+    return /access denied|something went wrong|encountered a technical problem|unusual traffic|are you (?:a )?(?:human|robot)|verify (?:that )?you|not a robot|captcha|attention required|request (?:was |has been )?blocked|you have been blocked|pardon our interruption|403 forbidden|הגישה נדחתה|אינך רובוט/i.test(t);
+}
 function pageText(r) {
     if (/^data:image/.test(r.screenshot || '')) webShot = r.screenshot;
     page = { url: r.url || '', title: r.title || '', fields: r.fields || [] }; webUI();
     const bare = !page.fields.length && String(r.text || '').trim().length < 80;
-    return { text: (bare ? '[This page gave no text and no buttons, only the attached picture. READ THE WORDS IN THE PICTURE now and tell the user what it says. If it says the site is limited to certain countries, or blocks you, say exactly that and give the user this link to open on their own device: ' + page.url + ']\n' : '') + 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
+    const wall = !bare && blockedPage(r);
+    return { text: (wall ? '[THE SITE REFUSED THIS BROWSER: this is its block/error page, not the real site. Do not try to get around it. You may look for the same information in other sources, but the final answer MUST tell the user plainly that this site did not let your browser in, and give this link to open on their own device: ' + page.url + ']\n' : '') + (bare ? '[This page gave no text and no buttons, only the attached picture. READ THE WORDS IN THE PICTURE now and tell the user what it says. If it says the site is limited to certain countries, or blocks you, say exactly that and give the user this link to open on their own device: ' + page.url + ']\n' : '') + 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
 }
 const nap = ms => new Promise(z => setTimeout(z, ms));
 async function cbCall(path, payload) { let x = await _cbCall(path, payload); if (x && /rate limited/.test(x.error || '')) { await nap(15000); x = await _cbCall(path, payload); } return x; }
@@ -462,10 +530,13 @@ const TOOLS = {
     async read_page(a) { return { text: clip((await _exaContents(String(a.url || ''), 7000)) || 'ERROR: could not read this page', 7000) }; },
     async web_open(a) { const u = String(a.url || ''); if (!/^https?:\/\//i.test(u)) return { text: 'ERROR: url must start with https://' }; return cb('/goto', { url: u }); },
     async web_look() { return cb('/look', {}); },
-    async web_click(a) { return cb('/act', { action: 'click', ref: Number(a.ref) }); },
+    async web_click(a) { if (!(page && page.fields || []).some(x => String(x.ref) === String(a.ref))) return { text: 'ERROR: there is no element with ref ' + a.ref + ' on the current page. Nothing was clicked. Use web_look and pick a ref from the list.' }; return cb('/act', { action: 'click', ref: Number(a.ref) }); },
     async web_type(a) { return cb('/act', { action: 'type', ref: Number(a.ref), text: String(a.text || '') }); },
     async web_select(a) { return cb('/act', { action: 'select', ref: Number(a.ref), text: String(a.text || '') }); },
     async web_key(a) { return cb('/act', { action: 'key', key: String(a.key || 'Enter') }); },
+    async web_hover(a) { return cb('/act', { action: 'hover', ref: Number(a.ref) }); },
+    async web_drag(a) { return cb('/act', { action: 'drag', ref: a.ref ? Number(a.ref) : undefined, x: Number(a.x) || undefined, y: Number(a.y) || undefined, dx: Number(a.dx) || 0, dy: Number(a.dy) || 0 }); },
+    async web_back() { return cb('/act', { action: 'back' }); },
     async web_scroll(a) { return cb('/act', { action: 'scroll', dir: a.dir === 'up' ? 'up' : 'down' }); },
     async read_email(a) {
         
@@ -497,10 +568,11 @@ const TOOLS = {
     async list_schedules() { if (!await status()) return { text: 'ERROR: background work is not on yet.' }; return { text: srv.jobs.filter(j => j.kind === 'task').map(j => 'id ' + j.id + ' | ' + j.title + ' | ' + schedText(j) + ' | next ' + new Date(j.next).toLocaleString() + (j.to.length ? ' | emails ' + j.to.join(', ') : '')).join('\n') || 'No scheduled tasks.' }; },
     async cancel_schedule(a) { if (!await status()) return { text: 'ERROR: background work is not on yet.' }; if (!srv.jobs.some(j => j.id === a.id)) return { text: 'ERROR: no such id. Use list_schedules.' }; const x = await api('opes-jobdel', { token: token(), id: a.id }); if (x.ok) srv.jobs = x.jobs; return { text: x.ok ? 'CANCELLED' : 'ERROR: ' + x.error }; },
     async recall(a) { return { text: recall(S, a.query, 14).map(h => new Date(h.ts).toLocaleDateString() + ' ' + h.t).join('\n') || 'Nothing found in memory.' }; },
+    async remember(a) { const n = addFacts(a.facts); if (n) save(); return { text: n + ' facts saved.' }; },
     async forget(a) { const q = [...new Set(words(a.query))]; const hit = S.facts.filter(f => !f.del && score(q, f.t) >= Math.max(1, q.length * .6)); hit.forEach(f => { f.del = 1; f.t = ''; }); save(); return { text: hit.length + ' facts deleted.' }; },
     async set_name(a) { S.name = plainName(String(a.name || '').replace(/[<>\n]/g, '').trim().slice(0, 24)); S.nameTs = Date.now(); S.onboarded = true; save(); header(); return { text: 'Your name is now ' + nameOf() }; }
 };
-const QUIET = new Set(['set_name', 'recall', 'forget', 'list_schedules']);          // לא "עבודה" — בלי כרטיס משימות
+const QUIET = new Set(['set_name', 'recall', 'remember', 'forget', 'list_schedules']);          // לא "עבודה" — בלי כרטיס משימות
 const stepText = (t, a, d) => String(d.status || '').trim() || ({ search: L('Searching the web', 'מחפש באינטרנט'), read_page: L('Reading a page', 'קורא דף'), find_image: L('Searching by picture', 'מחפש לפי התמונה'), shop: L('Comparing prices', 'משווה מחירים'), compare: L('Comparing up close', 'משווה מקרוב'), web_open: L('Opening a site', 'פותח אתר'), read_email: L('Checking email', 'בודק מיילים'), send_email: L('Sending an email', 'שולח מייל'), read_calendar: L('Checking your calendar', 'בודק ביומן'), add_event: L('Adding to calendar', 'מוסיף ליומן'), whatsapp: 'WhatsApp', remind: L('Setting a reminder', 'שם תזכורת'), schedule: L('Scheduling', 'מתזמן'), cancel_schedule: L('Cancelling', 'מבטל תזמון') }[t] || L('Working on the site', 'עובד באתר'));
 
 /* ═════════ תזכורות ═════════ */
@@ -528,6 +600,7 @@ function tickRems() {
 
 /* ═════════ הסוכן ═════════ */
 function post(r, t, extra) { const m = Object.assign({ id: uid(), r, t, ts: Date.now() }, extra || {}); S.msgs.push(m); if (el) { bubble(m); down(); } save(); return m; }
+function addFacts(l) { let n = 0; (Array.isArray(l) ? l : []).slice(0, 6).forEach(f => { f = String(f || '').trim().slice(0, 400); if (f && !S.facts.some(x => x.t.toLowerCase() === f.toLowerCase())) { S.facts.push({ id: uid(), t: f, ts: Date.now() }); n++; } }); return n; }
 function history() {
     const h = S.msgs.slice(-24).map(m => m.act ? { role: 'user', text: '[app log, already completed, do not repeat] ' + m.act } : m.r === 'u' ? { role: 'user', text: m.t + (m.hadImg ? ' [an image was attached here earlier]' : ''), img: m.img } : { role: 'assistant', text: JSON.stringify({ say: m.t }) });
     const im = h.filter(m => m.img); im.slice(0, -2).forEach(m => { delete m.img; });
@@ -537,31 +610,32 @@ function history() {
 async function run(event) {
     if (busy) return; busy = true; abort = new AbortController(); const sig = abort.signal, me = owner;
     const lastU = [...S.msgs].reverse().find(m => m.r === 'u' && !m.act), query = event || (lastU ? lastU.t : '');
+    const sysRun = systemPrompt(query);            // קבוע לכל המשימה: המחשבות של Claude חתומות על ההוראות המדויקות
     const ctx = history(); if (event) ctx.push({ role: 'user', text: event });
     let card = null, retried = false, steps = 0, nudges = 0; let triedWeb = false, promises = 0; const okTools = new Set(), before = new Set(S.msgs.slice(-40).filter(m => m.act).map(m => m.tool)), clicked = new Set(); const t0 = Date.now(); inject = [];
     composer(); typing(true);
     try {
         for (;;) {
             if (steps >= 24 || Date.now() - t0 > 420000) ctx.push({ role: 'user', text: '[system] Step limit reached. Finish now with tool:null: say honestly what was done and what is left.' });
-            const raw = await think(systemPrompt(query), ctx, sig);
+            const raw = await think(sysRun, ctx, sig);
             if (sig.aborted || owner !== me) return;
             let d = parseDecision(raw);
             if (!d) {
                 if (!retried) { retried = true; ctx.push({ role: 'assistant', text: String(raw).slice(0, 2000) }, { role: 'user', text: '[system] That was not valid. Send the same thing again as ONE JSON object in the required format.' }); continue; }
                 d = { say: /^\s*[{[]/.test(String(raw)) ? L('Something got mixed up, can you say that again?', 'משהו התבלבל לי, אפשר להגיד שוב?') : String(raw), tool: null };
             }
-            (Array.isArray(d.remember) ? d.remember : []).slice(0, 6).forEach(f => { f = String(f || '').trim().slice(0, 400); if (f && !S.facts.some(x => x.t.toLowerCase() === f.toLowerCase())) S.facts.push({ id: uid(), t: f, ts: Date.now() }); });
+            addFacts(d.remember);
             const tool = d.tool && !/^(null|none)$/i.test(d.tool) ? String(d.tool) : '';
             if (!tool && !String(d.say || '').trim()) {            // לעולם לא שותקים
                 if (nudges++ < 2) { ctx.push({ role: 'user', text: '[system] Your reply was empty. The user is waiting. From the results above, answer now in "say" with everything they asked for (names, links, prices you really saw), or call the next tool.' }); continue; }
                 d.say = L('Sorry, I lost my train of thought 😅 Say that again?', 'סליחה, התבלבלתי לרגע 😅 תגיד לי שוב?');
             }
-            if (!tool && emptyPromise(d.say) && steps < 24) {                    // "בודק את המחיר" ואז עצירה — גם אחרי שכבר הופעל כלי
+            if (!tool && (emptyPromise(d.say) || thinAnswer(d.say, okTools)) && steps < 24) {                    // "בודק את המחיר" ואז עצירה — גם אחרי שכבר הופעל כלי
                 if (promises++ < 2) {
                     ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. You say you are still doing something, but you called no tool, so the work would stop here. Continue now: call the next tool. If you already have everything, write the complete final answer. If a detail is really missing, ask for it.' }); continue;
                 }
                 const res = ctx.filter(m => m.role === 'user' && /^<tool_result /.test(m.text)).slice(-6).map(m => clip(m.text, 4000)).join('\n\n');
-                if (res) { let full = ''; try { full = String(await think(FINISH(nameOf()), [{ role: 'user', text: 'THE USER SAID: ' + query + '\n\nRESULTS:\n' + res }], sig, true) || '').trim(); } catch (e) { if (sig.aborted) throw e; } if (sig.aborted || owner !== me) return; if (full && !emptyPromise(full)) d.say = full; }
+                if (res) { let full = ''; try { full = String(await think(FINISH(nameOf()), [{ role: 'user', text: 'THE USER SAID: ' + query + '\n\nRESULTS:\n' + res }], sig, true) || '').trim(); } catch (e) { if (sig.aborted) throw e; } if (sig.aborted || owner !== me) return; if (full) d.say = full; }
             }
             if (!tool && steps < 24 && nudges < 2 && !triedWeb && !event && saysCouldNotOpen(d.say)) {
                 nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. You say a site could not be opened, but you never tried to open one in this turn. Try it now with web_open, or remove that sentence.' }); continue;
@@ -583,7 +657,7 @@ async function run(event) {
             }
             steps++;
             const a = d.args && typeof d.args === 'object' ? d.args : {};
-            ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say || '', tool, args: a }) });
+            ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say || '', tool, args: a }), call: d.call });
             if (d.say && steps === 1) { typing(false); post('a', String(d.say)); typing(true); }
             let res;
             if (!TOOLS[tool]) res = { text: 'ERROR: unknown tool ' + tool };
@@ -614,8 +688,8 @@ async function run(event) {
                 if (card) card.done(bad);
             }
             if (sig.aborted || owner !== me) return;
-            ctx.forEach(m => { if (m.shot) { delete m.img; delete m.shot; } });       // רק צילום-המסך האחרון נשלח
-            ctx.push({ role: 'user', text: '<tool_result name="' + tool + '">\n' + res.text + '\n</tool_result>', img: res.img || undefined, shot: !!res.img });
+            if (ctx.filter(m => m.shot).length >= 6) { ctx.forEach(m => { if (m.shot) { delete m.img; delete m.shot; } }); dropThoughts(ctx); }   // מפנים צילומי מסך ישנים בבת אחת, יחד עם המחשבות שנחתמו עליהם
+            ctx.push({ role: 'user', text: '<tool_result name="' + tool + '">\n' + res.text + '\n</tool_result>', img: res.img || undefined, shot: !!res.img, res: d.call ? d.call.id : undefined });
             inject.splice(0).forEach(t => ctx.push({ role: 'user', text: t }));
         }
     } catch (e) {
