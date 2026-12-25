@@ -254,7 +254,7 @@ class IdReq(BaseModel):
 
 @app.get("/")
 async def health():
-    return {"ok": True, "service": "birgsol-cloud-browser", "v": 7, "sessions": len(SESSIONS)}
+    return {"ok": True, "service": "birgsol-cloud-browser", "v": 8, "sessions": len(SESSIONS)}
 
 
 @app.post("/session")
@@ -403,55 +403,57 @@ class StaysReq(BaseModel):
     q: str
     checkin: str
     checkout: str
+    currency: str = "ILS"
+
+
+def _stay_ts(a, b, cur):
+    """The part of a Google travel link that holds the dates and the currency (a small protobuf)."""
+    vi = lambda n: (bytes([n & 127 | 128]) + vi(n >> 7)) if n > 127 else bytes([n])
+    sub = lambda f, x: vi(f << 3 | 2) + vi(len(x)) + x
+    num = lambda f, n: vi(f << 3) + vi(n)
+    day = lambda d: num(1, d.year) + num(2, d.month) + num(3, d.day)
+    when = sub(2, sub(1, day(a)) + sub(2, day(b)) + num(3, (b - a).days)) + sub(6, num(1, 1))
+    return base64.urlsafe_b64encode(num(1, 1) + sub(3, sub(2, when)) + sub(5, sub(1, sub(7, cur.encode())) + sub(3, b""))).decode().rstrip("=")
 
 
 @app.post("/stays")
 async def stays(r: StaysReq):
-    """Places to stay with real prices for exact dates, from Google's public travel search."""
+    """Places to stay with real prices for exact dates, from Google's public travel search. Ads are left out."""
     from datetime import date
     from urllib.parse import quote
     a, b = date.fromisoformat(r.checkin), date.fromisoformat(r.checkout)
+    cur = r.currency.upper() if re.fullmatch(r"[A-Za-z]{3}", r.currency) else "ILS"
+    if not 0 < (b - a).days <= 30:
+        return {"ok": False, "error": "checkout must be 1 to 30 days after checkin"}
+    want = ["%s %d" % (d.strftime("%a, %b"), d.day) for d in (a, b)]
     sid = (await session())["id"]
     page = SESSIONS[sid]["page"]
     try:
         await page.route("**/*", lambda x: x.abort() if x.request.resource_type in ("image", "media", "font") else x.continue_())
-        await page.goto("https://www.google.com/travel/search?hl=en&gl=IL&curr=ILS&q=" + quote(r.q[:120]), wait_until="domcontentloaded", timeout=40000)
-        sel = 'input[placeholder="%s"]:visible'
-        await page.locator(sel % "Check-in").first.wait_for(state="visible", timeout=30000)
-        await _settle(page, 8)
-        before = await page.evaluate("() => document.body.innerText")
-        await page.locator(sel % "Check-in").first.click(timeout=15000)
-        await page.wait_for_timeout(1000)
-        for name, d in (("Check-in", a), ("Check-out", b)):          # the open calendar has its own pair of inputs, the last ones on the page
-            await page.locator(sel % name).last.click(timeout=15000)
-            await page.keyboard.press("Control+A")
-            await page.keyboard.type("%s %d, %d" % (d.strftime("%b"), d.day, d.year), delay=20)
-            await page.keyboard.press("Tab")
+        await page.goto("https://www.google.com/travel/search?hl=en&curr=%s&q=%s&ts=%s" % (cur, quote(r.q[:120]), _stay_ts(a, b, cur)), wait_until="commit", timeout=40000)
+        t0, text, shown, last = time.time(), "", [], None
+        while time.time() - t0 < 75:
             await page.wait_for_timeout(700)
-        done = page.locator('[role="dialog"] button:visible, button:visible').filter(has_text="Done")
-        if await done.count():
-            await done.last.click(timeout=8000)
-        else:
-            await page.locator(sel % "Check-out").last.press("Enter")
-        want = ["%s %d" % (d.strftime("%a, %b"), d.day) for d in (a, b)]
-        shown, text, last = [], "", None
-        for _ in range(16):
-            await page.wait_for_timeout(900)
-            await _settle(page, 4)
-            shown = [await page.locator(sel % n).first.input_value() for n in ("Check-in", "Check-out")]
-            text = await page.evaluate("() => document.body.innerText")
-            fresh = shown == want and "Loading results" not in text and "View prices" in text and text != before
-            if fresh and text == last:                               # finished loading for the new dates, and stable
+            try:
+                text = await page.evaluate("() => document.body ? document.body.innerText : ''")
+            except Exception:
+                continue
+            if "Loading results" in text or not re.search(r"\n(View prices|View deal)", text):
+                continue
+            if text == last:                                         # finished loading, and stable
                 break
-            last = text if fresh else None
+            last = text
+        else:
+            return {"ok": False, "error": "the prices for these dates did not finish loading"}
+        for n in ("Check-in", "Check-out"):
+            shown.append(await page.locator('input[placeholder="%s"]:visible' % n).first.input_value())
         if shown != want:                                            # a price for other dates is worse than no price
             return {"ok": False, "error": "the site kept other dates: %s instead of %s" % (shown, want)}
-        if last is None:
-            return {"ok": False, "error": "the prices for these dates did not finish loading"}
-        k = max(text.find("Sort by"), 0)
+        m = re.search(r"[^\n]*\b[\d,]+ results?\n", text)          # the ads come before this line, in another currency
+        k = m.start() if m else max(text.find("Sort by"), 0)
         end = text.find("Update list when map moves", k)             # after this come only the price bubbles of the map
         text = "\n".join(l for l in text[k:end if end > 0 else None].split("\n") if l.strip() and not l.startswith("Amenities for"))
-        return {"ok": True, "dates": shown, "nights": (b - a).days, "url": page.url, "text": text[:7000]}
+        return {"ok": True, "dates": shown, "nights": (b - a).days, "currency": cur, "url": page.url, "text": text[:7000]}
     except Exception as e:
         return {"ok": False, "error": str(e)[:200]}
     finally:
