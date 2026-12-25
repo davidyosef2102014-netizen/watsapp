@@ -5,7 +5,7 @@
 
 export default {
   // ☁️ Cloud agent: a Cron trigger advances background tasks one step per tick (see _cloudTick at the bottom).
-  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { try { await opesTick(env, event.scheduledTime || Date.now()); } catch (e) { console.error('OPES_TICK_ERROR', String((e && e.stack) || e)); } })()); ctx.waitUntil((async () => { try { await _cloudTick(env); } catch (e) { console.error('CLOUD_TICK_ERROR', String((e && e.stack) || e)); } })()); },
+  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { try { await _pwMigrate(env); } catch (e) { console.error('PW_MIGRATE', String((e && e.stack) || e)); } })()); ctx.waitUntil((async () => { try { await opesTick(env, event.scheduledTime || Date.now()); } catch (e) { console.error('OPES_TICK_ERROR', String((e && e.stack) || e)); } })()); ctx.waitUntil((async () => { try { await _cloudTick(env); } catch (e) { console.error('CLOUD_TICK_ERROR', String((e && e.stack) || e)); } })()); },
   async fetch(request, env) {
     // 🔌 BIRGSOL Public API (OpenAI-compatible) — handled FIRST, before the app-only CORS gate.
     try { const _u = new URL(request.url); if (_u.pathname.startsWith('/v1/')) return await birgsolApi(request, env, _u); }
@@ -310,6 +310,7 @@ export default {
       }
 
       // ── 🔐 AUTH — password verification in the Worker; PBKDF2 hashes in KV (never in the public db) ──
+      if (op === 'auth-migrate-status') { const d = env.OTP_KV && await env.OTP_KV.get('pwmig:done'), l = env.OTP_KV && await env.OTP_KV.get('pwmig:left'); return new Response(JSON.stringify({ done: !!d, left: l == null ? null : Number(l) }), { headers: jsonHead }); }
       if (op === 'auth-register' || op === 'auth-login' || op === 'auth-change' || op === 'auth-reset') {
         if (!env.OTP_KV) return new Response(JSON.stringify({ ok: false, error: 'no OTP_KV' }), { status: 500, headers: jsonHead });
         const U = String(body.user || '').trim();
@@ -330,8 +331,8 @@ export default {
           const pass = String(body.pass || '');
           const stored = await env.OTP_KV.get(pwKey);
           let ok = false, migrated = false;
-          if (stored) { const rec = JSON.parse(stored); ok = await _pwVerify(pass, rec.salt, rec.hash); }
-          else if (body.oldhash) {
+          if (stored) { const rec = JSON.parse(stored); ok = await _pwOk(pass, rec); if (ok) await _pwUpgrade(env, pwKey, pass, rec); }
+          else if (body.oldhash && !(await env.OTP_KV.get('pwmig:done'))) { // אחרי ההעברה לא מאמינים יותר ל-hash ששולח הלקוח
             if ((await _oldHash(pass)) === String(body.oldhash)) {
               const rec = await _pwHash(pass);
               await env.OTP_KV.put(pwKey, JSON.stringify({ v: 2, salt: rec.salt, hash: rec.hash }));
@@ -347,8 +348,8 @@ export default {
           if (np.length < 8) return new Response(JSON.stringify({ ok: false, error: 'weak' }), { status: 200, headers: jsonHead });
           const stored = await env.OTP_KV.get(pwKey);
           let ok = false;
-          if (stored) { const rec = JSON.parse(stored); ok = await _pwVerify(pass, rec.salt, rec.hash); }
-          else if (body.oldhash) { ok = (await _oldHash(pass)) === String(body.oldhash); }
+          if (stored) { const rec = JSON.parse(stored); ok = await _pwOk(pass, rec); }
+          else if (body.oldhash && !(await env.OTP_KV.get('pwmig:done'))) { ok = (await _oldHash(pass)) === String(body.oldhash); }
           if (!ok) return new Response(JSON.stringify({ ok: false, error: 'bad' }), { status: 200, headers: jsonHead });
           const rec = await _pwHash(np);
           await env.OTP_KV.put(pwKey, JSON.stringify({ v: 2, salt: rec.salt, hash: rec.hash }));
@@ -360,8 +361,8 @@ export default {
           if (!admins.includes(admU)) return new Response(JSON.stringify({ ok: false, error: 'not-admin' }), { status: 200, headers: jsonHead });
           const admStored = await env.OTP_KV.get('pw:' + admU);
           let admOk = false;
-          if (admStored) { const r = JSON.parse(admStored); admOk = await _pwVerify(String(body.adminPass || ''), r.salt, r.hash); }
-          else if (body.adminOldhash) { admOk = (await _oldHash(String(body.adminPass || ''))) === String(body.adminOldhash); }
+          if (admStored) { const r = JSON.parse(admStored); admOk = await _pwOk(String(body.adminPass || ''), r); }
+          else if (body.adminOldhash && !(await env.OTP_KV.get('pwmig:done'))) { admOk = (await _oldHash(String(body.adminPass || ''))) === String(body.adminOldhash); }
           if (!admOk) return new Response(JSON.stringify({ ok: false, error: 'admin-bad' }), { status: 200, headers: jsonHead });
           const np = String(body.newpass || '');
           if (np.length < 8) return new Response(JSON.stringify({ ok: false, error: 'weak' }), { status: 200, headers: jsonHead });
@@ -383,11 +384,12 @@ export default {
           const rl = 'pwrl:' + U, cnt = parseInt((await env.OTP_KV.get(rl)) || '0', 10);
           if (cnt >= 10) return J({ ok: false, error: 'locked' });
           const stored = await env.OTP_KV.get('pw:' + U);
-          const rec = stored ? JSON.parse(stored) : null;
-          if (!rec || !(await _pwVerify(pass, rec.salt, rec.hash))) {
+          let rec = stored ? JSON.parse(stored) : null;
+          if (!rec || !(await _pwOk(pass, rec))) {
             await env.OTP_KV.put(rl, String(cnt + 1), { expirationTtl: 600 });
             return J({ ok: false, error: rec ? 'bad' : 'no-password' });
           }
+          rec = await _pwUpgrade(env, 'pw:' + U, pass, rec);
           await env.OTP_KV.delete(rl);
           if (!isAdm(U)) return J({ ok: false, error: 'not-admin' });
           const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -751,6 +753,24 @@ function _b2h(b) { return Array.from(new Uint8Array(b)).map(x => x.toString(16).
 function _h2b(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
 async function _oldHash(pass) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('birgsol2024_' + pass)); return _b2h(d); }
 async function _pwHash(pass) { const salt = crypto.getRandomValues(new Uint8Array(16)); const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']); const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, km, 256); return { salt: _b2h(salt), hash: _b2h(bits) }; }
+// v3 = סיסמה שהועברה מהקובץ הישן בלי לדעת אותה: PBKDF2 על ה-hash הישן. בכניסה הראשונה משודרגת לבד ל-v2.
+async function _pwOk(pass, rec) { return _pwVerify(rec.v === 3 ? await _oldHash(pass) : pass, rec.salt, rec.hash); }
+async function _pwUpgrade(env, key, pass, rec) { if (rec.v !== 3) return rec; const h = await _pwHash(pass), n = { v: 2, salt: h.salt, hash: h.hash }; await env.OTP_KV.put(key, JSON.stringify(n)); return n; }
+/* מעביר את כל הסיסמאות הישנות לאחסון הפרטי. רץ מה-Cron, 3 בדקה, קורא ישירות מהמאגר (לא ממה שלקוח שולח), ואף פעם לא דורס סיסמה קיימת. */
+async function _pwMigrate(env) {
+  if (!env.OTP_KV || await env.OTP_KV.get('pwmig:done')) return;
+  const f = await _caRead(env, 'db/ai_users.json'); if (!f || !f.ok || !f.text) return;
+  const users = JSON.parse(f.text), names = Object.keys(users); if (names.length < 2) return;
+  let moved = 0, left = 0;
+  for (const u of names) {
+    const old = String((users[u] && users[u].password) || ''); if (!/^[0-9a-f]{64}$/.test(old)) continue;
+    if (await env.OTP_KV.get('pw:' + u)) continue;
+    if (moved >= 3) { left++; continue; }
+    const h = await _pwHash(old); await env.OTP_KV.put('pw:' + u, JSON.stringify({ v: 3, salt: h.salt, hash: h.hash })); moved++;
+  }
+  await env.OTP_KV.put('pwmig:left', String(left));
+  if (!left && !moved) await env.OTP_KV.put('pwmig:done', String(Date.now()));   // סיבוב מלא שבו כולם כבר שם
+}
 async function _pwVerify(pass, saltHex, hashHex) { const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']); const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: _h2b(saltHex), iterations: 100000, hash: 'SHA-256' }, km, 256); return _b2h(bits) === hashHex; }
 async function _apiCharge(hash, amount, env) {
   if (!env.SUPABASE_URL || !_sbKey(env)) return null;
