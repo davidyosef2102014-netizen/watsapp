@@ -112,6 +112,7 @@ _LOOK_JS = r"""
 # The free server has a tenth of a CPU: skip what a shopper never needs (video, fonts, ad/analytics scripts) and stop endless animations.
 _SKIP = ("google-analytics", "googletagmanager", "doubleclick", "googlesyndication", "facebook.net", "connect.facebook", "hotjar", "clarity.ms",
          "tiktok", "criteo", "taboola", "outbrain", "segment.io", "mixpanel", "sentry.io", "newrelic", "nr-data", "bing.com/bat", "bat.bing")
+_NOPICS = ("victoryonline.co.il",)          # very heavy shop; names, sizes and prices are all in the text
 _CALM = """(() => { const s = document.createElement('style'); s.textContent = '*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}';
   const add = () => (document.head || document.documentElement) && (document.head || document.documentElement).appendChild(s);
   if (document.head) add(); else document.addEventListener('DOMContentLoaded', add); })()"""
@@ -120,7 +121,8 @@ _CALM = """(() => { const s = document.createElement('style'); s.textContent = '
 async def _light(route):
     q = route.request
     try:
-        if q.resource_type in ("media", "font") or any(h in q.url for h in _SKIP):
+        heavy = q.resource_type == "image" and any(h in (q.frame.url or "") for h in _NOPICS)
+        if heavy or q.resource_type in ("media", "font") or any(h in q.url for h in _SKIP):
             await route.abort()
         else:
             await route.continue_()
@@ -186,8 +188,44 @@ async def _look(page, ok=True, error=None) -> dict:
     return out
 
 
-def _el(page, ref):
-    return page.locator('[data-bref="%s"]' % int(ref))
+async def _settle(page, limit=9.0):
+    """Wait until the page stops redrawing itself (shops keep rendering long after it 'loaded')."""
+    t0, last, same = time.time(), None, 0
+    while time.time() - t0 < limit:
+        try:
+            cur = await page.evaluate("() => document.readyState + document.getElementsByTagName('*').length + '|' + (document.body ? document.body.textContent.length : 0)")
+        except Exception:
+            cur = None
+        same = same + 1 if cur is not None and cur == last else 0
+        if same >= 2:
+            return
+        last = cur
+        await page.wait_for_timeout(350)
+
+
+async def _el(s, ref):
+    """The element the agent chose. If the site redrew it meanwhile, find the same one again by kind + name."""
+    page, ref = s["page"], int(ref)
+    loc = page.locator('[data-bref="%s"]' % ref)
+    want = next((f for f in s.get("fields", []) if f["ref"] == ref), None)
+    try:
+        if await loc.count() == 1:
+            return loc
+    except Exception:
+        pass
+    if want:
+        await _settle(page, 6)
+        now = (await page.evaluate(_LOOK_JS))["fields"]
+        hit = [f for f in now if f["kind"] == want["kind"] and f["label"] == want["label"]]
+        if len(hit) == 1 or (hit and want["label"]):
+            return page.locator('[data-bref="%s"]' % hit[0]["ref"])
+    raise RuntimeError("that element is no longer on the page, look again and choose from the new list")
+
+
+async def _seen(s, ok=True, error=None):
+    out = await _look(s["page"], ok=ok, error=error)
+    s["fields"] = out["fields"]
+    return out
 
 
 class GotoReq(BaseModel):
@@ -215,7 +253,7 @@ class IdReq(BaseModel):
 
 @app.get("/")
 async def health():
-    return {"ok": True, "service": "birgsol-cloud-browser", "sessions": len(SESSIONS)}
+    return {"ok": True, "service": "birgsol-cloud-browser", "v": 5, "sessions": len(SESSIONS)}
 
 
 @app.post("/session")
@@ -250,10 +288,10 @@ async def goto(r: GotoReq):
         url = "https://" + url
     try:
         await page.goto(url, wait_until="domcontentloaded", timeout=25000)
-        await page.wait_for_timeout(900)
-        return await _look(page)
+        await _settle(page, 14)
+        return await _seen(s)
     except Exception as e:
-        return await _look(page, error=e)
+        return await _seen(s, error=e)
 
 
 @app.post("/look")
@@ -262,7 +300,7 @@ async def look(r: IdReq):
     if not s:
         raise HTTPException(404, "no session")
     _touch(r.id)
-    return await _look(s["page"])
+    return await _seen(s)
 
 
 @app.post("/act")
@@ -275,23 +313,23 @@ async def act(r: ActReq):
     a = (r.action or "").lower()
     try:
         if a == "click":
-            loc = _el(page, r.ref)
+            loc = await _el(s, r.ref)
             try:
-                await loc.click(timeout=6000)
+                await loc.click(timeout=9000)
             except Exception:
                 await loc.evaluate("el => el.click()")
         elif a == "type":
-            loc = _el(page, r.ref)
+            loc = await _el(s, r.ref)
             try:
-                await loc.fill(r.text or "", timeout=6000)
+                await loc.fill(r.text or "", timeout=9000)
             except Exception:
                 await loc.click(timeout=4000)
                 await page.keyboard.type(r.text or "", delay=20)
             if r.submit:
-                await page.keyboard.press("Enter")
-                await page.wait_for_timeout(1200)
+                await loc.press("Enter", timeout=9000)
+                await page.wait_for_timeout(900)
         elif a == "select":
-            loc = _el(page, r.ref)
+            loc = await _el(s, r.ref)
             try:
                 await loc.select_option(label=r.text or "")
             except Exception:
@@ -300,7 +338,7 @@ async def act(r: ActReq):
             dy = -600 if (r.dir or "down") == "up" else 600
             await page.mouse.wheel(0, dy)
         elif a == "hover":
-            await _el(page, r.ref).hover(timeout=6000)
+            await (await _el(s, r.ref)).hover(timeout=6000)
         elif a == "back":
             res = await page.go_back(wait_until="domcontentloaded", timeout=15000)
             tabs = s["context"].pages
@@ -309,7 +347,7 @@ async def act(r: ActReq):
                 s["page"] = s["context"].pages[-1]
         elif a == "drag":
             if r.ref:
-                loc = _el(page, r.ref)
+                loc = await _el(s, r.ref)
                 await loc.scroll_into_view_if_needed(timeout=4000)
                 b = await loc.bounding_box()
                 if not b:
@@ -329,15 +367,16 @@ async def act(r: ActReq):
             await page.keyboard.press(r.key or r.text or "Enter")
         else:
             return await _look(page, error="unknown action: " + str(r.action))
-        await s["page"].wait_for_timeout(750)
+        await s["page"].wait_for_timeout(400)
         if s["page"] is not page:
             try:
                 await s["page"].wait_for_load_state("domcontentloaded", timeout=10000)
             except Exception:
                 pass
-        return await _look(s["page"])
+        await _settle(s["page"])
+        return await _seen(s)
     except Exception as e:
-        return await _look(page, error=e)
+        return await _seen(s, ok=False, error=e)
 
 
 @app.post("/read")
