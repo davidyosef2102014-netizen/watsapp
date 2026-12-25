@@ -10,7 +10,7 @@ Endpoints (all JSON):
   POST /session    -> {}                         -> {id}
   POST /goto       -> {id,url}                    -> look()
   POST /look       -> {id}                        -> look()
-  POST /act        -> {id,action,ref,text,dir,key}-> look()   (action: click|type|select|scroll|key)
+  POST /act        -> {id,action,ref,text,dir,key}-> look()   (action: click|type|select|scroll|key|hover|drag|back)
   POST /read       -> {id}                        -> {text,url,title}
   POST /close      -> {id}                        -> {ok}
 
@@ -50,7 +50,12 @@ _LOOK_JS = r"""
   const sel = 'a[href],button,input,textarea,select,[role=button],[role=link],' +
               '[role=checkbox],[role=tab],[role=menuitem],[onclick],' +
               '[contenteditable=""],[contenteditable=true]';
-  const els = Array.from(document.querySelectorAll(sel));
+  // also plain elements the site made clickable (cursor:pointer) - many shops use those for sizes, colours and menus
+  const els = Array.from(document.querySelectorAll('body *')).filter(e => {
+    if (e.matches(sel)) return true;
+    if (e.closest('a[href],button,[role=button],label') || !e.parentElement) return false;
+    return getComputedStyle(e).cursor === 'pointer' && getComputedStyle(e.parentElement).cursor !== 'pointer';
+  });
   const vh = innerHeight, vw = innerWidth, fields = [];
   let n = 0;
   for (const el of els) {
@@ -75,7 +80,7 @@ _LOOK_JS = r"""
     if (tag === 'input' || tag === 'textarea' || tag === 'select') f.value = (el.value || '').slice(0, 80);
     if (el.type === 'checkbox' || el.type === 'radio') f.checked = !!el.checked;
     fields.push(f);
-    if (n >= 60) break;
+    if (n >= 90) break;
   }
   return { fields: fields, title: document.title, url: location.href,
            text: (document.body ? document.body.innerText.slice(0, 3000) : '') };
@@ -157,6 +162,10 @@ class ActReq(BaseModel):
     text: Optional[str] = None
     dir: Optional[str] = None
     key: Optional[str] = None
+    x: Optional[float] = None
+    y: Optional[float] = None
+    dx: Optional[float] = None
+    dy: Optional[float] = None
 
 
 class IdReq(BaseModel):
@@ -178,6 +187,11 @@ async def session():
     page = await ctx.new_page()
     sid = uuid.uuid4().hex[:12]
     SESSIONS[sid] = {"page": page, "context": ctx, "ts": time.time()}
+
+    def _new_tab(p):                      # a link opened a new tab: follow it, like a person would
+        if sid in SESSIONS:
+            SESSIONS[sid]["page"] = p
+    ctx.on("page", _new_tab)
     return {"id": sid}
 
 
@@ -239,12 +253,43 @@ async def act(r: ActReq):
         elif a == "scroll":
             dy = -600 if (r.dir or "down") == "up" else 600
             await page.mouse.wheel(0, dy)
+        elif a == "hover":
+            await _el(page, r.ref).hover(timeout=6000)
+        elif a == "back":
+            res = await page.go_back(wait_until="domcontentloaded", timeout=15000)
+            tabs = s["context"].pages
+            if res is None and len(tabs) > 1:
+                await page.close()
+                s["page"] = s["context"].pages[-1]
+        elif a == "drag":
+            if r.ref:
+                loc = _el(page, r.ref)
+                await loc.scroll_into_view_if_needed(timeout=4000)
+                b = await loc.bounding_box()
+                if not b:
+                    return await _look(page, ok=False, error="element is not visible")
+                x0, y0 = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+                await page.mouse.move(x0, y0)          # moving the mouse can close a menu and shift the page: measure again
+                await page.wait_for_timeout(150)
+                b = await loc.bounding_box() or b
+                x0, y0 = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+            else:
+                x0, y0 = r.x or VIEWPORT["width"] / 2, r.y or VIEWPORT["height"] / 2
+            await page.mouse.move(x0, y0)
+            await page.mouse.down()
+            await page.mouse.move(x0 + (r.dx or 0), y0 + (r.dy or 0), steps=12)
+            await page.mouse.up()
         elif a == "key":
             await page.keyboard.press(r.key or r.text or "Enter")
         else:
             return await _look(page, error="unknown action: " + str(r.action))
-        await page.wait_for_timeout(750)
-        return await _look(page)
+        await s["page"].wait_for_timeout(750)
+        if s["page"] is not page:
+            try:
+                await s["page"].wait_for_load_state("domcontentloaded", timeout=10000)
+            except Exception:
+                pass
+        return await _look(s["page"])
     except Exception as e:
         return await _look(page, error=e)
 
