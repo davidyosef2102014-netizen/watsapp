@@ -2550,6 +2550,18 @@ function _renderAdminCodesUI(body) {
     box.querySelector('#gc-btn').addEventListener('click', adminGenCodes);
 }
 
+// הגרסה שבאמת בתוקף עכשיו (תוכנית שפג תוקפה = free) — מקור אחד לפאנל הניהול ולמשתמש
+function _effTier(rec) {
+    const t = _normTier(rec && rec.tier);
+    if (!TIERS[t] || t === 'free') return 'free';
+    return (rec.tierUntil && rec.tierUntil < Date.now()) ? 'free' : t;
+}
+function _tierMetaText(rec) {
+    const t = _normTier(rec && rec.tier);
+    if (!TIERS[t] || t === 'free' || !rec.tierUntil) return '';
+    const nm = TIERS[t].name.replace('Birgsol ', ''), d = new Date(rec.tierUntil).toLocaleDateString(_tLang('en-GB', 'he-IL'));
+    return rec.tierUntil < Date.now() ? ' · ⚠️ ' + _tLang(nm + ' expired on ' + d, nm + ' הסתיימה ב-' + d) : ' · ' + _tLang('until ' + d, 'בתוקף עד ' + d);
+}
 function renderAdminUsers(cloudUsers) {
     const body = document.getElementById('admin-body');
     const names = Object.keys(cloudUsers).sort((a, b) => (cloudUsers[b].createdAt||0) - (cloudUsers[a].createdAt||0));
@@ -2562,13 +2574,14 @@ function renderAdminUsers(cloudUsers) {
     names.forEach(name => {
         const u = cloudUsers[name];
         const date = u.createdAt ? new Date(u.createdAt).toLocaleDateString('he-IL') : '—';
-        const curT = TIERS[_normTier(u.tier)] ? _normTier(u.tier) : 'free';
+        let curT = _effTier(u);
 
         const rowEl = document.createElement('div'); rowEl.className = 'admin-row';
         const info = document.createElement('div'); info.className = 'admin-row-info';
         const nm = document.createElement('div'); nm.className = 'admin-row-name'; nm.textContent = name;
         const meta = document.createElement('div'); meta.className = 'admin-row-meta';
-        meta.textContent = 'נרשם: ' + date + (u.lang ? ' · שפה: ' + u.lang : '');
+        meta.textContent = 'נרשם: ' + date + (u.lang ? ' · שפה: ' + u.lang : '') + _tierMetaText(u);
+        const baseMeta = 'נרשם: ' + date + (u.lang ? ' · שפה: ' + u.lang : '');
         info.appendChild(nm); info.appendChild(meta);
 
         const acts = document.createElement('div');
@@ -2581,7 +2594,19 @@ function renderAdminUsers(cloudUsers) {
             if (t === curT) op.selected = true;
             sel.appendChild(op);
         });
-        sel.addEventListener('change', () => adminSetTier(name, sel.value));
+        // שומר, מראה "שומר…", ומחזיר את הבחירה הקודמת אם השמירה נכשלה
+        const renew = document.createElement('button'); renew.className = 'admin-reset-btn';
+        renew.textContent = _tLang('+30 days', '+30 יום'); renew.title = _tLang('Renew this plan for 30 days from today', 'חידוש הגרסה ל-30 יום מהיום');
+        const showTier = () => { sel.value = curT; renew.style.display = curT === 'free' ? 'none' : ''; meta.textContent = baseMeta + _tierMetaText(u); };
+        const apply = async (t) => {
+            sel.disabled = renew.disabled = true; meta.textContent = baseMeta + ' · ' + _tLang('saving…', 'שומר…');
+            const res = await adminSetTier(name, t);
+            if (res) { u.tier = res.tier; u.tierUntil = res.tierUntil; curT = _effTier(u); }
+            sel.disabled = renew.disabled = false; showTier();
+        };
+        sel.addEventListener('change', () => apply(sel.value));
+        renew.addEventListener('click', () => apply(curT));
+        showTier();
 
         const resetBtn = document.createElement('button'); resetBtn.className = 'admin-reset-btn';
         resetBtn.textContent = 'איפוס סיסמה';
@@ -2592,7 +2617,7 @@ function renderAdminUsers(cloudUsers) {
         delBtn.textContent = 'מחק';
         delBtn.addEventListener('click', () => adminDeleteUser(name));
 
-        acts.appendChild(sel); acts.appendChild(resetBtn); acts.appendChild(delBtn);
+        acts.appendChild(sel); acts.appendChild(renew); acts.appendChild(resetBtn); acts.appendChild(delBtn);
 
         // ⏸️ השעיה ידנית עם הודעה מותאמת — המשתמש יראה את ההודעה כשינסה להיכנס
         if (!u.suspended) {
@@ -3756,6 +3781,7 @@ async function doPurchaseTier(tierId) {
     const validCodes = { pro:'BIRG3', max:'BIRG7', team:'BIRG17' };
     if (code.toUpperCase() !== validCodes[tierId]) { _alert('קוד שגוי.'); return; }
 
+    _tierHold = Date.now() + 60000; // השמירה בענן עוד בדרך — לא לדרוס עם הערך הישן
     localStorage.setItem('birgsol_tier_' + currentUser, tierId);
     checkPremium();
     closePricingModal();
@@ -3792,7 +3818,7 @@ async function requestUpgrade(tierId) {
 
 /* ── מנהל קובע גרסה למשתמש ── */
 async function adminSetTier(username, tierId) {
-    if (!ADMIN_USERS.includes(currentUser) || !TIERS[tierId]) return;
+    if (!ADMIN_USERS.includes(currentUser) || !TIERS[tierId]) return null;
     const changedAt = Date.now();
     const until = tierId === 'free' ? null : changedAt + 30 * 24 * 60 * 60 * 1000;
     let notFound = false;
@@ -3803,8 +3829,8 @@ async function adminSetTier(username, tierId) {
         users[username].tierUntil = until;
         return users;
     });
-    if (notFound) { _alert('משתמש לא נמצא.'); return; }
-    if (!ok) { _alert('שגיאה בשמירה — נסה שוב.'); return; }
+    if (notFound) { _alert('משתמש לא נמצא.'); return null; }
+    if (!ok) { _alert('שגיאה בשמירה — נסה שוב.'); return null; }
     if (username === currentUser) {
         localStorage.setItem('birgsol_tier_' + currentUser, tierId);
         localStorage.setItem('birgsol_tiernotif_' + currentUser, changedAt);
@@ -3812,6 +3838,7 @@ async function adminSetTier(username, tierId) {
     }
     const untilStr = until ? new Date(until).toLocaleDateString('he-IL') : '';
     _tierToast(_trf('הגרסה של {u} שונתה ל-{name}{until}', { u: username, name: TIERS[tierId].name, until: untilStr ? _tr(' עד ') + untilStr : '' }));
+    return { tier: tierId, tierUntil: until };
 }
 
 /* ── קודי שדרוג — המשתמש מזין קוד ומשדרג את עצמו (תשלום מחוץ לאפליקציה: ביט/פייבוקס/מזומן) ── */
@@ -3876,11 +3903,22 @@ async function adminGenCodes() {
     const ca = out.querySelector('#gc-copyall'); if (ca) ca.addEventListener('click', () => { navigator.clipboard.writeText(newCodes.join('\n')); ca.textContent = '✓ הועתק'; });
 }
 
+/* מי שהאפליקציה פתוחה אצלו מקבל שינוי גרסה לבד: בחזרה למסך ובכל 5 דקות */
+let _tierSyncAt = Date.now(), _tierHold = 0;
+async function _tierLiveSync(minGap) {
+    if (!currentUser || document.hidden || Date.now() - _tierSyncAt < minGap || Date.now() < _tierHold) return;
+    _tierSyncAt = Date.now(); const me = currentUser;
+    const u = await ghReadFresh('db/ai_users.json');
+    if (u && u[me] && me === currentUser && Date.now() >= _tierHold) syncTierFromCloud(me, u[me]);
+}
+document.addEventListener('visibilitychange', () => { _tierLiveSync(60000).catch(() => {}); });
+setInterval(() => { _tierLiveSync(290000).catch(() => {}); }, 60000);
+
 /* ── סנכרון תוכנית מהענן + הודעה למשתמש על שינוי ── */
 function syncTierFromCloud(user, rec) {
     if (!rec) return;
     const expired = rec.tierUntil && rec.tierUntil < Date.now();
-    const cloudTier = (!expired && TIERS[_normTier(rec.tier)]) ? _normTier(rec.tier) : 'free';
+    const cloudTier = _effTier(rec);
     // ההודעה מופיעה רק כשהגרסה בענן שונה ממה שהמכשיר הזה מכיר — פעם אחת, בלי חזרות
     const prev = localStorage.getItem('birgsol_tier_' + user);
     try { localStorage.setItem('birgsol_tier_' + user, cloudTier); } catch {}
@@ -4966,7 +5004,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         // ☀️ צ'ק-אין יומי יוזם (BIRGSOL GO) — פעם ביום, אחרי שהשיחות נטענו
         setTimeout(() => { try { _goDailyBrief(); } catch (e) {} }, 2200);
         // אימות ברקע — אם המשתמש נמחק מהענן, מתנתק בשקט
-        ghRead('db/ai_users.json').then(cloudUsers => {
+        ghReadFresh('db/ai_users.json').then(async u => u || await ghRead('db/ai_users.json')).then(cloudUsers => { // קריאה טרייה: ה-CDN מפגר עד 5 דקות
             if (cloudUsers && !cloudUsers[savedUser]) {
                 // נמחק מהענן — התנתקות נקייה
                 localStorage.removeItem(AI_AUTH_KEY);
