@@ -12,6 +12,7 @@ Endpoints (all JSON):
   POST /look       -> {id}                        -> look()
   POST /act        -> {id,action,ref,text,dir,key}-> look()   (action: click|type|select|scroll|key|hover|drag|back)
   POST /read       -> {id}                        -> {text,url,title}
+  POST /prices     -> {items:[...],city}          -> official supermarket prices, matched by barcode
   POST /close      -> {id}                        -> {ok}
 
 look() = {ok, fields:[{ref,kind,label,value?,checked?}], screenshot, url, title, text}
@@ -25,6 +26,7 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 from playwright.async_api import async_playwright
 
 app = FastAPI(title="BIRGSOL Cloud Browser")
@@ -50,12 +52,20 @@ _LOOK_JS = r"""
   const sel = 'a[href],button,input,textarea,select,[role=button],[role=link],' +
               '[role=checkbox],[role=tab],[role=menuitem],[onclick],' +
               '[contenteditable=""],[contenteditable=true]';
-  // also plain elements the site made clickable (cursor:pointer) - many shops use those for sizes, colours and menus
-  const els = Array.from(document.querySelectorAll('body *')).filter(e => {
-    if (e.matches(sel)) return true;
-    if (e.closest('a[href],button,[role=button],label') || !e.parentElement) return false;
-    return getComputedStyle(e).cursor === 'pointer' && getComputedStyle(e.parentElement).cursor !== 'pointer';
-  });
+  const els = Array.from(document.querySelectorAll(sel));
+  // also plain elements the site made clickable (cursor:pointer): sizes, colours, menus. Time-boxed so heavy pages stay fast.
+  const T0 = performance.now(), extra = [], own = new Set(els);
+  const w = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_ELEMENT);
+  for (let e = w.nextNode(), k = 0; e; e = w.nextNode()) {
+    if (++k % 50 === 0 && performance.now() - T0 > 400) break;
+    if (own.has(e) || !e.offsetParent && e.tagName !== 'BODY') continue;
+    const r = e.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight || r.width < 4 || r.height < 4) continue;
+    if (getComputedStyle(e).cursor !== 'pointer' || !e.parentElement || getComputedStyle(e.parentElement).cursor === 'pointer') continue;
+    if (e.closest('a[href],button,[role=button],label')) continue;
+    extra.push(e);
+  }
+  if (extra.length) { els.push(...extra.slice(0, 40)); els.sort((a, b) => a.compareDocumentPosition(b) & 4 ? -1 : 1); }
   const vh = innerHeight, vw = innerWidth, fields = [];
   let n = 0;
   for (const el of els) {
@@ -311,6 +321,17 @@ async def read(r: IdReq):
     except Exception:
         pass
     return {"text": txt, "url": page.url, "title": title}
+
+
+class PricesReq(BaseModel):
+    items: list
+    city: Optional[str] = ""
+
+
+@app.post("/prices")
+async def prices(r: PricesReq):
+    import grocery
+    return await run_in_threadpool(grocery.compare, [str(x)[:80] for x in r.items], (r.city or "")[:40])
 
 
 @app.post("/close")

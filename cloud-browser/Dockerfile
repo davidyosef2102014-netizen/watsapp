@@ -9,7 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Ensure the Chromium build matching the installed Playwright exists (belt-and-suspenders).
 RUN playwright install chromium
 
-COPY app.py .
+COPY app.py grocery.py .
 
 # Render sets $PORT; default to 7860 elsewhere. Shell form so $PORT expands.
 EXPOSE 7860
