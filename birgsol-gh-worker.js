@@ -10,6 +10,8 @@ export default {
     // 🔌 BIRGSOL Public API (OpenAI-compatible) — handled FIRST, before the app-only CORS gate.
     try { const _u = new URL(request.url); if (_u.pathname.startsWith('/v1/')) return await birgsolApi(request, env, _u); }
     catch (e) { try { if (new URL(request.url).pathname.startsWith('/v1/')) return new Response(JSON.stringify({ error: { message: 'Internal server error: ' + String((e && e.message) || e), type: 'server_error', code: 'server_error' } }), { status: 500, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Vary': 'Origin' } }); } catch (_) {} }
+    // 🔎 תמונה זמנית לחיפוש לפי תמונה: כתובת אקראית שאי אפשר לנחש, נמחקת מיד אחרי החיפוש
+    if (request.method === 'GET') { const im = new URL(request.url).pathname.match(/^\/i\/([0-9a-f]{48})\.jpg$/); if (im && env.OTP_KV) { const d = await env.OTP_KV.get('opimg:' + im[1]); return d ? new Response(opUnb(d), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } }) : new Response('gone', { status: 404 }); } }
     const ALLOWED = 'https://davidyosef2102014-netizen.github.io';
     const origin  = request.headers.get('Origin') || '';
     // ✅ מאושרים: ה-GitHub Pages של BIRGSOL + כל Hugging Face Space (*.hf.space) — כך שהאפליקציה עובדת גם כשמתארחת ב-HF.
@@ -1061,7 +1063,7 @@ RULES: Do exactly the scheduled task, once. Say only what tool results in this r
 ABOUT THE USER:\n${facts || '-'}`;
   const msgs = [{ role: 'user', content: 'SCHEDULED TASK: ' + job.title + '\n' + job.task }], keys = _caKeys(env.ANTHROPIC_KEYS); let say = '', nudged = false;
   for (let i = 0; i < 9; i++) {
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': _caPick(keys) || '', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 3000, output_config: { effort: 'low' }, system: sys, tools: [OP_ACT], tool_choice: { type: 'tool', name: 'act' }, messages: msgs }) });
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': _caPick(keys) || '', 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 3000, output_config: { effort: 'medium' }, system: sys, tools: [OP_ACT], tool_choice: { type: 'tool', name: 'act' }, messages: msgs }) });
     if (!r.ok) { failed = true; say = job.he ? 'לא הצלחתי לבצע את "' + job.title + '" הפעם 😕' : 'I could not run "' + job.title + '" this time 😕'; console.error('OPES_BRAIN', r.status); break; }
     const j = await r.json(), b = (j.content || []).find(x => x.type === 'tool_use'); if (!b) { failed = true; break; }
     const a = b.input || {}, tool = String(a.tool || 'none');
@@ -1110,6 +1112,29 @@ async function opesOps(env, u, op, body) {
       msgs: (d.msgs || []).filter(m => m.r === 'a' && String(m.id).startsWith('bg') && m.ts > since).slice(-5).map(m => ({ id: m.id, ts: m.ts, t: String(m.t).replace(/[*_#`]/g, '').slice(0, 600) })),
       rems: (d.rems || []).filter(r => !r.done && r.at > now && r.at < now + 30 * 86400000).sort((x, y) => x.at - y.at).slice(0, 20).map(r => ({ id: r.id, text: r.text, at: r.at })),
       next: jobs.filter(j => j.kind === 'task' && j.next > now).map(j => j.next).sort((x, y) => x - y).slice(0, 3) };
+  }
+  // תמונה גדולה של מועמד, להשוואה מקרוב (רק תמונות, עד 4MB)
+  if (op === 'opes-img') {
+    let u; try { u = new URL(String(body.url || '')); } catch (e) { return { ok: false, error: 'bad url' }; }
+    if (u.protocol !== 'https:' || u.port || /^[\d.]+$|^\[|localhost$|\.internal$|\.local$/.test(u.hostname)) return { ok: false, error: 'bad url' };
+    const x = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', Accept: 'image/*' }, signal: AbortSignal.timeout(9000) }), ct = (x.headers.get('Content-Type') || '').split(';')[0];
+    if (!x.ok || !/^image\/(jpeg|png|webp|avif|gif)$/.test(ct)) return { ok: false, error: 'not an image' };
+    const a = new Uint8Array(await x.arrayBuffer()); if (a.length > 4000000) return { ok: false, error: 'too big' };
+    let z = ''; for (let i = 0; i < a.length; i += 32768) z += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return { ok: true, data: 'data:' + ct + ';base64,' + btoa(z) };
+  }
+  // 🔎 חיפוש לפי תמונה (Google Lens): מחזיר התאמות + תמונות קטנות כדי שהמוח ישווה בעיניים
+  if (op === 'opes-lens') {
+    const b = String(body.image || ''), key = _caPick(_caKeys(env.SERPER_KEYS)); if (!key) return { ok: false, error: 'no-serper-key' };
+    if (!/^[A-Za-z0-9+/]+=*$/.test(b) || b.length < 1000 || b.length > 1400000 || !b.startsWith('/9j/')) return { ok: false, error: 'bad image' };
+    const id = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join(''), k = 'opimg:' + id;
+    await env.OTP_KV.put(k, b, { expirationTtl: 60 }); let org = [];
+    try {
+      const x = await fetch('https://google.serper.dev/lens', { method: 'POST', headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ url: String(env.SELF_URL || 'https://birgsol-gh.davidyosef2102014.workers.dev') + '/i/' + id + '.jpg', gl: body.gl === 'il' ? 'il' : 'us' }) });
+      const j = await x.json().catch(() => ({})); if (!x.ok) return { ok: false, error: 'lens ' + x.status + ' ' + String(j.message || '').slice(0, 80) }; org = j.organic || [];
+    } finally { await env.OTP_KV.delete(k); }
+    const seen = {}, out = []; for (const o of org) { let h = ''; try { h = new URL(o.link).hostname.replace(/^www\./, ''); } catch (e) { continue; } if ((seen[h] = (seen[h] || 0) + 1) > 2) continue; out.push({ title: String(o.title || '').slice(0, 140), source: String(o.source || h).slice(0, 60), host: h, link: o.link, img: /^https:\/\//.test(o.imageUrl || '') ? o.imageUrl : '', t: o.thumbnailUrl || '' }); if (out.length >= 16) break; }
+    await Promise.all(out.map(async o => { const u = o.t; delete o.t; if (!/^https:\/\/encrypted-tbn\d*\.gstatic\.com\//.test(u)) return; try { const q = await fetch(u); const a = await q.arrayBuffer(); if (q.ok && a.byteLength < 60000) { let z = ''; new Uint8Array(a).forEach(c => { z += String.fromCharCode(c); }); o.thumb = 'data:image/jpeg;base64,' + btoa(z); } } catch (e) {} }));
+    return { ok: true, results: out, total: org.length };
   }
   if (op === 'opes-google') {
     if (!env.GOOGLE_CLIENT_SECRET) return { ok: false, error: 'no-secret' };
