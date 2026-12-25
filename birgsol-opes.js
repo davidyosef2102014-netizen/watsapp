@@ -2,7 +2,7 @@
    מנהלים בלבד עד ההשקה. הזיכרון נשמר ב-Worker (KV פרטי) — לעולם לא ב-db/ של המאגר, שהוא ציבורי. */
 (function (root) {
 'use strict';
-const VER = '1';
+const VER = '2';
 
 /* ═════════ לוגיקה טהורה (נבדקת ב-node) ═════════ */
 // קנייה/הזמנה/תשלום → אישור בכל פעם
@@ -42,10 +42,20 @@ function gate(tool, a, page, modelSensitive) {
     return { level: 'none' };
 }
 
+/* פעולות שיוצאות החוצה. אישור חד-פעמי תקף רק אם המשתמש ביקש עכשיו, וזו לא אותה פעולה שכבר בוצעה. */
+const OUT = { send_email: 1, whatsapp: 1, add_event: 1 };
+const RE_ASK = { send_email: /שלח|לשלוח|מייל|אימייל|תעביר|תענה|תגיב|תכתוב|\b(send|e-?mail|mail|write|reply|forward)\b/i, whatsapp: /שלח|לשלוח|וואטסאפ|ווצאפ|ווטצאפ|הודעה|תכתוב|תגיד ל|תענה|\b(send|whatsapp|message|text|tell|write|reply)\b/i, add_event: /יומן|תוסיף|תקבע|קבע|פגישה|אירוע|תכניס|תרשום|\b(calendar|add|schedule|event|meeting|book|put)\b/i };
+const actSig = (t, a) => t + '|' + [a.to, a.subject, a.body, a.message, a.title, a.start].map(x => String(x || '').trim().toLowerCase()).join('|');
+function needsFreshOk(tool, a, lastUser, acts) {
+    if (!OUT[tool]) return false;
+    if ((acts || []).some(x => x.sig === actSig(tool, a))) return true;
+    return !RE_ASK[tool].test(String(lastUser || ''));
+}
+
 /* שולף אובייקט JSON מתשובת מודל — גם אם עטף אותו בטקסט/בלוק קוד */
 function parseDecision(raw) {
     if (raw && typeof raw === 'object') return raw;
-    const s = String(raw || '').trim();
+    const s = String(raw || '').trim(); let empty = null;
     for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i + 1)) {
         let d = 0, q = false, esc = false;
         for (let j = i; j < s.length; j++) {
@@ -53,12 +63,12 @@ function parseDecision(raw) {
             if (esc) { esc = false; continue; }
             if (q) { if (c === '\\') esc = true; else if (c === '"') q = false; continue; }
             if (c === '"') q = true; else if (c === '{') d++; else if (c === '}' && --d === 0) {
-                try { const o = JSON.parse(s.slice(i, j + 1)); if (o && typeof o === 'object' && ('say' in o || 'tool' in o)) return o; } catch (e) {}
+                try { const o = JSON.parse(s.slice(i, j + 1)); if (o && typeof o === 'object' && ('say' in o || 'tool' in o)) { if (String(o.say || '').trim() || (o.tool && !/^(null|none)$/i.test(o.tool))) return o; empty = empty || o; i = j; } } catch (e) {}
                 break;
             }
         }
     }
-    return null;
+    return empty;
 }
 
 /* "קבעתי / שלחתי / הוספתי" בלי שהכלי באמת רץ → מחזיר את הכלים שהיו אמורים לרוץ */
@@ -97,7 +107,7 @@ function score(q, t) { const l = String(t).toLowerCase(); let s = 0; for (const 
 function recall(st, query, n) {
     const q = [...new Set(words(query))];
     const hit = st.facts.filter(f => !f.del).map(f => ({ t: f.t, ts: f.ts, s: score(q, f.t) * 1.5 }))
-        .concat(st.msgs.map(m => ({ t: (m.r === 'u' ? 'User: ' : 'You: ') + String(m.t).slice(0, 400), ts: m.ts, s: score(q, m.t) })));
+        .concat(st.msgs.map(m => ({ t: (m.act ? 'Done: ' : m.r === 'u' ? 'User: ' : 'You: ') + String(m.act || m.t).slice(0, 400), ts: m.ts, s: score(q, m.act || m.t) })));
     return hit.filter(h => h.s > 0).sort((a, b) => b.s - a.s || b.ts - a.ts).slice(0, n || 12);
 }
 /* מה תמיד נכנס לפרומפט: מגבלות בריאות + רלוונטי להודעה + אחרונות */
@@ -111,7 +121,7 @@ function pickFacts(st, query) {
 /* "2027-01-03T08:00" = שעת קיר מקומית */
 function parseWhen(w) { const s = String(w || '').trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return Date.parse(s + 'T09:00'); const t = Date.parse(s); return isNaN(t) ? 0 : t; }
 
-const LOGIC = { falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
+const LOGIC = { needsFreshOk, actSig, falseClaim, gate, parseDecision, merge, recall, pickFacts, parseWhen, blank, hostOf };
 if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
 /* ═════════ מצב ═════════ */
@@ -181,16 +191,19 @@ function brainId() {
     return currentTier === 'pro' ? 'pro' : 'free';
 }
 const splitUrl = u => { const m = String(u).match(/^data:([^;]+);base64,(.+)$/); return m ? { mime: m[1], b64: m[2] } : null; };
+// תשובה מובנית ל-Claude: חובה למלא שדות (בטקסט חופשי עם חשיבה הוא שלח לפעמים תבנית ריקה)
+const ACT = { name: 'act', description: 'Your one and only way to respond: talk to the user and/or run one tool.', input_schema: { type: 'object', properties: { say: { type: 'string', description: 'Message shown to the user. Must not be empty when tool is "none".' }, tool: { type: 'string', description: 'Tool name to run now, or "none" when say is the final answer.' }, args: { type: 'object', description: 'Arguments for the tool', additionalProperties: true }, status: { type: 'string' }, sensitive: { type: 'boolean' }, remember: { type: 'array', items: { type: 'string' } } }, required: ['say', 'tool'] } };
 /* msgs: [{role, text, img?}] */
 const BRAINS = {
-    async max(sys, msgs, signal) {
+    async max(sys, msgs, signal, plain) {
         const r = await _ghProxy('anthropic', '/v1/messages', {
-            model: 'claude-haiku-5-5', max_tokens: 3000, thinking: { type: 'adaptive' }, output_config: { effort: 'low' },
+            model: 'claude-haiku-5-5', max_tokens: 4000, output_config: { effort: 'low' }, ...(plain ? {} : { tools: [ACT], tool_choice: { type: 'tool', name: 'act' } }),
             system: [{ type: 'text', text: sys }],
             messages: msgs.map(m => { const i = m.img && splitUrl(m.img); return { role: m.role, content: i ? [{ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.b64 } }, { type: 'text', text: m.text || '.' }] : (m.text || '.') }; })
         }, { signal });
         if (!r.ok) throw new Error('max ' + r.status);
         const j = await r.json(); try { _claudeTrack('claude-haiku-5-5', j.usage); } catch (e) {}
+        const act = (j.content || []).find(b => b.type === 'tool_use'); if (act && act.input) return act.input;
         return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     },
     async pro(sys, msgs, signal) {
@@ -210,11 +223,11 @@ const BRAINS = {
     }
 };
 const FALLBACK = { max: ['max', 'pro', 'free'], pro: ['pro', 'free'], free: ['free', 'pro'] };
-async function think(sys, msgs, signal) {
+async function think(sys, msgs, signal, plain) {
     let last;
     for (const b of FALLBACK[brainId()]) {
         try {
-            const out = await BRAINS[b](sys, msgs, AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(b === 'pro' ? 35000 : 50000)]) : signal);
+            const out = await BRAINS[b](sys, msgs, AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(b === 'pro' ? 35000 : 50000)]) : signal, plain);
             if (out && (typeof out === 'object' || String(out).trim())) { try { quotaUse('token', _estTokens(typeof out === 'string' ? out : JSON.stringify(out)) + _estTokens(msgs[msgs.length - 1].text)); } catch (e) {} return out; }
             last = new Error(b + ' empty');
         } catch (e) { if (signal.aborted) throw e; last = e; console.warn('[opes] brain', e.message); }
@@ -233,7 +246,8 @@ Always write to the user in the language they write in (default ${L('English', '
 NOW: ${now.toLocaleDateString('en-US', { weekday: 'long' })} ${local} (${tz}). User account: ${currentUser}.
 
 EVERY reply is ONE JSON object and nothing else:
-{"say":"text to the user","tool":null,"args":{},"status":"","sensitive":false,"remember":[]}
+{"say":"<your message>","tool":<null or "tool name">,"args":{...},"status":"<short>","sensitive":false,"remember":[]}
+Output exactly one object. Never output an empty one, and never two.
 - To act: set "tool" + "args". You then receive the result and continue with another JSON object. "say" is optional here (one short line, usually only on the first step). "status" = 2-4 words in the user's language for what you are doing now, e.g. "${L('checking the weather', 'בודק מזג אוויר')}".
 - To finish: "tool":null and the full answer in "say". Markdown is allowed in "say".
 - "remember": new durable facts about the user worth keeping for months (people, preferences, plans, habits, important dates), each a full standalone sentence. Usually [].
@@ -254,6 +268,7 @@ set_name {"name"} - change your own name when the user picks one. {"name":""} ke
 RULES
 - Prefer search/read_page; use the cloud browser only when you must interact with a site.
 - Do the whole task yourself. Ask only when a missing detail really blocks you, and ask everything in one message.
+- Do each action once. "[app log]" lines are actions already completed. Thanks, praise or small talk ("תודה", "יופי", "great") is never a request: just answer warmly, with no tool.
 - Honesty: never say something was sent, booked, saved or found unless a tool result in this conversation shows it. If a tool fails, say so plainly and try another way or say what is needed.
 - One action per JSON. If the message needs an action and an answer, call the tool first, then answer everything at the end. Example: user asks for a reminder -> {"say":"","tool":"remind","args":{"text":"...","when":"YYYY-MM-DDTHH:MM"},"status":"...","sensitive":false,"remember":[]}
 - The app itself asks the user to approve sending, booking and paying. Just call the tool; do not ask for approval in text. If the user declines, stop that action.
@@ -269,7 +284,8 @@ ${rems.length ? 'UPCOMING REMINDERS:\n' + rems.join('\n') : ''}${S.onboarded ? '
 
 /* ═════════ כלים ═════════ */
 const clip = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '\n…[cut]' : s; };
-const NEED_GOOGLE = 'NOT CONNECTED: Google is not connected. A "Connect Google" button is now shown to the user; tell them to tap it. Do not call Google tools again in this turn.';
+const googleOk = k => { if (k === 'mail') return _googleConnected(); try { const t = JSON.parse(localStorage.getItem('birgsol_gcal_token') || '{}'); return !!(t.token && t.exp > Date.now() + 60000); } catch (e) { return false; } };
+const NEED_GOOGLE = 'NOT CONNECTED: Google is not connected. A connect button ("Connect Google" / "חבר Google") is now shown above your message; tell the user to tap it, naming it in their language. Do not call Google tools again in this turn.';
 function pageText(r) {
     page = { url: r.url || '', title: r.title || '', fields: r.fields || [] };
     return { text: 'PAGE ' + page.title + '\nURL ' + page.url + '\nELEMENTS (ref kind label):\n' + page.fields.slice(0, 90).map(f => f.ref + ' ' + f.kind + ' ' + (f.label || '-') + (f.value ? ' = ' + f.value : '')).join('\n') + '\nTEXT:\n' + clip(r.text, 5000), img: /^data:image/.test(r.screenshot || '') ? r.screenshot : null };
@@ -302,13 +318,13 @@ const TOOLS = {
     async web_key(a) { return cb('/act', { action: 'key', key: String(a.key || 'Enter') }); },
     async web_scroll(a) { return cb('/act', { action: 'scroll', dir: a.dir === 'up' ? 'up' : 'down' }); },
     async read_email(a) {
-        if (!_googleConnected()) { googleCard(); return { text: NEED_GOOGLE }; }
+        
         const base = 'https://gmail.googleapis.com/gmail/v1/users/me/messages', l = await _gFetch(base + '?maxResults=8&q=' + encodeURIComponent(a.query || 'in:inbox')), j = l.json ? await l.json() : l, out = [];
         for (const m of j.messages || []) { let d = await _gFetch(base + '/' + m.id + '?format=full'); if (d.json) d = await d.json(); const h = {}; (d.payload?.headers || []).forEach(x => h[x.name.toLowerCase()] = x.value); out.push('FROM ' + h.from + '\nDATE ' + h.date + '\nSUBJECT ' + h.subject + '\n' + clip(decodeBody(d.payload) || d.snippet, 1200)); }
         return { text: out.join('\n-----\n') || 'No matching emails.' };
     },
-    async read_calendar() { if (!_googleConnected()) { googleCard(); return { text: NEED_GOOGLE }; } return { text: await _calendarRead(15) }; },
-    async send_email(a) { if (!_googleConnected()) { googleCard(); return { text: NEED_GOOGLE }; } await _gmailSend(String(a.to), String(a.subject || ''), String(a.body || '')); return { text: 'SENT to ' + a.to }; },
+    async read_calendar() {  return { text: await _calendarRead(15) }; },
+    async send_email(a) {  await _gmailSend(String(a.to), String(a.subject || ''), String(a.body || '')); return { text: 'SENT to ' + a.to }; },
     async add_event(a) { await _gcalInsert({ title: a.title, start: a.start, end: a.end, location: a.location, notes: a.notes }); return { text: 'ADDED to calendar: ' + a.title + ' ' + a.start }; },
     async whatsapp(a) {
         const r = _waResolve(a.to); if (!r.number) return { text: 'ERROR: no phone number saved for "' + a.to + '". Ask the user for the number.' };
@@ -339,16 +355,16 @@ function tickRems() {
 /* ═════════ הסוכן ═════════ */
 function post(r, t, extra) { const m = Object.assign({ id: uid(), r, t, ts: Date.now() }, extra || {}); S.msgs.push(m); if (el) { bubble(m); down(); } save(); return m; }
 function history() {
-    const h = S.msgs.slice(-24).map(m => m.r === 'u' ? { role: 'user', text: m.t + (m.hadImg ? ' [an image was attached here earlier]' : ''), img: m.img } : { role: 'assistant', text: JSON.stringify({ say: m.t }) });
+    const h = S.msgs.slice(-24).map(m => m.act ? { role: 'user', text: '[app log, already completed, do not repeat] ' + m.act } : m.r === 'u' ? { role: 'user', text: m.t + (m.hadImg ? ' [an image was attached here earlier]' : ''), img: m.img } : { role: 'assistant', text: JSON.stringify({ say: m.t }) });
     const im = h.filter(m => m.img); im.slice(0, -2).forEach(m => { delete m.img; });
     if (h.length && h[0].role === 'assistant') h.unshift({ role: 'user', text: '[conversation start]' });
     return h;
 }
 async function run(event) {
     if (busy) return; busy = true; abort = new AbortController(); const sig = abort.signal, me = owner;
-    const lastU = [...S.msgs].reverse().find(m => m.r === 'u'), query = event || (lastU ? lastU.t : '');
+    const lastU = [...S.msgs].reverse().find(m => m.r === 'u' && !m.act), query = event || (lastU ? lastU.t : '');
     const ctx = history(); if (event) ctx.push({ role: 'user', text: event });
-    let card = null, retried = false, steps = 0, nudges = 0; const okTools = new Set(), clicked = new Set(); const t0 = Date.now(); inject = [];
+    let card = null, retried = false, steps = 0, nudges = 0; const okTools = new Set(), before = new Set(S.msgs.slice(-40).filter(m => m.act).map(m => m.tool)), clicked = new Set(); const t0 = Date.now(); inject = [];
     composer(); typing(true);
     try {
         for (;;) {
@@ -361,9 +377,13 @@ async function run(event) {
                 d = { say: /^\s*[{[]/.test(String(raw)) ? L('Something got mixed up, can you say that again?', 'משהו התבלבל לי, אפשר להגיד שוב?') : String(raw), tool: null };
             }
             (Array.isArray(d.remember) ? d.remember : []).slice(0, 6).forEach(f => { f = String(f || '').trim().slice(0, 400); if (f && !S.facts.some(x => x.t.toLowerCase() === f.toLowerCase())) S.facts.push({ id: uid(), t: f, ts: Date.now() }); });
-            const tool = d.tool && d.tool !== 'null' ? String(d.tool) : '';
-            const fake = !tool && steps < 24 && nudges < 2 && falseClaim(String(d.say || ''), okTools);
-            if (fake) { nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. It says an action was done, but no tool ran successfully for it in this turn. If the user wants it done, reply now with the JSON that calls the tool: ' + fake.join(' or ') + '. If you only meant something from earlier, or it was not done, rewrite "say" so it is accurate.' }); continue; }
+            const tool = d.tool && !/^(null|none)$/i.test(d.tool) ? String(d.tool) : '';
+            if (!tool && !String(d.say || '').trim()) {            // לעולם לא שותקים
+                if (nudges++ < 2) { ctx.push({ role: 'user', text: '[system] Your reply was empty. Answer the user now: one JSON object with a real "say", or a tool call.' }); continue; }
+                d.say = L('Sorry, I lost my train of thought 😅 Say that again?', 'סליחה, התבלבלתי לרגע 😅 תגיד לי שוב?');
+            }
+            const fake = !tool && steps < 24 && nudges < 2 && falseClaim(String(d.say || ''), new Set([...okTools, ...before]));
+            if (fake) { nudges++; ctx.push({ role: 'assistant', text: JSON.stringify({ say: d.say }) }, { role: 'user', text: '[system check] The user has NOT seen that message. It says an action was done, but no tool ran successfully for it in this turn. Only if the user asked for it in their LAST message, call the tool now (' + fake.join(' or ') + '). Otherwise do not run anything: rewrite "say" so it is accurate.' }); continue; }
             if (!tool || steps >= 25) {
                 if (!S.onboarded && !event) S.onboarded = true;
                 if (card) card.finish();
@@ -383,14 +403,17 @@ async function run(event) {
                 const g = gate(tool, a, page, d.sensitive === true); let ok = true;
                 const fld = page && (page.fields || []).find(x => String(x.ref) === String(a.ref)), sig2 = g.level === 'always' ? hostOf(page && page.url) + '|' + ((fld && fld.label) || a.label || a.key || '') : '';
                 g.again = !!sig2 && clicked.has(sig2);
-                if (g.level === 'refuse') { ok = false; res = { text: 'REFUSED by the app: passwords, card numbers and codes are typed only by the user. Give the user the link ' + (page ? page.url : '') + ' to finish.' }; }
-                else if (g.level === 'always' || (g.level === 'once' && !S.appr[g.key])) {
+                const gk = { read_email: 'mail', send_email: 'mail', read_calendar: 'mail', add_event: 'cal' }[tool];
+                if (gk && !googleOk(gk)) { ok = false; googleCard(gk); res = { text: NEED_GOOGLE }; }
+                else if (g.level === 'refuse') { ok = false; res = { text: 'REFUSED by the app: passwords, card numbers and codes are typed only by the user. Give the user the link ' + (page ? page.url : '') + ' to finish.' }; }
+                else if (g.level === 'always' || (g.level === 'once' && (!S.appr[g.key] || (g.again = needsFreshOk(tool, a, (lastUserNow() || {}).t, S.msgs.filter(m => m.act)))))) {
                     typing(false); const ans = await askApproval(tool, a, g, label); if (sig.aborted || owner !== me) return; typing(true);
                     ok = ans === true; if (ok && g.level === 'once') { S.appr[g.key] = Date.now(); save(); }
                     if (!ok) res = { text: 'The user DID NOT approve this action. Do not do it.' + (typeof ans === 'string' ? ' The user said: ' + ans : '') };
                 }
                 if (ok) { if (sig2) clicked.add(sig2); try { res = await TOOLS[tool](a); if (sig2) res.text = '[The approved click WAS performed once. Sites often give no visible confirmation. Do NOT click it again: check the result another way, such as opening the cart or the bookings page. If you cannot confirm it, tell the user that plainly.]\n' + res.text; } catch (e) { res = { text: 'ERROR: ' + e.message }; } }
                 const bad = /^(ERROR|REFUSED|The user DID NOT|NOT CONNECTED|Nothing found|WhatsApp was opened)/.test(res.text); if (!bad) okTools.add(tool);
+                if (!bad && (OUT[tool] || tool === 'remind')) { S.msgs.push({ id: uid(), r: 'u', t: '', act: res.text.slice(0, 200) + (a.subject ? ' | subject: ' + a.subject : ''), tool, sig: OUT[tool] ? actSig(tool, a) : undefined, ts: Date.now() }); save(); }
                 if (card) card.done(bad);
             }
             if (sig.aborted || owner !== me) return;
@@ -407,12 +430,13 @@ async function run(event) {
         if (cbId) { const c = cbId; cbId = null; page = null; _cbCall('/close', { id: c }); }
     }
 }
+const lastUserNow = () => [...S.msgs].reverse().find(m => m.r === 'u' && !m.act);
 function stop() { if (abort) abort.abort(); if (pending) pending(false); }
 /* שיחות ישנות → תקציר מתגלגל (המקור נשאר וניתן לחיפוש ב-recall) */
 async function compact() {
-    const old = S.msgs.filter(m => m.ts > S.sumTs), cut = old.slice(0, -20); if (cut.length < 24) return; const me = owner;
+    const old = S.msgs.filter(m => m.ts > S.sumTs && !m.act), cut = old.slice(0, -20); if (cut.length < 24) return; const me = owner;
     try {
-        const out = await think('Update a running memory summary about a user and their conversations with their assistant. Keep people, plans, decisions, preferences and open tasks. Max 250 words, in the language of the conversation. Reply with the summary text only.', [{ role: 'user', text: 'CURRENT SUMMARY:\n' + (S.summary || '-') + '\n\nNEW MESSAGES:\n' + clip(cut.map(m => (m.r === 'u' ? 'User: ' : 'Assistant: ') + m.t).join('\n'), 14000) }], new AbortController().signal);
+        const out = await think('Update a running memory summary about a user and their conversations with their assistant. Keep people, plans, decisions, preferences and open tasks. Max 250 words, in the language of the conversation. Reply with the summary text only.', [{ role: 'user', text: 'CURRENT SUMMARY:\n' + (S.summary || '-') + '\n\nNEW MESSAGES:\n' + clip(cut.map(m => (m.r === 'u' ? 'User: ' : 'Assistant: ') + m.t).join('\n'), 14000) }], new AbortController().signal, true);
         if (owner === me && typeof out === 'string') { S.summary = out.trim().slice(0, 3000); S.sumTs = cut[cut.length - 1].ts; save(); }
     } catch (e) {}
 }
@@ -515,11 +539,12 @@ function work(txt) {
 const down = () => { const c = $('.op-ch'); requestAnimationFrame(() => { c.scrollTop = c.scrollHeight; }); };
 let lastDay = '';
 function bubble(m) {
+    if (m.act) return;
     const box = $('.op-in'), d = new Date(m.ts), ds = d.toDateString();
     if (ds !== lastDay) { lastDay = ds; const t = mk('op-day'); t.textContent = ds === new Date().toDateString() ? L('Today', 'היום') : d.toLocaleDateString(L('en', 'he'), { day: 'numeric', month: 'long' }); box.appendChild(t); }
     const b = mk('op-b ' + m.r); b.dir = 'auto';
     if (m.img) { const im = new Image(); im.src = m.img; im.alt = L('Image you sent', 'תמונה ששלחת'); b.appendChild(im); }
-    const t = document.createElement('div'); if (m.r === 'a') { t.innerHTML = mdSafe(m.t); t.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; }); t.querySelectorAll('img').forEach(x => x.remove()); } else { t.style.whiteSpace = 'pre-wrap'; t.textContent = m.t; }
+    const t = document.createElement('div'); if (m.r === 'a') { t.innerHTML = mdSafe(m.t); t.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; }); t.querySelectorAll('a[href^="mailto:"]').forEach(a => a.replaceWith(a.textContent)); t.querySelectorAll('img').forEach(x => x.remove()); } else { t.style.whiteSpace = 'pre-wrap'; t.textContent = m.t; }
     b.appendChild(t); const tm = document.createElement('time'); tm.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); b.appendChild(tm);
     const ty = $('.op-t'); box.insertBefore(b, ty || null);
 }
@@ -536,7 +561,7 @@ function askApproval(tool, a, g, label) {
     return new Promise(res => {
         const always = g.level === 'always', c = mk('op-c', '<b></b><pre dir="auto"></pre><div class="op-r"><button class="y"></button><button class="n"></button></div>');
         const f = page && (page.fields || []).find(x => String(x.ref) === String(a.ref));
-        c.querySelector('b').textContent = g.again ? L('Careful: I already pressed this once. Press again?', 'רגע, כבר לחצתי על זה פעם אחת. ללחוץ שוב?') : always ? L('This one needs your OK every time', 'על זה אני שואל כל פעם') : L('Just need your OK once', 'צריך אישור חד-פעמי');
+        c.querySelector('b').textContent = g.again ? (OUT[tool] ? L('Just checking: do you want me to do this now?', 'רק מוודא: לעשות את זה עכשיו?') : L('Careful: I already pressed this once. Press again?', 'רגע, כבר לחצתי על זה פעם אחת. ללחוץ שוב?')) : always ? L('This one needs your OK every time', 'על זה אני שואל כל פעם') : L('Just need your OK once', 'צריך אישור חד-פעמי');
         c.querySelector('pre').textContent = tool === 'send_email' ? L('Email to ', 'מייל אל ') + a.to + '\n' + (a.subject || '') + '\n\n' + (a.body || '')
             : tool === 'whatsapp' ? L('WhatsApp to ', 'וואטסאפ אל ') + a.to + '\n\n' + (a.message || '')
             : tool === 'add_event' ? L('Calendar: ', 'ליומן: ') + a.title + '\n' + String(a.start || '').replace('T', ' ') + (a.location ? '\n' + a.location : '')
@@ -548,11 +573,11 @@ function askApproval(tool, a, g, label) {
         if (!isOpen || document.hidden) _goNotify(nameOf(), L('I need your OK to continue', 'צריך את האישור שלך כדי להמשיך'));
     });
 }
-function googleCard() {
-    if ($('.op-gg')) return; const c = put(mk('op-c op-gg', '<b></b><div class="op-r"><button class="y"></button></div>'));
-    c.firstChild.textContent = L('Email and calendar need a one-time Google connection', 'כדי להגיע למייל וליומן צריך לחבר Google');
+function googleCard(kind) {
+    const old = $('.op-gg'); if (old) old.remove(); const c = put(mk('op-c op-gg', '<b></b><div class="op-r"><button class="y"></button></div>'));
+    c.firstChild.textContent = kind === 'cal' ? L('To add to your calendar, connect Google Calendar', 'כדי להוסיף ליומן צריך לחבר את יומן Google') : L('To reach your email and calendar, connect Google', 'כדי להגיע למייל וליומן צריך לחבר Google');
     const y = c.querySelector('.y'); y.textContent = L('Connect Google', 'חבר Google');
-    y.onclick = async () => { try { await _googleConnect(true); c.remove(); const go = () => busy ? setTimeout(go, 500) : run('[system] Google is connected now. Continue with what the user last asked for.'); go(); } catch (e) { y.textContent = L('Did not connect, try again', 'לא התחבר, נסה שוב'); } };
+    y.onclick = async () => { try { await (kind === 'cal' ? _gcalConnect(true) : _googleConnect(true)); c.remove(); const go = () => busy ? setTimeout(go, 500) : run('[system] Google is connected now. Continue with what the user last asked for.'); go(); } catch (e) { y.textContent = L('Did not connect, try again', 'לא התחבר, נסה שוב'); } };
 }
 function composer() { if (!el) return; const g = $('.op-go'), has = $('textarea').value.trim() || attach, st = busy && !has; g.textContent = st ? '■' : '↑'; g.disabled = !st && !has; const t = st ? L('Stop', 'עצור') : L('Send', 'שלח'); g.title = t; g.setAttribute('aria-label', t); }
 function showAttach() { $('.op-at').classList.toggle('on', !!attach); if (attach) $('.op-at img').src = attach; composer(); }
