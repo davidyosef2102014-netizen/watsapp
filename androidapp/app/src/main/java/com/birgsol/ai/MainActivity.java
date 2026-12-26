@@ -19,6 +19,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private WebView web;
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout _swipe; // משיכה-לרענון (תכונה נייטיב)
+    private static long _lastGone = 0;
     private boolean _showingWeb = true; // האם חלון-האתר מוצג (לעומת מסך-האופליין)
     private ValueCallback<Uri[]> filePathCallback;
     private static final String URL = "https://davidyosef2102014-netizen.github.io/watsapp/birgsolai.html";
@@ -103,6 +104,15 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest req, android.webkit.WebResourceError err) {
                 if (req != null && req.isForMainFrame()) runOnUiThread(() -> showOfflineScreen());
             }
+            // מנוע התצוגה קרס או נסגר מחוסר זיכרון → בונים חלון חדש. קרס שוב מיד → מסך עם "נסה שוב", בלי לולאה
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                long now = System.currentTimeMillis(); boolean again = now - _lastGone < 20000; _lastGone = now;
+                if (_swipe != null) _swipe.removeView(v);
+                try { v.destroy(); } catch (Exception ignored) {}
+                web = null;
+                if (again) showOfflineScreen(); else recreate();
+                return true;
+            }
             // כשהדף נטען בהצלחה — מוודאים שחלון-האתר מוצג (ולא מסך-האופליין)
             @Override public void onPageFinished(WebView v, String url) {
                 runOnUiThread(() -> { if (_swipe != null) _swipe.setRefreshing(false); if (!_showingWeb) { _showingWeb = true; setContentView(_swipe); } });
@@ -139,12 +149,14 @@ public class MainActivity extends Activity {
         _swipe = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
         _swipe.setColorSchemeColors(0xFF38BDF8, 0xFF4285F4);
         _swipe.addView(web);
-        _swipe.setOnRefreshListener(() -> web.reload());
+        _swipe.setOnRefreshListener(() -> { if (web != null) web.reload(); });
 
         setContentView(_swipe);
-        if (savedInstanceState == null) {
+        // תמיד טוענים את האתר. WebView חדש הוא ריק, גם כשאנדרואיד משחזר אפליקציה שנסגרה ברקע (אחרת: מסך לבן)
+        web.setBackgroundColor(0xFF0B0F14);
+        {
             web.loadUrl(URL + "?t=" + System.currentTimeMillis() + (getIntent() != null && getIntent().getBooleanExtra("opes", false) ? "#opes" : "")); // cache-bust — גרסה אחרונה בכל פתיחה
-            _notify("BIRGSOL AI", "מוכן לעזור לך — סוכן, קוד ותמונות"); // התראת-פתיחה (יכולת נייטיב גלויה)
+            if (savedInstanceState == null) _notify("BIRGSOL AI", "מוכן לעזור לך — סוכן, קוד ותמונות"); // התראת-פתיחה (יכולת נייטיב גלויה)
         }
         _checkForUpdate(); // 🔄 מעדכן-פנימי — בודק אם יש APK חדש ומציע להתקין (בלי Play Store)
     }
@@ -275,7 +287,7 @@ public class MainActivity extends Activity {
         t2.setPadding(0, 18, 0, 34);
         android.widget.Button b = new android.widget.Button(this);
         b.setText("נסה שוב");
-        b.setOnClickListener(view -> { _showingWeb = true; setContentView(_swipe); web.reload(); });
+        b.setOnClickListener(view -> { if (web == null) { recreate(); return; } _showingWeb = true; setContentView(_swipe); web.reload(); });
         ly.addView(t); ly.addView(t2); ly.addView(b);
         setContentView(ly);
     }
