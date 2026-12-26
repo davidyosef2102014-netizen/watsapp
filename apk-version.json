@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "4.1",
+  "versionCode": 10,
+  "versionName": "4.4",
   "url": "https://github.com/davidyosef2102014-netizen/watsapp/releases/download/apk-latest/BIRGSOL-AI.apk",
-  "notes": "שדרוג BIRGSOL GO: התזכורות עכשיו שורדות גם אם כיבית והדלקת את הטלפון — הן מוזיינות מחדש אוטומטית אחרי כל הפעלה מחדש, כך ששום תזכורת לא תלך לאיבוד."
+  "notes": "תיקון חשוב: מסך שחור/לבן בפתיחה. עכשיו דף הבית נטען תמיד, גם אחרי שאנדרואיד סוגר את האפליקציה ברקע, וגם כשחיבור חיצוני נופל."
 }
