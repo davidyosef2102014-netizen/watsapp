@@ -148,7 +148,8 @@ public class MainActivity extends Activity {
         // 🔄 משיכה-לרענון (pull-to-refresh) — עוטף את ה-WebView; תכונה נייטיב אמיתית
         _swipe = new androidx.swiperefreshlayout.widget.SwipeRefreshLayout(this);
         _swipe.setColorSchemeColors(0xFF38BDF8, 0xFF4285F4);
-        _swipe.addView(web);
+        // חובה למלא את המסך: בלי זה הגובה הוא wrap_content, ה-WebView מחשב את הדף בגובה 0 והמסך נשאר ריק
+        _swipe.addView(web, new android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         _swipe.setOnRefreshListener(() -> { if (web != null) web.reload(); });
 
         setContentView(_swipe);
