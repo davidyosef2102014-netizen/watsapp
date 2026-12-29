@@ -1328,6 +1328,7 @@
         }
 
     </style>
+<style>body.v1-on .attach-wrap,body.v1-on #micBtn,body.v1-on #voicePillBtn,body.v1-on #wab-btn,body.v1-on #mode-code,body.v1-on #mode-image,body.v1-on #mode-search,body.v1-on #mode-cloud,body.v1-on #sug-grid,body.v1-on .ai-act[onclick^="_readMsg"],body.v1-on #opes-entry,body.v1-on #canvas-toggle-btn{display:none!important}#v1-note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:6px}</style>
 </head>
 <body>
 
@@ -2920,7 +2921,7 @@ function _badSmartTitle(t) {
            /משתמש|עוזר|כותרת|שיחתכם|user:|assistant/i.test(t);
 }
 async function _genSmartTitle(convId) {
-    if (_titleBusy || !convId) return;
+    if (_titleBusy || !convId || (typeof _v1On === 'function' && _v1On())) return;
     const conv = convList.find(c => c.id === convId);
     if (!conv || (conv.messages || []).length < 2) return;
     // כותרת פגומה מגרסה קודמת — ננקה וניצור מחדש
@@ -3016,6 +3017,7 @@ function _displayTierName() {
 }
 // סולם דירוג (נמוך→גבוה): כל שם = מנוע שעונה ראשון. כולם נופלים דרך כל המנועים לגיבוי (אחזקה מקסימלית).
 const MODELS = [
+    { id:'birgsol1', brand:'BIRGSOL AI 1', kind:'v1', minTier:'free', desc:'הגרסה הראשונה', v1:true },
     { id:'2.0',    brand:'BIRGSOL AI 2.0 FLASH', kind:'basic',      minTier:'free', desc:'בסיסי ומהיר' },
     { id:'2.0pro', brand:'BIRGSOL AI 2.0 PRO',   kind:'gptoss20',   minTier:'free', desc:'מהיר' },
     { id:'3.0',    brand:'BIRGSOL AI 3.0 FLASH', kind:'mistral',    minTier:'free', desc:'עברית סבירה' },
@@ -3031,7 +3033,10 @@ const MODELS = [
 function _isAx(id){ return id === 'axion' || id === 'axion42'; }
 function _axGen(){ try { return (typeof currentModelId === 'function' && currentModelId() === 'axion42') ? '5-6' : '5-5'; } catch(e){ return '5-5'; } }
 function _axEffort(){ try { var e = localStorage.getItem('birgsol_axion_effort') || 'medium'; if (e === 'max' && !(currentTier === 'team' || (typeof _isAdminUser === 'function' && _isAdminUser()))) e = 'high'; return e; } catch(x){ return 'medium'; } }
+// 🎂 BIRGSOL AI 1 — מנהל תמיד; כולם רק בינואר 2027 (שעון ישראל)
+function _v1Open() { if (_isAdminUser()) return true; const n = Date.now(); return n >= Date.parse('2027-01-01T00:00:00+02:00') && n < Date.parse('2027-02-01T00:00:00+02:00'); }
 function _modelAllowed(m) {
+    if (m.v1) return _v1Open();
     if (m.admin) { // מודלי-הלינאפ-החדש (4.1/AXION): לפני ההשקה רק מנהל; אחרי ההשקה — לפי התוכנית
         if (_isAx(m.id)) return _axionAllowed();   // AXION → MAX/TEAM בלבד
         return _proUser();                               // 4.1 PRO / 4.1 FLASH → PRO ומעלה
@@ -3057,7 +3062,8 @@ function _updateModelChip() {
     const el = document.getElementById('model-chip-name');
     if (!el) return;
     const m = MODELS.find(x => x.id === currentModelId());
-    if (!m) { el.textContent = 'AI'; } else { var _nm = m.brand.replace(/^BIRGSOL AI\s*/i, ''); if (m.id === 'axion' || m.id === 'axion42') { var _efM = { low:'LOW', medium:'Medium', high:'High', max:'MAX' }, _efR = localStorage.getItem('birgsol_axion_effort') || 'medium'; el.innerHTML = _nm + ' <span style="font-size:.78em;font-weight:500;opacity:.6">' + (_efM[_efR] || 'Medium') + '</span>'; } else { el.textContent = _nm; } } // בצ'יפ מציגים רק את הגרסה (למשל "3.5 PRO"), בלי הקידומת
+    if (typeof _v1Ui === 'function') _v1Ui();
+    if (!m) { el.textContent = 'AI'; } else if (m.v1) { el.textContent = m.brand; } else { var _nm = m.brand.replace(/^BIRGSOL AI\s*/i, ''); if (m.id === 'axion' || m.id === 'axion42') { var _efM = { low:'LOW', medium:'Medium', high:'High', max:'MAX' }, _efR = localStorage.getItem('birgsol_axion_effort') || 'medium'; el.innerHTML = _nm + ' <span style="font-size:.78em;font-weight:500;opacity:.6">' + (_efM[_efR] || 'Medium') + '</span>'; } else { el.textContent = _nm; } } // בצ'יפ מציגים רק את הגרסה (למשל "3.5 PRO"), בלי הקידומת
 }
 function _closeModelMenu() { const mn = document.getElementById('model-menu'); if (mn) mn.style.display = 'none'; }
 function _toggleModelMenu(e) {
@@ -3115,17 +3121,18 @@ function _buildModelMenu() {
         it.onmouseleave = function(){ if (!active) it.style.background = ''; };
         const lock = allowed ? '' : '<span style="margin-inline-start:auto;display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--muted)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' + (TIERS[m.minTier] ? TIERS[m.minTier].badge : m.minTier) + '</span>';
         const check = active ? '<span style="color:#4285F4;font-weight:800;width:11px">\u2713</span>' : '<span style="width:11px;display:inline-block"></span>';
-        it.innerHTML = check + '<div style="flex:1;font-weight:600;font-size:12px' + (allowed ? '' : ';opacity:.6') + '">' + m.brand.replace(/^BIRGSOL AI\s*/i, '') + '</div>' + lock;
+        it.innerHTML = check + '<div style="flex:1;font-weight:600;font-size:12px' + (allowed ? '' : ';opacity:.6') + '">' + (m.v1 ? m.brand : m.brand.replace(/^BIRGSOL AI\s*/i, '')) + '</div>' + lock;
         it.onclick = function(){ if (allowed) setModelId(m.id); else { _closeModelMenu(); if (typeof openPricingModal === 'function') openPricingModal(); } };
         return it;
     };
-    const visible = MODELS.filter(function(m){ if (m.admin && !_launched() && !admin) return false; return true; });
+    const visible = MODELS.filter(function(m){ if (m.v1) return _v1Open(); if (m.admin && !_launched() && !admin) return false; return true; });
     var _topIds = (currentTier === 'max' || currentTier === 'team' || admin) ? ['axion42','4.1pro','4.1flash','axion'] : (currentTier === 'pro') ? ['pro','4.1flash','4.1pro'] : ['3.0pro','3.0','flash','pro'];
     const top = _topIds.map(function(id){ return visible.find(function(m){ return m.id === id; }); }).filter(Boolean);
     const _ts = {}; top.forEach(function(m){ _ts[m.id] = 1; });
-    const rest = visible.filter(function(m){ return !_ts[m.id]; });
+    const rest = visible.filter(function(m){ return !_ts[m.id] && !m.v1; });
     top.forEach(function(m){ mn.appendChild(row(m)); });
     if (_axionAllowed()) mn.appendChild(_effRow());
+    const _v1m = visible.find(function(m){ return m.v1; }); if (_v1m) mn.appendChild(row(_v1m));
     if (rest.length) {
         const dv = document.createElement('div'); dv.style.cssText = 'height:1px;background:var(--border);margin:6px 4px'; mn.appendChild(dv);
         const moreHead = document.createElement('div');
@@ -13094,6 +13101,7 @@ async function send() {
     // ── מצב אורח: אחרי GUEST_LIMIT הודעות (או ניסיון ליצור תמונה) → הזמנה להתחבר ──
     if (_guestGate()) return;
     if (!currentUser) localStorage.setItem('birgsol_guest_used', String(_guestUsed() + 1));
+    if (_v1Was || _v1On()) { _updateModelChip(); if (_v1On()) { await _v1Send(q); return; } } // 🎂 BIRGSOL AI 1 — מסלול נפרד לגמרי
 
     // ── ☁️ מצב ענן (קוד): השיחה סומנה לרוץ בענן → המשימה נשלחת לסוכן-הענן וממשיכה גם כשסוגרים ──
     if (q && _cloudChat && currentMode === 'code' && currentUser) {
@@ -14799,6 +14807,85 @@ async function _speakWithBrowserTTS(text) {
     });
 }
 
+
+/* ══ BIRGSOL AI 1 — הגרסה הראשונה, כמו שהייתה: שאלה, תשובה, וזהו. ══
+   מנהל: תמיד. כולם: חודש אחד, 1.1.2027 → 1.2.2027 (שעון ישראל). בלי חיפוש, תמונות, קבצים, קול, סוכן או זיכרון. */
+function _v1On() { try { return currentModelId() === 'birgsol1'; } catch (e) { return false; } }
+function _v1No() { _tierToast(_tLang('BIRGSOL AI 1 only does text. Pick another model to use this.', 'ב-BIRGSOL AI 1 יש רק טקסט. כדי להשתמש בזה, בחר מודל אחר.')); }
+var _v1Was = false, _v1Ready = false;
+function _v1Ui() {
+    if (!_v1Ready) return; // נקרא גם באמצע הטעינה, לפני שהכל מוגדר
+    const on = _v1On();
+    if (!on && !_v1Was) return;
+    const was = _v1Was; _v1Was = on;
+    if (on && !was) { try { if (currentMode !== 'normal') setMode('normal'); clearFile(); } catch (e) {} }
+    document.body.classList.toggle('v1-on', on);
+    const inp = document.getElementById('userInput'), row = document.getElementById('model-chip-row');
+    let note = document.getElementById('v1-note');
+    if (on) {
+        if (inp) inp.placeholder = _tLang('How can I help?', 'במה אוכל לעזור?');
+        if (!note && row) { note = document.createElement('div'); note.id = 'v1-note'; row.parentNode.insertBefore(note, row.nextSibling); }
+        if (note) note.textContent = _tLang('The first BIRGSOL. Text only: no internet, reminders or memory.', 'הבירגסול הראשון. רק טקסט: בלי אינטרנט, תזכורות או זיכרון.');
+        const h = document.getElementById('gem-hello'), s = document.getElementById('gem-sub');
+        if (h) h.textContent = _tLang("Hi, I'm BIRGSOL.", 'היי, אני בירגסול.');
+        if (s) s.textContent = _tLang('How can I help you today?', 'איך אני יכול לעזור לך היום?');
+    } else {
+        if (note) note.remove();
+        if (inp) inp.placeholder = _t('ph');
+        updateGreeting();
+    }
+    updateBtn();
+}
+// בכוונה כמו פעם: מודל קטן וחלש, ניסיון אחד, בלי גיבוי. נכשל → "שגיאת חיבור."
+async function _v1Ask(q, signal) {
+    const messages = [
+        { role: 'system', content: 'אתה בירגסול AI. אתה חכם מאוד, נאמן וחבר טוב. ענה בקצרה, במשפט או שניים, בנימוס, בשפה שבה המשתמש כתב. אין לך אינטרנט, תמונות או כלים. אל תנקוב בשם של מודל או חברה אחרת.' },
+        { role: 'user', content: q }
+    ];
+    const r = await fetch(GH_WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'cfai', model: '@cf/meta/llama-3.1-8b-instruct-fast', messages, temperature: 0.7, max_tokens: 300 }), signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
+    if (!r.ok) throw new Error('v1 ' + r.status);
+    const j = await r.json();
+    return (j.text || j?.choices?.[0]?.message?.content || '').trim();
+}
+async function _v1Send(q) {
+    const inp = document.getElementById('userInput');
+    try { clearFile(); } catch (e) {}
+    if (!q) return;
+    const sec = _securityScan(q);
+    if (sec && await _suspendAndAlert(sec, q)) { inp.value = ''; _alert('⛔ Your account has been suspended due to suspicious activity. For inquiries, contact birgsolai@gmail.com'); doLogout(true); return; }
+    if (!ADMIN_USERS.includes(currentUser)) {
+        const now = Date.now();
+        _reqTimes = _reqTimes.filter(t => now - t < 60000);
+        if (_reqTimes.length >= 25) { _alert(_tLang('You sent too many messages in a short time. Wait a minute and try again.', 'שלחת יותר מדי הודעות בזמן קצר. המתן דקה ונסה שוב.')); return; }
+        _reqTimes.push(now);
+    }
+    if (!_quotaOK()) { _quotaBlock(q, null); return; }
+    inp.value = ''; inp.style.height = 'auto';
+    addMsg('user', q); isFirstMsg = false;
+    const chat = hist, ctrl = new AbortController(); // hist מוחלף כשפותחים שיחה אחרת — כך התשובה לא נוחתת בשיחה הלא נכונה
+    _abortCtrl = ctrl; busy = true; updateBtn();
+    const sb = document.getElementById('sendBtn'); if (sb) { sb.classList.add('stop'); sb.innerHTML = '■'; }
+    showTyping();
+    const dots = document.querySelector('#typing .t-dots'); if (dots) dots.outerHTML = '<div class="ai-txt" style="color:var(--muted)">' + _tLang('BIRGSOL is processing...', 'בירגסול מעבד...') + '</div>';
+    let a = '';
+    try { a = await _v1Ask(q, ctrl.signal); } catch (e) {}
+    finally { hideTyping(); busy = false; if (_abortCtrl === ctrl) _abortCtrl = null; updateBtn(); }
+    if (hist !== chat) return;
+    if (a) { quotaUse('token', _estTokens(a)); addMsg('ai', a); }
+    else addMsg('ai', ctrl.signal.aborted ? _tLang('Stopped.', 'נעצר.') : _tLang('Connection error.', 'שגיאת חיבור.'));
+    saveConversation();
+}
+/* כל פיצר אחר סגור כל עוד BIRGSOL AI 1 נבחר */
+(function () {
+    const shut = (name, ok, quiet) => {
+        const f = window[name]; if (typeof f !== 'function') { console.warn('[v1] missing ' + name); return; }
+        window[name] = function () { if (_v1On() && !(ok && ok.apply(null, arguments))) { if (!quiet) _v1No(); return; } return f.apply(this, arguments); };
+    };
+    shut('setMode', m => m === 'normal');
+    ['startLive', 'toggleVoice', '_toggleAttachMenu', '_pickAttach', 'previewFile', '_loadImageBlob', '_toggleWab', '_toggleCloudChat', 'openCloudPanel', 'openInAppBrowser', 'toggleDeep', 'toggleDeepFeature', '_readMsg'].forEach(n => shut(n));
+    ['updateGreeting', 'applyUILang', 'setMode'].forEach(n => { const f = window[n]; window[n] = function () { const r = f.apply(this, arguments); if (_v1On()) _v1Ui(); return r; }; });
+    _v1Ready = true; _v1Ui();
+})();
 </script>
 
 <script defer src="birgsol-opes.js?v=12"></script>
