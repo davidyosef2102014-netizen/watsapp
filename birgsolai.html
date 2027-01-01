@@ -2267,7 +2267,7 @@ function openConversation(convId) {
     currentConvId = convId;
     if (currentUser) localStorage.setItem('birgsol_open_conv_' + currentUser, currentConvId);
     hist = Array.isArray(found.messages) ? JSON.parse(JSON.stringify(found.messages)) : [];
-    isFirstMsg = false; _lastImg = ""; _lastImgDesc = ""; _lastImgDescFor = "";
+    isFirstMsg = false; _albumLoad(found.imgs);
 
     // רנדר מחדש את כל ההודעות
     const cw = document.getElementById('chat-window');
@@ -2861,9 +2861,9 @@ async function syncConversations() {
     if (!currentConvId) currentConvId = 'conv_' + now;
     const idx = convList.findIndex(c => c.id === currentConvId);
     if (idx !== -1) {
-        convList[idx] = { ...convList[idx], title, messages: msgs, updatedAt: now };
+        convList[idx] = { ...convList[idx], title, messages: msgs, imgs: _albumForSave(), updatedAt: now };
     } else {
-        convList.unshift({ id: currentConvId, title, messages: msgs, updatedAt: now });
+        convList.unshift({ id: currentConvId, title, messages: msgs, imgs: _albumForSave(), updatedAt: now });
     }
     convList = convList.filter(c => !deletedConvIds.has(c.id) || c.id === currentConvId);
     if (convList.length > 200) convList = convList.slice(0, 200);
@@ -4359,7 +4359,7 @@ async function doLogout(force) {
     try { if (typeof closeCloudPanel === 'function') closeCloudPanel(); } catch (e) {}
     try { busy = false; if (typeof updateBtn === 'function') updateBtn(); } catch {}
     localStorage.removeItem(AI_AUTH_KEY);
-    currentUser = null; currentName = null; isPremium = false; freeLeft = FREE_LIMIT; hist = []; currentConvId = null; convList = []; userMemory = [];
+    currentUser = null; currentName = null; isPremium = false; freeLeft = FREE_LIMIT; hist = []; _album = []; currentConvId = null; convList = []; userMemory = [];
     document.getElementById('chat-window').innerHTML = '';
     document.getElementById('chat-window').style.display = 'none';
     document.getElementById('welcome').style.display = 'flex';
@@ -5288,9 +5288,6 @@ function _exitCodeCanvas() {
 
 let hist = [], fileUrl = "", fileContent = "", fileName = "", busy = false, isFirstMsg = true;
 let mediaFile = null; // קובץ אודיו/וידאו שממתין לתמלול (Whisper) בעת שליחה
-let _lastImg = ""; // התמונה האחרונה שהמשתמש העלה בשיחה — לזכירה בשאלות המשך ("תסתכל שוב", "ההבדל")
-let _lastImgDesc = "";    // 🖼️ "קליטת תמונה": תיאור טקסטואלי שנוצר מיד בהעלאה (Gemini ראייה) — כך שהמודל יודע על מה מדובר גם בלי לצרף שוב
-let _lastImgDescFor = ""; // איזו תמונה (dataUrl) התיאור הנ"ל מתאר — למניעת קליטה כפולה
 let imgList = []; // כמה תמונות מצורפות להודעה אחת (עד MAX_IMAGES). fileUrl = הראשונה (תאימות לאחור)
 const MAX_IMAGES = 4;
 let _groqCooldownUntil = 0; // כש-Groq מגיע למגבלת קצב, נותנים לו לנוח עד הזמן הזה (במקום לפסול לכל השיחה)
@@ -6462,7 +6459,6 @@ function _addImageToList(dataUrl) {
     document.getElementById('img-prev-doc').style.display = 'none';
     document.getElementById('img-prev-label').style.display = 'none';
     updateBtn();
-    _lastImg = dataUrl;          // זכור מיד — כדי ש"התמונה הזאת" יעבוד כבר בהודעה הבאה
     _captureImage(dataUrl);      // 🖼️ קליטה מיידית ברקע — מנתח את התמונה כדי שהמודל "יֵדע" עליה
 }
 
@@ -6490,25 +6486,144 @@ function _markImgCaptured() {
         }
     } catch (e) {}
 }
-async function _captureImage(dataUrl) {
-    if (!dataUrl || dataUrl.indexOf('data:image') !== 0) return;
-    if (_lastImgDescFor === dataUrl && _lastImgDesc) { _markImgCaptured(); return; } // כבר נקלט
-    try {
+async function _captureImage(dataUrl) { if (await _describeImg(dataUrl)) _markImgCaptured(); }
+/* 🖼️ אלבום-שיחה — המודל זוכר ורואה את *כל* התמונות של השיחה (של המשתמש ושל BIRGSOL), לא רק את האחרונה.
+   כל רשומה: { by:'user'|'ai', url, desc, data (זיכרון בלבד), at (מיקום ב-hist, זיכרון בלבד) }. url+desc נשמרים עם השיחה. */
+let _album = [];
+const _imgDescs = new Map(); // dataUrl → Promise<תיאור>
+function _describeImg(dataUrl) {
+    if (!dataUrl || dataUrl.indexOf('data:image') !== 0) return Promise.resolve('');
+    if (_imgDescs.has(dataUrl)) return _imgDescs.get(dataUrl);
+    const job = (async () => {
         const mt = (dataUrl.match(/^data:([^;]+);base64,/) || [])[1] || 'image/jpeg';
         const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
-        if (!b64) return;
+        if (!b64) return '';
         const _lg = (typeof _resolveLang === 'function') ? _resolveLang() : 'he';
-        const _langName = ({ he: 'Hebrew', en: 'English', ar: 'Arabic', ru: 'Russian', fr: 'French' })[_lg] || 'Hebrew';
-        const r = await _ghProxy('gemini', '/v1beta/models/gemini-3.6-flash:generateContent', {
-            contents: [{ role: 'user', parts: [
-                { text: 'Describe this image in rich, specific detail so it can be discussed later without seeing it again: the main subject(s), what they are doing, colors, background/setting, any visible text, mood and style. Write the description in ' + _langName + ', up to 90 words. Output ONLY the description.' },
-                { inlineData: { mimeType: mt, data: b64 } }
-            ] }],
-            generationConfig: { maxOutputTokens: 300, temperature: 0.3, thinkingConfig: { thinkingLevel: 'minimal' } }
-        }, { signal: AbortSignal.timeout(15000) });
-        if (r.ok) { const j = await r.json(); const t = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim(); if (t && t.length > 5) { _lastImgDesc = t; _lastImgDescFor = dataUrl; _markImgCaptured(); } }
-    } catch (e) { /* קליטה ברקע — כישלון שקט, ה-vision הרגיל עדיין עובד */ }
+        const _langName = ({ he: 'Hebrew', en: 'English', ar: 'Arabic', ru: 'Russian', fr: 'French' })[_lg] || 'English';
+        const ask = 'Describe this image in rich, specific detail so it can be discussed later without seeing it again: the main subject(s), what they are doing, colors, background/setting, any visible text, mood and style. Write the description in ' + _langName + ', up to 90 words. Output ONLY the description.';
+        try {
+            const r = await _ghProxy('gemini', '/v1beta/models/gemini-3.6-flash:generateContent', { contents: [{ role: 'user', parts: [{ text: ask }, { inlineData: { mimeType: mt, data: b64 } }] }], generationConfig: { maxOutputTokens: 300, temperature: 0.3, thinkingConfig: { thinkingLevel: 'minimal' } } }, { signal: AbortSignal.timeout(15000) });
+            if (r.ok) { const j = await r.json(); const t = (j?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim(); if (t.length > 5) return t; }
+        } catch (e) {}
+        try {
+            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model: 'qwen/qwen3.8-27b', messages: [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: await _downscaleForEdit(dataUrl, 600, 0.85) } }] }], temperature: 0.3, max_tokens: 900 }, { signal: AbortSignal.timeout(15000) });
+            if (r.ok) { const j = await r.json(); const t = (j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim(); if (t.length > 5) return t; }
+        } catch (e) {}
+        return '';
+    })();
+    _imgDescs.set(dataUrl, job); if (_imgDescs.size > 40) _imgDescs.delete(_imgDescs.keys().next().value);
+    job.then(t => { if (!t) _imgDescs.delete(dataUrl); }); // נכשל — מותר לנסות שוב בפעם הבאה
+    return job;
 }
+function _albumDescribe(e) {
+    if (!e || e.desc || !e.data) return;
+    _describeImg(e.data).then(t => { if (t && !e.desc) { e.desc = t; if (_album.includes(e)) saveConversation(); } }).catch(() => {});
+}
+function _albumAdd(dataUrl, at) {
+    const e = { by: 'user', url: '', desc: '', data: dataUrl, at };
+    _album.push(e); _albumDescribe(e);
+    return e;
+}
+// תמונות שצורפו להודעה האחרונה: לאלבום, לאירוח קבוע, ולסימון בהודעה (כדי שיוצגו גם אחרי רענון)
+function _albumAttach(images) {
+    const idx = hist.length - 1, msg = hist[idx];
+    (images || []).filter(u => typeof u === 'string' && u.startsWith('data:')).forEach(u => {
+        const e = _albumAdd(u, idx);
+        _hostImage(u).then(url => {
+            if (url && msg && hist[idx] === msg && typeof msg.content === 'string') { // אותה הודעה בדיוק — לא שיחה אחרת שנפתחה בינתיים
+                e.url = url;
+                msg.content += `\n[IMG:${url}]`;
+                saveConversation();
+            }
+        }).catch(() => {});
+    });
+}
+// משלים מההיסטוריה תמונות שעוד לא באלבום (תמונות שנוצרו, שיחות ישנות) ומעדכן מיקומים
+function _albumSync() {
+    hist.forEach((m, i) => {
+        const c = (m && typeof m.content === 'string') ? m.content : '';
+        if (c.indexOf('[IMG:') < 0 && c.indexOf('[GENERATED_IMAGE:') < 0) return;
+        const put = (by, url, desc) => {
+            const old = _album.find(e => e.url === url);
+            if (old) { old.at = i; return; }
+            _album.push({ by, url, desc: desc || '', data: url.startsWith('data:') ? url : '', at: i });
+        };
+        if (m.role === 'user') for (const x of c.matchAll(/\[IMG:(https?:\/\/[^\]]+)\]/g)) put('user', x[1]);
+        else { const g = c.match(/^\[GENERATED_IMAGE:(.+?)(?:§§([\s\S]*?))?\]$/); if (g && safeUrl(g[1])) put('ai', g[1], (g[2] || '').slice(0, 500)); }
+    });
+    _album = _album.map((e, i) => [e, i]).sort((a, b) => (a[0].at - b[0].at) || (a[1] - b[1])).map(x => x[0]);
+}
+function _albumLoad(saved) {
+    _album = (Array.isArray(saved) ? saved : []).filter(e => e && safeUrl(e.url)).map(e => ({ by: e.by === 'ai' ? 'ai' : 'user', url: String(e.url), desc: String(e.desc || ''), data: '', at: -1 }));
+    _albumSync();
+}
+function _albumForSave() {
+    _albumSync();
+    return _album.filter(e => /^https?:/.test(e.url)).slice(-40).map(e => ({ by: e.by, url: e.url, desc: (e.desc || '').slice(0, 700) }));
+}
+// הפיקסלים עצמם — מהזיכרון, או הורדה + הקטנה כשהשיחה נפתחה מחדש
+async function _albumPixels(e) {
+    if (e.data) return e.data;
+    try {
+        const r = await fetch(e.url, { signal: AbortSignal.timeout(12000) });
+        if (!r.ok) return '';
+        const bmp = await createImageBitmap(await r.blob());
+        const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height);
+        e.data = cv.toDataURL('image/jpeg', 0.88);
+        if (!e.desc) { const _w = setInterval(() => { if (!busy) { clearInterval(_w); setTimeout(() => _albumDescribe(e), 15000); } }, 1000); } // התיאור רק אחרי התשובה — שלא יתחרה בה על מכסת הראייה
+        return e.data;
+    } catch (err) { return ''; }
+}
+function _albumList(max) {
+    const from = Math.max(0, _album.length - 20);
+    return _album.slice(from).map((e, k) => {
+        const n = from + k + 1, near = n > _album.length - 5;
+        const said = (!e.desc && hist[e.at] && typeof hist[e.at].content === 'string') ? hist[e.at].content.replace(/\[IMG:[^\]]+\]/g, '').trim().slice(0, 120) : '';
+        return '#' + n + ' (' + (e.by === 'ai' ? 'created by you, already delivered to the user' : 'sent by the user') + '): ' + (e.desc ? e.desc.replace(/\s+/g, ' ').slice(0, near ? max : 130) : ('no description yet' + (said ? '; sent with the text: ' + said : '')));
+    }).join('\n');
+}
+// המודל מחליט (לא רשימת-מילים) על אילו תמונות קודמות צריך להסתכל שוב כדי לענות
+async function _albumPick(q, limit) {
+    if (!_album.length || !q || limit < 1) return [];
+    const recent = hist.slice(-5, -1).map(m => (m.role === 'user' ? 'User: ' : 'Assistant: ') + String(m.content || '').replace(/\[(?:IMG|GENERATED_[A-Z]+):[^\]]*\]/g, '[image]').slice(0, 260)).join('\n');
+    const sys = 'A chat contains the numbered images listed below. Decide which of them must be LOOKED AT AGAIN to answer the newest user message well.\n'
+        + 'Pick an image when the message asks about it, about something or someone in it, refers back to it (first / previous / that one / it / he / she), compares images, or continues a discussion about its content. Pick every image needed for a comparison.\n'
+        + 'If the message is unrelated to the images, answer NONE.\n'
+        + 'Answer with ONLY the numbers separated by commas (for example: 1,3) or the word NONE.';
+    const user = 'IMAGES:\n' + _albumList(260) + '\n\nRECENT CHAT:\n' + recent + '\n\nNEWEST USER MESSAGE:\n' + String(q).slice(0, 800);
+    for (const model of ['openai/gpt-oss-20b', 'openai/gpt-oss-120b']) { // לכל מודל מכסה נפרדת
+        try {
+            const r = await _ghProxy('groq', '/openai/v1/chat/completions', { model, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }], temperature: 0, max_tokens: 400, reasoning_effort: 'low' }, { signal: AbortSignal.timeout(4000) });
+            if (!r.ok) continue;
+            const t = String((await r.json())?.choices?.[0]?.message?.content || '').trim();
+            if (/^none\b/i.test(t)) return [];
+            if (/^#?\d+(\s*,\s*#?\d+)*\.?$/.test(t)) return [...new Set(t.match(/\d+/g).map(Number))].filter(n => n >= 1 && n <= _album.length).slice(0, limit);
+        } catch (e) {}
+    }
+    // המחליט לא זמין — כלל פשוט: אזכור של תמונה → התמונה האחרונה
+    return /תמונ|בצילום|תסתכל|תראה|הזאת|הזו|הזה|רוא|ההבדל|\b(look|image|picture|photo|this|it)\b/i.test(q) ? [_album.length] : [];
+}
+
+// מנוע הראייה המהיר מוגבל ל-7,000 טוקני קלט בדקה, וההוראות המלאות לבדן חורגות מזה → גרסה רזה: הוראה קצרה + אלבום + סוף השיחה. כל תמונה נספרת שם כ-2,000 טוקן בלי קשר לגודל → עד 3 תמונות, ואין טעם להקטין חזק
+async function _slimVision(messages) {
+    const sys = String((messages.find(m => m.role === 'system') || {}).content || '');
+    const n = messages.reduce((a, m) => a + (Array.isArray(m.content) ? m.content.filter(c => c.type === 'image_url').length : 0), 0);
+    let skip = Math.max(0, n - 3);
+    const album = (sys.match(/\[IMAGES IN THIS CONVERSATION[\s\S]*?only when relevant\./) || [''])[0].slice(0, n > 2 ? 900 : 2600) + (skip ? '\nOnly the last 3 of the attached images could be opened; for the others use the list.' : '');
+    const shrink = async u => { try { return (await _downscaleForEdit(u, 1024, 0.9)) || u; } catch (e) { return u; } };
+    const out = [{ role: 'system', content: 'You are BIRGSOL AI, a warm, smart and friendly assistant. Present yourself only as BIRGSOL AI and never mention an underlying model or company. Look carefully at the attached images and answer the newest message accurately and concisely, in the language the user writes in. If a detail is not visible, say so instead of guessing.' + (album ? '\n\n' + album : '') }];
+    for (const m of messages.filter(m => m.role !== 'system').slice(n > 2 ? -3 : -5)) {
+        if (!Array.isArray(m.content)) { out.push({ role: m.role, content: String(m.content || '').slice(0, n > 2 ? 200 : 500) }); continue; }
+        const parts = [];
+        for (const c of m.content) if (c.type !== 'image_url' || skip-- <= 0) parts.push(c.type === 'image_url' ? { type: 'image_url', image_url: { url: await shrink(c.image_url.url) } } : { type: 'text', text: String(c.text || '').slice(0, 5000) });
+        out.push({ role: m.role, content: parts });
+    }
+    return out;
+}
+
 function _renderImgThumbs() {
     const box = document.getElementById('img-prev-img');
     box.innerHTML = imgList.map((u, i) =>
@@ -9393,7 +9508,8 @@ async function agentLoop(messages, txtEl, statusEl, cw, maxIter=4, signal=null) 
     //    כולל כל הכלים + חבילת Google (read_gmail/read_calendar דרך התגיות). gpt-oss (function-calling) משמש
     //    רק כ"מנוע-ברירת-מחדל" עבור המודל הבסיסי החינמי (flash), שם ה-FC מוסיף אמינות.
     const _selId = (typeof currentModelId === 'function') ? String(currentModelId() || 'flash') : 'flash';
-    if (typeof currentMode !== 'undefined' && currentMode === 'normal' && !deepThink && _selId === 'flash' && Date.now() >= _groqCooldownUntil) {
+    if (typeof currentMode !== 'undefined' && currentMode === 'normal' && !deepThink && _selId === 'flash' && Date.now() >= _groqCooldownUntil && !messages.some(m => Array.isArray(m.content))) { // הלולאה הזאת טקסט-בלבד — עם תמונה היא תמיד החזירה 400
+
         try {
             const t = await agentLoopNative(messages, txtEl, statusEl, cw, maxIter, signal);
             if (t && t.trim()) return t;
@@ -9901,7 +10017,7 @@ Examples:
 
 async function callAI(messages, onChunk, signal=null) {
     // ── בדוק אם יש תמונה ──
-    const hasImage = messages.some(m => Array.isArray(m.content) &&
+    let hasImage = messages.some(m => Array.isArray(m.content) &&
         m.content.some(c => c.type === 'image_url'));
 
     // ── Axion 4.1 (מנהל בלבד) — צוות מודלים. כשל → ממשיך לשרשרת הרגילה למטה. ──
@@ -9953,7 +10069,8 @@ async function callAI(messages, onChunk, signal=null) {
         };
 
         // 🖼️ שרשרת-ראייה עמידה (כמו בלייב): Groq-qwen (מהיר ~1ש', אמין) ראשון → Gemini-3.6 (×2, מפתח טרי) → Gemini-4 → Nemotron-VL (NVIDIA, ספק אחר). קודם היה רק Gemini-3.6 (נחנק ב-429) + Pollinations (חסום בסינון) → "לא ראה את התמונה".
-        const _groqVision = () => _ghProxy('groq', '/openai/v1/chat/completions', { model: 'qwen/qwen3.8-27b', messages, temperature: 0.4, max_tokens: 1500 }, { signal: AbortSignal.timeout(12000) })
+        const _slim = _slimVision(messages);
+        const _groqVision = async () => _ghProxy('groq', '/openai/v1/chat/completions', { model: 'qwen/qwen3.8-27b', messages: await _slim, temperature: 0.3, max_tokens: 1000 }, { signal: AbortSignal.timeout(12000) })
             .then(r => { if (!r.ok) throw new Error('groq-v ' + r.status); return r.json(); })
             .then(j => { try { if (j?.usage?.completion_tokens) _turnTokens += j.usage.completion_tokens; } catch (e) {} const t = j?.choices?.[0]?.message?.content?.trim(); if (!t) throw new Error('empty'); return t; });
         const _gem4Vision = () => {
@@ -9989,8 +10106,9 @@ async function callAI(messages, onChunk, signal=null) {
                 }
             }
         } catch (e) {}
-        const _visionEngines = [_groqVision, _geminiVision, _geminiVision, _gem4Vision, _nemoVision];
-        for (let vi = 0; vi < _visionEngines.length; vi++) {
+        const _visionEngines = [_geminiVision, _groqVision, _groqVision, _gem4Vision, _nemoVision]; // Gemini מדויק יותר בפרטים קטנים → ראשון; Groq מהיר → גיבוי (כמה חשבונות, ניסיון חוזר מגיע בדרך כלל למפתח אחר)
+        const _visT0 = Date.now();
+        for (let vi = 0; vi < _visionEngines.length && Date.now() - _visT0 < 28000; vi++) {
             try {
                 const text = await _visionEngines[vi]();
                 await _typewriter(text, onChunk, 8); return text;
@@ -10001,30 +10119,13 @@ async function callAI(messages, onChunk, signal=null) {
             }
         }
 
-        // Pollinations fallback
-        try {
-            const res = await fetch('https://text.pollinations.ai/', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages, model: 'openai', stream: false, private: true }),
-                signal: AbortSignal.timeout(20000)
-            });
-            if (!res.ok) throw new Error('poll ' + res.status);
-            let text = (await res.text()).trim();
-            if (!text || /turnstile|captcha/i.test(text)) throw new Error('blocked');
-            if (text.startsWith('{') || text.startsWith('[')) {
-                try { const j = JSON.parse(text); text = j?.choices?.[0]?.message?.content || j?.content || j?.text || text; } catch {}
-            }
-            if (text) { await _typewriter(text, onChunk, 8); return text; }
-        } catch(e) { console.warn('Pollinations vision failed:', e.message); }
-
         // All vision failed — strip image, continue as text
-        onChunk('⚠️ לא הצלחתי לנתח את התמונה — מגיב לטקסט בלבד:\n\n');
+        hasImage = false; // מכאן שרשרת הטקסט, שעונה לפי התיאורים השמורים באלבום
         messages = messages.map(m => ({
             ...m,
             content: Array.isArray(m.content)
                 ? (m.content.find(c => c.type === 'text')?.text || 'תאר מה רואים')
-                : m.content
+                : (m.role === 'system' ? String(m.content || '').replace(/ Attached to the newest message, in this order[\s\S]*?over the description\./, ' You cannot open the image files for this answer: rely on the descriptions above, and if the needed detail is not there, say so honestly and suggest trying again in a moment.') : m.content)
         }));
     }
 
@@ -10483,7 +10584,7 @@ function regenerate() {
     hist.pop();
     const userRows = cw.querySelectorAll('.msg-row.user');
     if (userRows.length) userRows[userRows.length - 1].remove();
-    document.getElementById('userInput').value = lastUserText;
+    document.getElementById('userInput').value = lastUserText.replace(/\n?\[IMG:[^\]]+\]/g, '');
     send();
 }
 
@@ -10499,6 +10600,7 @@ function editMsg(btn) {
     const idx = rows.indexOf(row);
     if (idx !== -1) for (let i = rows.length - 1; i >= idx; i--) rows[i].remove();
     // Truncate hist
+    _albumSync(); _album = _album.filter(e => e.at <= histBefore); // תמונות של ההודעה הנערכת נשארות; מאוחרות יותר יורדות
     hist = hist.slice(0, histBefore);
     const inp = document.getElementById('userInput');
     inp.value = text; autoResize(inp); inp.focus(); updateBtn();
@@ -13295,7 +13397,7 @@ async function send() {
     if (fileUrl && q && !_wantsAnalyze && isImageEditRequest(q) && !_targetsDocFile(q)) {
         if (!_quotaOK()) { _quotaBlock(q, fileUrl); return; }
         const imgToEdit = fileUrl;
-        addMsg('user', q, imgToEdit);
+        _albumSync(); addMsg('user', q, imgToEdit); _albumAttach([imgToEdit]);
         inp.value = ''; inp.style.height = 'auto';
         clearFile(); busy = true; updateBtn();
         if (isFirstMsg) { addToHistory(q); isFirstMsg = false; }
@@ -13312,20 +13414,10 @@ async function send() {
     const img = fileUrl; // הראשונה — לתאימות לאחור (זיכרון/הפניה)
     const attachedFile = fileContent;
     const attachedName = fileName;
-    if (img) _lastImg = img; // זכור את התמונה האחרונה שהועלתה
-    // שאלת המשך שמתייחסת לתמונה בלי העלאה חדשה — צרף אוטומטית את התמונה האחרונה כדי שהמודל "יזכור" אותה
-    const _refImg = (!img && _lastImg && /תמונ|בצילום|תסתכל|תראה|הזאת|הזו|הזה|רואה|ההבדל|הכלב|בה |look|image|picture|photo|\bthis\b/i.test(q)) ? _lastImg : null;
+    _albumSync(); // לפני ההודעה החדשה — כדי שהסדר באלבום יהיה סדר השיחה
     addMsg('user', q, _imgs.length ? _imgs : null, false, attachedFile ? attachedName : '');
     // תמונות שהמשתמש העלה — מארחים את כולן ומצרפים קישור להודעה, כדי שיישמרו ויוצגו גם אחרי רענון
-    const _userMsgIdx = hist.length - 1;
-    _imgs.filter(u => typeof u === 'string' && u.startsWith('data:')).forEach(u => {
-        _hostImage(u).then(url => {
-            if (url && hist[_userMsgIdx] && hist[_userMsgIdx].role === 'user' && typeof hist[_userMsgIdx].content === 'string') {
-                hist[_userMsgIdx].content += `\n[IMG:${url}]`;
-                saveConversation();
-            }
-        }).catch(() => {});
-    });
+    _albumAttach(_imgs);
     inp.value = ''; inp.style.height = 'auto';
     clearFile(); busy = true; updateBtn();
 
@@ -13351,13 +13443,20 @@ async function send() {
             messages[0].content += `\n\n[מצב דסקטופ — כוח אמת] אתה רץ באפליקציית הדסקטופ של BIRGSOL, עם גישה אמיתית למחשב. יש לך הכלים האלה — פלוט את התגית והמערכת תבצע ותחזיר לך את התוצאה, ואז תמשיך:\n• [RUN: <shell command>] — הרצת פקודת טרמינל אמיתית (npm, python, git, dir וכו'). המשתמש מאשר כל פקודה.\n• [READFILE: <path>] — קריאת תוכן קובץ.\n• [WRITEFILE: <path>|||<content>] — כתיבת/יצירת קובץ (הנתיב, ואז ||| , ואז התוכן המלא).\nהשתמש בהם כדי לבצע משימות פיתוח אמיתיות: להריץ קוד, לבדוק שגיאות ולתקן, ליצור פרויקטים, לבדוק APIs. אחרי כל כלי תקבל את הפלט — נתח אותו והמשך עד שהמשימה הושלמה. השתמש בכלים האלה רק כשצריך פעולה אמת במחשב.`;
         }
     } catch (e) {}
-    // 🖼️ קליטת-תמונה: אם המשתמש מתייחס לתמונה שהועלתה (בין אם צירף עכשיו ובין אם רק אמר "התמונה הזאת")
-    //    ויש לנו תיאור שנקלט מראש — מזריקים אותו, כדי שהמודל יֵדע בדיוק על מה מדובר גם אם אינו מודל-ראייה.
-    try {
-        if (_lastImgDesc && (_refImg || (img && _lastImgDescFor === img) || (!img && /תמונ|בצילום|בתמונה|הזאת|הזו|הזה|רוא|בה\b|עליה|שלה|look|image|picture|photo|\bit\b|\bthis\b/i.test(q)))) {
-            messages[0].content += `\n\n[התמונה שהמשתמש העלה בשיחה — תיאור מדויק שכבר נקלט אוטומטית]:\n${_lastImgDesc}\n\nכשהמשתמש מדבר על "התמונה"/"הצילום"/"זה"/"בה" — הכוונה לתמונה הזו. התייחס לתיאור לעיל. אם הוא מבקש לערוך/לשנות אותה — זה נתמך, בצע.`;
+    // 🖼️ אלבום השיחה: המודל יודע על כל התמונות, ומקבל שוב את הפיקסלים של אלה שרלוונטיות להודעה הזאת
+    const _seenNums = [], _seenImgs = [];
+    if (_album.length) {
+        const _firstNew = _album.length - _imgs.length; // התמונות שצורפו עכשיו הן האחרונות באלבום
+        if (_firstNew > 0 && !attachedFile) {
+            const _pick = (await _albumPick(q, MAX_IMAGES)).filter(n => n <= _firstNew).slice(0, MAX_IMAGES - _imgs.length).sort((a, b) => a - b);
+            const _px = await Promise.all(_pick.map(n => _albumPixels(_album[n - 1])));
+            _px.forEach((d, i) => { if (d) { _seenNums.push(_pick[i]); _seenImgs.push(d); } });
         }
-    } catch (e) {}
+        _imgs.forEach((u, i) => _seenNums.push(_firstNew + i + 1));
+        messages[0].content += `\n\n[IMAGES IN THIS CONVERSATION — in the order they appeared]\n${_albumList(420)}\nYou remember all of these images. Never say you cannot see an earlier image and never ask the user to upload it again. Requests for images marked as delivered are DONE: do not draw them again or offer to, unless the newest message asks for a new image.`
+            + (_seenNums.length ? ` Attached to the newest message, in this order, for you to look at directly: ${_seenNums.map(n => '#' + n).join(', ')}. Trust what you see over the description.` : '')
+            + ` The numbering and this list are internal: speak naturally ("the first photo"), and mention the images only when relevant.`;
+    }
     // תיקייה מחוברת + שמירה אוטומטית → מזכירים למודל (בכל מצב) לשמור כל קוד בשם יציב כדי שעריכות ידרסו את אותו קובץ
     if (typeof _bsDir !== 'undefined' && _bsDir && localStorage.getItem('birgsol_autosave_code') !== '0') {
         messages[0].content += '\n\n[PROJECT FOLDER CONNECTED] Every code block you output is auto-saved as a REAL file in the user\'s folder. Keep filenames STABLE across edits so an update OVERWRITES the same file (reuse index.html, script.js, styles.css, main.py). To target a specific file, start the code block with a comment: // file: name.ext (HTML: <!-- file: index.html -->). When asked to change/fix/add to code, re-output the FULL updated file with the SAME filename — never a partial snippet.';
@@ -13382,6 +13481,7 @@ async function send() {
     // base64). Groq TPM=12K בלבד — שיחה ארוכה או מפה ב-hist חרגה, Groq נפל, והגענו ל-Qwen שמדליף.
     const _clean = c => (typeof c === 'string' ? c : (c?.[0]?.text || ''))
         .replace(/\n?\[IMG:[^\]]+\]/g, '')
+        .replace(/^\[GENERATED_IMAGE:[\s\S]*\]$/, _tLang('(The image was created and delivered.)', '(התמונה נוצרה ונמסרה.)')) // בלי זה בקשת הציור נראית "לא טופלה" והמודל מצייר שוב
         .replace(/\[GENERATED_(?:MAP|ADDRMAP|IMAGE)[^\]]*\]/g, '').trim();
     let _budget = 7000; // הפרסונה לבד ~5.6K טוקנים ו-TPM=12K — נותנים ל-hist רק ~2.4K טוקנים כדי ש-Groq לא יחרוג
     const _ctx = [];
@@ -13392,10 +13492,9 @@ async function send() {
         _ctx.unshift({ role: hist[i].role, content });
     }
     _ctx.forEach(m => messages.push(m));
-    if (_imgs.length || _refImg) {
+    if (_imgs.length || _seenImgs.length) {
         const _parts = [{ type: 'text', text: q || (_imgs.length > 1 ? 'מה בתמונות?' : 'מה בתמונה?') }];
-        if (_imgs.length) _imgs.forEach(u => _parts.push({ type: 'image_url', image_url: { url: u } }));
-        else _parts.push({ type: 'image_url', image_url: { url: _refImg } });
+        _seenImgs.concat(_imgs).forEach(u => _parts.push({ type: 'image_url', image_url: { url: u } }));
         messages.push({ role: 'user', content: _parts });
     } else if (attachedFile) {
         if (attachedFile.length > 12000) {
@@ -13435,7 +13534,7 @@ async function send() {
     cw.scrollTo({ top: cw.scrollHeight, behavior: 'smooth' });
 
     // ── Auto-search: inject live results before AI call ──
-    if (!img && !_refImg && q && !attachedFile) {
+    if (!img && !_seenImgs.length && q && !attachedFile) {
         const searchTriggers = [
             'כמה עולה','מחיר','מחירים','זול','יקר','לקנות','לרכוש','קנייה',
             'מומלץ','מומלצים','הכי טוב','הכי זול','הכי יקר','בישראל',
@@ -13931,7 +14030,7 @@ function startNew() {
     const cw = document.getElementById('chat-window');
     cw.innerHTML = ''; cw.style.display = 'none';
     document.getElementById('welcome').style.display = 'flex';
-    hist = []; isFirstMsg = true; currentConvId = null; _lastImg = ""; _lastImgDesc = ""; _lastImgDescFor = "";
+    hist = []; isFirstMsg = true; currentConvId = null; _album = [];
     if (currentUser) localStorage.removeItem('birgsol_open_conv_' + currentUser);
     closeSidebar(); updateGreeting(); renderConvList();
 }
